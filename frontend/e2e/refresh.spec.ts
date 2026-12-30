@@ -114,6 +114,34 @@ for (const { path, name, feed } of [
   })
 }
 
+// The current tab has a bar of its own, of the same colour: were the two in the
+// same place, neither could be told from the other.
+for (const { width, height } of [{ width: 390, height: 844 }, { width: 1200, height: 900 }]) {
+  for (const path of ['/', '/notifications', '/bookmarks', '/explore/posts', '/search?q=hi', '/@bob/followers']) {
+    test(`the bar keeps off the current tab's own on ${path} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      // What the page itself asks for is never answered, so that the bar stays.
+      await page.route('**/api/**', () => {})
+      await signIn(page)
+      await page.goto(path)
+      const bar = page.getByRole('progressbar', { name: 'Loading' })
+      await expect(bar).toBeVisible()
+      const row = page.getByRole('navigation').filter({ has: bar })
+      const current = row.locator('[aria-current="page"]')
+      await expect(current).toBeVisible()
+      // The bar is over the tab's name, and the tab's own under it.
+      const barBox = (await bar.boundingBox())!
+      const name = await current.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!)
+        return range.getBoundingClientRect().top
+      })
+      expect(barBox.y + barBox.height).toBeLessThanOrEqual(name)
+      expect(barBox.y).toBeGreaterThanOrEqual(0)
+    })
+  }
+}
+
 // A page with no feed is drawn again from scratch, and its header with it: the
 // bar is on that header's line, not along the top of the window.
 test('a page of its own reloads with the bar on its header', async ({ page }) => {

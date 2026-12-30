@@ -9,9 +9,11 @@ import { useRefreshEdges, useRefreshPhase, useRefreshReason } from '@/lib/refres
  *
  * Where it is drawn, by `at`:
  *
- *  -  `edge`: on a header's bottom line — `PageHeader`, a tab row under one
- *     (`PageTabs`), or a column's `ColumnHeader` — laid over the line so
- *     nothing moves. Every page with a title has one of these.
+ *  -  `edge`: on a header's bottom line — `PageHeader`, or a column's
+ *     `ColumnHeader` — laid over the line so nothing moves. In a row of tabs
+ *     (any `nav`), along its top instead, by the stylesheet's own rule: the
+ *     bottom line has the current tab's bar, which this one would run into.
+ *     Every page with a title has one of these.
  *  -  `top` (the default): along the top of the reading column, for a page
  *     with no title. None of the rail's pages is one, so this is a fallback.
  */

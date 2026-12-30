@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { matchRoutes } from 'react-router-dom'
-import { openPage, PAGES, PASSED } from './every-page.ts'
+import { openPage, PAGES, PASSED, watchLoadingBar } from './every-page.ts'
 
 // What holds of every page on a phone: a finger moves it one way at a time.
 // A page that reaches past the side of the screen can be dragged there, and
-// one that a swipe moves could scroll under the same finger.
+// one that a swipe moves could scroll under the same finger. And the bar of a
+// page that loads is never over the current tab's.
 
 test('has every page the app does', () => {
   const app = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8')
@@ -84,8 +85,10 @@ test.describe('on a phone', () => {
     })
 
     test(`${path} fits in English`, async ({ page }) => {
+      const tabsBarred = await watchLoadingBar(page)
       await openPage(page, path, { locale: 'en', app: false })
       await expect(page.getByText('Unexpected Application Error!')).toHaveCount(0)
+      expect(await tabsBarred()).toEqual([])
       expect(await past(page)).toEqual([])
     })
   }

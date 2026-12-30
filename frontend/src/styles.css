@@ -1215,6 +1215,14 @@ html[data-drawer-held] [data-slot='sheet-overlay'] {
   background: color-mix(in oklab, var(--primary) 18%, transparent);
 }
 
+/* In a row of tabs, along its top: on the bottom line is the current tab's own
+   bar, in the same colour, and the two would read as one. Said here, of any row,
+   and not by each: none can put the one over the other. */
+nav > .refresh-bar-edge {
+  top: 0;
+  bottom: auto;
+}
+
 /* Moved with a transform, which the compositor runs smoothly even while the
    main thread is busy drawing the posts that just came in. 100% is the
    span's own width, 35% of the bar: 2.86 of them cross it. */

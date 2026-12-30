@@ -19,8 +19,8 @@ import { t } from '@/i18n.tsx'
  * image meets the line; anything else goes in a `PageBody`.
  *
  * `rule={false}` where a tab row right under it (`PageTabs`) draws the line
- * instead; the bar then runs on the tab row's line. `back`: a back button
- * before the title, for a page reached from another (a profile, a post),
+ * instead; the bar then runs along the top of the tab row. `back`: a back
+ * button before the title, for a page reached from another (a profile, a post),
  * going back where there is somewhere to go back to and to `back` otherwise.
  *
  * `title` may carry custom emoji (`DisplayName`), so a profile's or a
@@ -75,7 +75,7 @@ export function PageBody({ children, className }: { children: ReactNode; classNa
 
 /**
  * A row of tabs under a `PageHeader rule={false}`, ruled off like the header
- * would be, with the refresh bar on its line.
+ * would be, with the refresh bar along its top.
  */
 export function PageTabs({ label, children }: { label?: string; children: ReactNode }) {
   useRefreshEdge()

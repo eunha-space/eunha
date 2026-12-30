@@ -305,6 +305,39 @@ function long(x: unknown, key = ''): unknown {
   return WORDS.has(key) && !/^\d+$/.test(x) ? LONG : x
 }
 
+/** Watches, from the first frame on, for the bar of a page loading over the one
+ *  under the current tab, or right against it: they are of one colour. Its
+ *  answer is the tabs it saw that on. */
+export async function watchLoadingBar(page: Page) {
+  await page.addInitScript(() => {
+    const over: string[] = []
+    ;(window as unknown as { tabsBarred: string[] }).tabsBarred = over
+    // The first answers take long enough for the bar to come.
+    const ask = window.fetch.bind(window)
+    const from = performance.now()
+    window.fetch = async (...args) => {
+      const answer = await ask(...args)
+      if (performance.now() - from < 2000) await new Promise((done) => setTimeout(done, 150))
+      return answer
+    }
+    const look = () => {
+      const bars = [...document.querySelectorAll('.refresh-bar, .refresh-bar-edge')].map((el) => el.getBoundingClientRect())
+      for (const tab of bars.length > 0 ? document.querySelectorAll('[data-slot="timeline-indicator"], [aria-current="page"]') : []) {
+        const box = tab.getBoundingClientRect()
+        const drawn = tab.matches('[data-slot="timeline-indicator"]') ? box.height : parseFloat(getComputedStyle(tab).borderBottomWidth)
+        if (drawn < 2 || box.width === 0) continue
+        if (bars.some((bar) => bar.bottom >= box.bottom - drawn && bar.top <= box.bottom && bar.right > box.left && bar.left < box.right)) {
+          const name = tab.closest('a')?.textContent ?? ''
+          if (!over.includes(name)) over.push(name)
+        }
+      }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  return () => page.evaluate(() => (window as unknown as { tabsBarred: string[] }).tabsBarred)
+}
+
 /** Opens the page with those answers: in `app`, one that draws the navigation
  *  itself (docs/operating/app-web-views.md). */
 export async function openPage(page: Page, path: string, { locale, app }: { locale: 'en' | 'ko'; app: boolean }) {
