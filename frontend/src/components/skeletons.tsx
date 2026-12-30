@@ -188,7 +188,7 @@ export function ServerSummarySkeleton() {
     <div aria-hidden className="space-y-1 border-b px-3 py-3 sm:px-4">
       <Words line="h-7" className="h-4 w-36" />
       <Words className="w-4/5" />
-      <Words className="w-32" />
+      <Words line="h-6" className="w-32" />
     </div>
   )
 }
