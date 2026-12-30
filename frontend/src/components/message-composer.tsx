@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { toast } from 'sonner'
-import { Paperclip, Reply, SendHorizontal, X } from 'lucide-react'
+import { Plus, Reply, SendHorizontal, X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getCachedInstance, getDefaultPostLanguage, postStatus } from '../api.ts'
@@ -202,7 +202,7 @@ export function MessageComposer({
         </ul>
       )}
       <form
-        className="bg-background focus-within:ring-ring/50 focus-within:border-ring flex items-end gap-1 rounded-3xl border p-1 focus-within:ring-[3px]"
+        className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           void send()
@@ -211,44 +211,47 @@ export function MessageComposer({
         <input ref={fileRef} type="file" accept="image/*,video/*,audio/*" multiple hidden onChange={onFiles} />
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="icon"
-          className="text-muted-foreground shrink-0 rounded-full"
+          className="text-muted-foreground size-11.5 shrink-0 md:size-10.5 rounded-full"
           disabled={attachments.length + uploads.length >= MAX_ATTACHMENTS}
           onClick={() => fileRef.current?.click()}
           aria-label={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}
           title={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}
         >
-          <Paperclip />
+          <Plus />
         </Button>
-        <Textarea
-          ref={textareaRef}
-          rows={1}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
-          aria-label={t({ id: 'eunha.messages.write_a_message', defaultMessage: 'Write a message' })}
-          placeholder={t({ id: 'eunha.messages.write_a_message', defaultMessage: 'Write a message' })}
-          className={cn(
-            'field-sizing-content max-h-40 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 shadow-none dark:bg-transparent',
-            'focus-visible:border-0 focus-visible:ring-0',
+        <div className="bg-background focus-within:ring-ring/50 focus-within:border-ring flex min-w-0 flex-1 items-end gap-1 rounded-3xl border p-1 pl-3 focus-within:ring-[3px]">
+          <Textarea
+            ref={textareaRef}
+            rows={1}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            aria-label={t({ id: 'eunha.messages.write_a_message', defaultMessage: 'Write a message' })}
+            placeholder={t({ id: 'eunha.messages.write_a_message', defaultMessage: 'Write a message' })}
+            className={cn(
+              'field-sizing-content max-h-40 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 shadow-none dark:bg-transparent',
+              'focus-visible:border-0 focus-visible:ring-0',
+            )}
+          />
+          {length > maxLength - 50 && (
+            <span className={cn('self-center px-1 text-xs tabular-nums', tooLong ? 'text-destructive' : 'text-muted-foreground')}>
+              {maxLength - length}
+            </span>
           )}
-        />
-        {length > maxLength - 50 && (
-          <span className={cn('self-center px-1 text-xs tabular-nums', tooLong ? 'text-destructive' : 'text-muted-foreground')}>
-            {maxLength - length}
-          </span>
-        )}
-        <Button
-          type="submit"
-          size="icon"
-          className="shrink-0 rounded-full"
-          disabled={!sendable}
-          aria-label={t({ id: 'compose.message.publish', defaultMessage: 'Send' })}
-          title={t({ id: 'compose.message.publish', defaultMessage: 'Send' })}
-        >
-          <SendHorizontal />
-        </Button>
+          <Button
+            type="submit"
+            size="icon"
+            // As tall as a line of the field, whose text is larger on a phone.
+            className="size-9 shrink-0 rounded-full md:size-8"
+            disabled={!sendable}
+            aria-label={t({ id: 'compose.message.publish', defaultMessage: 'Send' })}
+            title={t({ id: 'compose.message.publish', defaultMessage: 'Send' })}
+          >
+            <SendHorizontal />
+          </Button>
+        </div>
       </form>
     </div>
   )
