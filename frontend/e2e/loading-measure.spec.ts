@@ -348,3 +348,31 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     })
   })
 }
+
+// Pictures of a page while it loads and after, in the log: `PIC name part data`.
+test.describe('pictures', () => {
+  const pages: [string, boolean, string, 'light' | 'dark'][] = [
+    ['/', true, 'phone', 'light'], ['/@bob', true, 'phone', 'light'], ['/@bob/500', true, 'phone', 'light'], ['/@bob/500/favourites', true, 'phone', 'light'],
+    ['/notifications', true, 'phone', 'dark'], ['/settings/export', true, 'phone', 'light'], ['/settings/privacy', true, 'phone', 'dark'], ['/settings/account', true, 'phone', 'light'],
+    ['/settings/preferences/notifications', true, 'phone', 'light'], ['/notifications/requests', true, 'phone', 'light'], ['/', false, 'phone', 'light'], ['/explore/suggestions', true, 'phone', 'light'],
+    ['/admin/dashboard', true, 'phone', 'light'], ['/', true, 'desktop', 'light'], ['/@bob', true, 'desktop', 'dark'], ['/admin/dashboard', true, 'desktop', 'light'], ['/admin/invites', true, 'desktop', 'light'],
+  ]
+  for (const [path, signedIn, size, scheme] of pages) {
+    test(`${path} ${signedIn} ${size}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: SIZES[size as 'phone'], colorScheme: scheme, isMobile: size === 'phone', hasTouch: size === 'phone' })
+      const page = await context.newPage()
+      await start(page, signedIn)
+      await page.goto(new URL(path, process.env.BASE_URL ?? test.info().project.use.baseURL).href, { waitUntil: 'commit' })
+      const take = async (when: string) => {
+        const data = (await page.screenshot({ type: 'jpeg', quality: 45, animations: 'allow' })).toString('base64')
+        for (let i = 0; i * 3000 < data.length; i++) console.log(`PIC ${slug(path, signedIn)}-${size}-${when} ${i} ${data.slice(i * 3000, (i + 1) * 3000)}`)
+      }
+      await page.locator('#root > *').first().waitFor()
+      await page.waitForTimeout(350)
+      await take('loading')
+      await page.waitForTimeout(4500)
+      await take('loaded')
+      await context.close()
+    })
+  }
+})

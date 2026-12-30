@@ -36,4 +36,26 @@ jobs:
       - working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium
       - working-directory: frontend
-        run: pnpm exec playwright test loading-measure --project=chromium --workers=5 --timeout=120000 --reporter=line --shard=${{ matrix.shard }}/4
+        run: pnpm exec playwright test loading-measure --project=chromium --workers=5 --timeout=120000 --reporter=line --grep-invert=pictures --shard=${{ matrix.shard }}/4
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - working-directory: frontend
+        run: pnpm exec tsc -b; node scripts/check-locales.mjs || true
+        continue-on-error: true
+      - working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - working-directory: frontend
+        run: pnpm exec playwright test loading-measure --project=chromium --workers=4 --timeout=120000 --reporter=line --grep=pictures
