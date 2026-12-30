@@ -53,6 +53,35 @@ export function useTimelineTabs() {
 export const useTimelines = () => useTimelineTabs().filter((tab) => tab !== null)
 
 /**
+ * A tab's name, for the tabs a finger swipes between: drawn as the current
+ * tab's (`on`) and as another's (`off`), one over the other, so that a finger
+ * on its way from one tab to the next can light the one as the other goes out
+ * (`drawBar`). The page is the other tab's only once the finger has let go and
+ * the row has come to rest, which is late to say so. It has the room of the wider
+ * of the two, so that the row stays as it is.
+ */
+export function TabName({ label, current, on, off, className }: {
+  label: string
+  current: boolean
+  on?: string
+  off?: string
+  className?: string
+}) {
+  return (
+    <span className="grid min-w-0 justify-items-center text-center">
+      <span data-slot="tab-off" className={cn('max-w-full min-w-0 [grid-area:1/1]', off, className, current && 'opacity-0')}>{label}</span>
+      {/* Not text of its own, which would be read out, found and copied twice. */}
+      <span
+        aria-hidden
+        data-slot="tab-on"
+        data-label={label}
+        className={cn('text-foreground max-w-full min-w-0 [grid-area:1/1] before:content-[attr(data-label)]', on, className, !current && 'opacity-0')}
+      />
+    </span>
+  )
+}
+
+/**
  * Following, the site's own feed and Elsewhere as one row of tabs, each as wide as
  * the others, the current one in bold over a bar. It stands in for the
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
@@ -95,17 +124,12 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
           onClick={reclick(tab.to)}
           replace
           end
-          className={({ isActive }) =>
-            cn(
-              'hover:bg-muted/60 relative flex h-12 min-w-0 flex-1 items-center justify-center px-1 text-[0.95rem] no-underline',
-              isActive ? 'text-foreground font-bold' : 'text-muted-foreground font-medium',
-            )
-          }
+          className="hover:bg-muted/60 text-muted-foreground relative flex h-12 min-w-0 flex-1 items-center justify-center px-1 text-[0.95rem] no-underline"
         >
           {({ isActive }) => (
             // The bar is the name's width and 8px either side of it.
             <span data-slot="timeline-label" className="relative flex h-full max-w-full min-w-0 items-center px-2">
-              <span className="truncate">{tab.label}</span>
+              <TabName label={tab.label} current={isActive} on="font-bold" off="font-medium" className="truncate" />
               {isActive && (
                 <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 z-10 h-1" />
               )}

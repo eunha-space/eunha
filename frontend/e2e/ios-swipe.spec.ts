@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { litNames, namesGoWithTheRow } from './tab-names.ts'
 
 // On iPhone and iPad the timelines are places in a row the browser scrolls
 // (`TimelineScroller`). The other phones' swipe is in mobile-gestures.spec.ts.
@@ -101,6 +102,27 @@ test('the bar goes with the row, moved by the scrolling', async ({ page }) => {
   await row(page).evaluate((el) => { el.style.scrollSnapType = '' })
   await slide(page, 1)
   await on(page, 'localhost')
+})
+
+test('the names go with the row too, before the page does', async ({ page }) => {
+  await open(page)
+  await namesGoWithTheRow(page, 'Following', 'localhost')
+  await slide(page, 1)
+  await on(page, 'localhost')
+  expect(await litNames(page)).toEqual(['localhost'])
+  await slide(page, 2)
+  await on(page, 'Elsewhere')
+  expect(await litNames(page)).toEqual(['Elsewhere'])
+})
+
+test('without a scroll timeline a script moves the names', async ({ page }) => {
+  // As in Safari before 26.
+  await page.addInitScript(() => { delete (window as unknown as { ScrollTimeline?: unknown }).ScrollTimeline })
+  await open(page)
+  await namesGoWithTheRow(page, 'Following', 'localhost')
+  await slide(page, 1)
+  await on(page, 'localhost')
+  expect(await litNames(page)).toEqual(['localhost'])
 })
 
 test('each timeline is taken up where it was left, never without posts', async ({ page }) => {

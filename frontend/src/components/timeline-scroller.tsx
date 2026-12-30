@@ -2,7 +2,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { BesideFeed, drawBar, liftBar, putDown, takeOver, tieBar, useBeside, type Bar, type Timelines } from '@/components/timeline-beside.tsx'
+import { BesideFeed, drawBar, liftBar, putBarDown, takeOver, tieBar, useBeside, type Bar, type Timelines } from '@/components/timeline-beside.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useSwipesTabs } from '@/hooks/use-mobile.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
@@ -41,7 +41,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
   const dropBar = useCallback(() => {
     tie.current?.cancel()
     tie.current = null
-    putDown(bar.current?.element)
+    putBarDown(bar.current)
     bar.current = null
   }, [])
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { namesGoWithTheRow } from './tab-names.ts'
 
 // A profile's tabs go from one to another as the timelines do: on iPhone and
 // iPad in a row the browser scrolls (`TimelineScroller`), on other phones
@@ -72,6 +73,12 @@ const slide = (page: Page, to: number) =>
 
 test.describe('on an iPhone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, userAgent: IPHONE })
+
+  test('the names go with the row', async ({ page }) => {
+    await open(page)
+    await expect(page.getByText('post 0.')).toBeVisible()
+    await namesGoWithTheRow(page, 'Posts', 'Replies')
+  })
 
   test('the row goes from one tab to another, and what is over the tabs stays', async ({ page }) => {
     const loads = await open(page)

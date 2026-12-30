@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { BesideFeed, drawBar, liftBar, putDown, takeOver, useBeside, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
+import { BesideFeed, drawBar, glideBar, liftBar, putBarDown, putDown, takeOver, useBeside, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
 import { TimelineScroller } from '@/components/timeline-scroller.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useIsMobile, useSwipesTabs } from '@/hooks/use-mobile.ts'
@@ -79,7 +79,7 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
     caught.current = 0
     putDown(pager.current)
     frame?.style.removeProperty('overflow-x')
-    putDown(bar?.element)
+    putBarDown(bar)
   }
 
   // The feed on that side of this one, if there is one, to be drawn there.
@@ -121,18 +121,16 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
       navigate(it.next!, { replace: true, state: takeOver(it.beside!) })
     }
     const page = pager.current!
-    const bar = it.bar?.element
-    const before = [page.style.transform, bar?.style.transform]
+    const before = page.style.transform
     const end = go ? Math.sign(dx) * it.width : 0
-    draw(it, end)
-    if (motionReduced()) return done()
-    const slide = page.animate([{ transform: before[0] }, { transform: page.style.transform }], SETTLE)
-    settling.current = [slide]
-    if (bar && before[1]) {
-      settling.current.push(
-        bar.animate([{ transform: before[1] }, { transform: bar.style.transform }], SETTLE),
-      )
+    const to = () => draw(it, end)
+    if (motionReduced()) {
+      to()
+      return done()
     }
+    const glides = it.bar ? glideBar(it.bar, to, SETTLE) : (to(), [])
+    const slide = page.animate([{ transform: before }, { transform: page.style.transform }], SETTLE)
+    settling.current = [slide, ...glides]
     slide.onfinish = done
     if (go) it.arrive = done
   }

@@ -247,14 +247,36 @@ export function BesideFeed({ it, path, draw, floor, setElement }: {
 }
 
 /** What a drag sets on what it moves, taken off again after it. */
-const LIFTED = ['transform', 'transform-origin', 'will-change']
+const LIFTED = ['transform', 'transform-origin', 'will-change', 'opacity']
 
 export const putDown = (element: HTMLElement | null | undefined) => {
   for (const property of LIFTED) element?.style.removeProperty(property)
 }
 
-/** The bar under the tabs' names, and where each name's would be. */
-export type Bar = { element: HTMLElement; from: DOMRect; labels: DOMRect[] }
+/** A tab's name as the current one's and as another's, and how much wider it is
+ *  as the first. */
+type Name = { on: HTMLElement; off: HTMLElement; wider: number }
+
+/** How a name is drawn, `lit` of the way to being the current tab's: as the one
+ *  shows through the other, both are as wide, so that their letters meet. */
+const nameAt = ({ wider }: Name, lit: number) => {
+  const width = 1 + (wider - 1) * lit
+  return {
+    on: { opacity: `${lit}`, transform: `scaleX(${width / wider})` },
+    off: { opacity: `${1 - lit}`, transform: `scaleX(${width})` },
+  }
+}
+
+/** The bar under the tabs' names, where each name's would be, and the names,
+ *  each drawn both as the current tab's and as another's (`TabName`). */
+export type Bar = {
+  element: HTMLElement
+  from: DOMRect
+  labels: DOMRect[]
+  names: Name[]
+  /** What `tieBar` has the scrolling do to the names. */
+  ties: Animation[]
+}
 
 export function liftBar(frame: HTMLElement): Bar | null {
   const nav = frame.querySelector('[data-slot="timeline-tabs"]')
@@ -263,10 +285,29 @@ export function liftBar(frame: HTMLElement): Bar | null {
   // Measured where it rests, not where the last drag had taken it.
   putDown(element)
   const from = element.getBoundingClientRect()
-  const labels = [...nav.querySelectorAll('[data-slot="timeline-label"]')].map((it) => it.getBoundingClientRect())
+  const tabs = [...nav.querySelectorAll('[data-slot="timeline-label"]')]
+  const labels = tabs.map((it) => it.getBoundingClientRect())
+  const names = tabs.map((it) => {
+    const [on, off] = ['tab-on', 'tab-off'].map((slot) => it.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!)
+    putDown(on)
+    putDown(off)
+    return { on, off, wider: on.getBoundingClientRect().width / off.getBoundingClientRect().width || 1 }
+  })
   element.style.willChange = 'transform'
   element.style.transformOrigin = 'left'
-  return { element, from, labels }
+  for (const { on, off } of names) on.style.willChange = off.style.willChange = 'opacity, transform'
+  return { element, from, labels, names, ties: [] }
+}
+
+/** Leaves the bar and the names to the page again. */
+export function putBarDown(bar: Bar | null | undefined) {
+  if (!bar) return
+  for (const tie of bar.ties) tie.cancel()
+  putDown(bar.element)
+  for (const { on, off } of bar.names) {
+    putDown(on)
+    putDown(off)
+  }
 }
 
 const barAt = ({ from, labels }: Bar, a: number, b: number, part: number) => {
@@ -278,25 +319,50 @@ const barAt = ({ from, labels }: Bar, a: number, b: number, part: number) => {
   return [`translateX(${left - from.left}px)`, `scaleX(${width / from.width})`].join(' ')
 }
 
-/** Puts the bar `part` of the way from the tab at `a` to the one at `b`. */
+/** Puts the bar `part` of the way from the tab at `a` to the one at `b`, and
+ *  has the one's name give way to the other's as much. */
 export function drawBar(bar: Bar, a: number, b: number, part: number) {
   bar.element.style.transform = barAt(bar, a, b, part)
+  const there = bar.names[b] ? part : 0
+  bar.names.forEach((name, place) => {
+    const { on, off } = nameAt(name, (place === a ? 1 - there : 0) + (place === b ? there : 0))
+    Object.assign(name.on.style, on)
+    Object.assign(name.off.style, off)
+  })
+}
+
+/** Has the bar and the names go from how they are drawn to where `to` puts
+ *  them. */
+export function glideBar(bar: Bar, to: () => void, options: KeyframeAnimationOptions): Animation[] {
+  const looks = () =>
+    [bar.element, ...bar.names.flatMap(({ on, off }) => [on, off])].map((element) => {
+      const { transform, opacity } = element.style
+      return { element, look: element === bar.element ? { transform } : { transform, opacity } }
+    })
+  const before = looks()
+  to()
+  return looks().map(({ element, look }, i) => element.animate([before[i].look, look], options))
 }
 
 // Not in TypeScript's own types yet.
 type ScrollTimelineClass = new (options: { source: Element; axis: 'x' }) => AnimationTimeline
 
 /**
- * Has the browser move the bar as `row`, a place for each tab, scrolls
- * sideways: at the scrolling's own frame rate, where a script gets 60 a second
- * in Safari (from 26.4 it does so apart from the page's scripts). Null where
- * it cannot, and the bar is for `drawBar` to move.
+ * Has the browser move the bar, and light the names, as `row`, a place for
+ * each tab, scrolls sideways: at the scrolling's own frame rate, where a
+ * script gets 60 a second in Safari (from 26.4 it does so apart from the
+ * page's scripts). Null where it cannot, and the bar is for `drawBar` to move.
  */
 export function tieBar(bar: Bar, row: HTMLElement): Animation | null {
   const { ScrollTimeline } = window as unknown as { ScrollTimeline?: ScrollTimelineClass }
   if (!ScrollTimeline || bar.labels.length < 2) return null
-  return bar.element.animate(
-    { transform: bar.labels.map((_, place) => barAt(bar, place, place, 0)) },
-    { timeline: new ScrollTimeline({ source: row, axis: 'x' }), fill: 'both' },
-  )
+  const options = { timeline: new ScrollTimeline({ source: row, axis: 'x' }), fill: 'both' } as const
+  bar.ties = bar.names.flatMap((name, tab) => {
+    const looks = bar.names.map((_, place) => nameAt(name, place === tab ? 1 : 0))
+    return [
+      name.on.animate(looks.map(({ on }) => on), options),
+      name.off.animate(looks.map(({ off }) => off), options),
+    ]
+  })
+  return bar.element.animate({ transform: bar.labels.map((_, place) => barAt(bar, place, place, 0)) }, options)
 }

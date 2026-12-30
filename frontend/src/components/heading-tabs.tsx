@@ -5,10 +5,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { tabsFloor } from '@/components/profile-tabs.tsx'
 import { PullRoom } from '@/components/pull-to-refresh.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
-import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
+import { TabName, useSwitchMotion } from '@/components/timeline-tabs.tsx'
 import { refreshPage, useRefreshEdge } from '@/lib/refresh.ts'
 import { noteVisit, takeUp, type Arrival } from '@/lib/resume.ts'
-import { cn } from '@/lib/utils.ts'
 
 /**
  * The tabs under a `PageHeader rule={false}`, each a timeline at a path of its
@@ -59,13 +58,10 @@ export function HeadingTabs({
             replace
             onClick={(event) => go(event, tab.to)}
             aria-current={tab.to === here ? 'page' : undefined}
-            className={cn(
-              'hover:text-foreground text-sm font-medium no-underline',
-              tab.to === here ? 'text-foreground' : 'text-muted-foreground',
-            )}
+            className="text-muted-foreground hover:text-foreground text-sm font-medium no-underline"
           >
             <span data-slot="timeline-label" className="relative -mb-px block px-3 pt-2.5 pb-3">
-              {tab.label}
+              <TabName label={tab.label} current={tab.to === here} />
               {tab.to === here && (
                 <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
               )}

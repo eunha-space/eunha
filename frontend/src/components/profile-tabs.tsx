@@ -21,7 +21,7 @@ import { RemoteHint } from '@/components/remote-hint.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
-import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
+import { TabName, useSwitchMotion } from '@/components/timeline-tabs.tsx'
 import { useDeletedPosts } from '@/lib/deleted-posts.ts'
 import { loadingFor } from '@/lib/loaded-pictures.ts'
 import { refreshPage, useRefreshFetch } from '@/lib/refresh.ts'
@@ -155,14 +155,11 @@ export function ProfileTabs({
               to={viewPath(base, view)}
               replace
               onClick={(event) => go(event, view)}
-              className={cn(
-                'hover:text-foreground text-sm font-medium no-underline',
-                current === view ? 'text-foreground' : 'text-muted-foreground',
-              )}
+              className="text-muted-foreground hover:text-foreground text-sm font-medium no-underline"
               aria-current={current === view ? 'page' : undefined}
             >
               <span data-slot="timeline-label" className="relative -mb-px block px-1 pt-3 pb-3.5">
-                {labels[view]}
+                <TabName label={labels[view]} current={current === view} />
                 {current === view && (
                   <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 h-0.5" />
                 )}

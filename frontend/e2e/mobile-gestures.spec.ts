@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { litNames } from './tab-names.ts'
 
 // On a phone, a swipe sideways moves between the timeline tabs, and a tap on a
 // post opens it, as X's app does.
@@ -145,6 +146,7 @@ test('a finger brings in the timeline beside this one, and may put it back', asy
   await expect(local).toBeInViewport()
   await expect(home).toBeInViewport()
   expect(await barLeft()).toBeGreaterThan(rest + 10)
+  expect(await litNames(page)).toEqual(['Following'])
   await expect(page).toHaveURL(/\/$/)
   // Let go short of the middle, it goes back, and nothing has changed.
   await touch.rest()
@@ -157,11 +159,15 @@ test('a finger brings in the timeline beside this one, and may put it back', asy
   // Past the middle, then flicked back: it goes back.
   touch = await finger(page, 360, 500)
   await touch.to(60)
+  // The name goes with the finger, and the page only once it lets go.
+  await expect.poll(() => litNames(page)).toEqual(['localhost'])
+  await on(page, 'Following')
   await touch.rest()
   await touch.to(130, 35)
   await touch.up()
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await on(page, 'Following')
+  expect(await litNames(page)).toEqual(['Following'])
 
   // The first timeline has none before it: it gives a little.
   touch = await finger(page, 100, 500)
@@ -194,6 +200,7 @@ test('a finger brings in the timeline beside this one, and may put it back', asy
   await expect(page).toHaveURL(/\/local$/)
   await on(page, 'localhost')
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
+  expect(await litNames(page)).toEqual(['localhost'])
   expect(await left()).toBe(0)
   await expect(local).toBeInViewport()
   expect(await page.evaluate(() => (window as unknown as { missing: number }).missing)).toBe(0)
