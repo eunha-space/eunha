@@ -11,7 +11,7 @@ const post = (feed, n) => ({ id: String(n), account: account(`${feed}${n % 17}`)
 const inject = `<style>.mobile-header{background:#ff00ff !important}</style><script>
 localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]));localStorage.setItem('eunha:active-account', '9');
 if (location.search.includes('standalone')) Object.defineProperty(navigator, 'standalone', { get: () => true });
-(() => { let rows = [], was = ''; const look = () => { const h = document.querySelector('.mobile-header'); if (h) { const b = h.getBoundingClientRect(); const row = [Math.round(scrollY), Math.round(b.top), Math.round(b.height), Math.round(visualViewport.offsetTop), innerHeight, document.documentElement.scrollHeight].join(','); if (row !== was) { rows.push(Math.round(performance.timeOrigin + performance.now()) + ',' + row); was = row } } requestAnimationFrame(look) }; requestAnimationFrame(look); setInterval(() => { if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 1500) })()
+(() => { let rows = [], was = ''; const look = () => { const h = document.querySelector('.mobile-header'); if (h) { const b = h.getBoundingClientRect(); const row = [Math.round(scrollY), Math.round(b.top), Math.round(b.height), Math.round(visualViewport.offsetTop * 10) / 10, innerHeight, document.documentElement.scrollHeight, document.querySelector('.pull-gap')?.offsetHeight ?? '', document.querySelector('.pull-to-refresh')?.dataset.stage ?? ''].join(','); if (row !== was) { rows.push(Math.round(performance.timeOrigin + performance.now()) + ',' + row); was = row } } requestAnimationFrame(look) }; requestAnimationFrame(look); setInterval(() => { if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 1500) })()
 </script>`
 const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
 createServer(async (req, res) => {
@@ -34,6 +34,7 @@ createServer(async (req, res) => {
     if (url.pathname.includes('verify_credentials')) return json({ ...account('me'), id: '9', source: { privacy: 'public' } })
     if (url.pathname === '/api/v2/instance') return json({ title: 'Example', domain: 'e.invalid', registrations: { enabled: false }, configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } } })
     if (url.pathname.startsWith('/api/v1/timelines/')) {
+      await new Promise((done) => setTimeout(done, 700))
       const feed = url.pathname.includes('home') ? 'home' : url.searchParams.get('local') === 'true' ? 'local' : 'other'
       const top = Number(url.searchParams.get('max_id') ?? 5001) - 1
       return json(Array.from({ length: 20 }, (_, i) => post(feed, top - i)))

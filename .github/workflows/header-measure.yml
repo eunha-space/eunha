@@ -15,8 +15,6 @@ jobs:
         include:
           - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: host, test: testHost, url: '' }
           - { name: before, ref: 48758a59, mode: host, test: testHost, url: '' }
-          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
-          - { name: before, ref: 48758a59, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
           - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: installed, test: testSafari, url: 'http://localhost:8099/?standalone' }
           - { name: before, ref: 48758a59, mode: installed, test: testSafari, url: 'http://localhost:8099/?standalone' }
     name: ${{ matrix.name }} ${{ matrix.mode }}

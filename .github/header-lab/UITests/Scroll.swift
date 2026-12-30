@@ -14,28 +14,30 @@ final class Scroll: XCTestCase {
         let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + dx, dy: to))
         a.press(forDuration: 0.02, thenDragTo: b, withVelocity: XCUIGestureVelocity(v), thenHoldForDuration: hold)
     }
+    func pull(_ app: XCUIApplication) { drag(app, 0.3, 0.75, 900) }
     func scroll(_ app: XCUIApplication) {
         sleep(6)
-        say("flings down")
-        for _ in 0..<6 { drag(app, 0.75, 0.25, 2500) }
-        sleep(1)
-        say("flings up")
-        for _ in 0..<3 { drag(app, 0.3, 0.8, 2500) }
-        sleep(1)
-        say("back and forth")
-        for _ in 0..<4 { drag(app, 0.75, 0.35, 1500); drag(app, 0.35, 0.75, 1500) }
-        sleep(1)
-        say("slow")
-        for _ in 0..<3 { drag(app, 0.75, 0.3, 300, hold: 0.4); drag(app, 0.3, 0.6, 300, hold: 0.4) }
-        say("aslant")
-        for _ in 0..<3 { drag(app, 0.75, 0.3, 1200, dx: 0.2); drag(app, 0.3, 0.7, 1200, dx: -0.2) }
-        sleep(1)
-        say("to the top")
-        for _ in 0..<12 { drag(app, 0.3, 0.85, 4000) }
-        sleep(1)
-        say("bounce")
-        for _ in 0..<2 { drag(app, 0.35, 0.8, 800); sleep(1) }
+        say("pull, then scroll at once")
+        pull(app)
+        for _ in 0..<3 { drag(app, 0.75, 0.3, 2000) }
+        say("back up")
+        for _ in 0..<5 { drag(app, 0.3, 0.8, 4000) }
+        sleep(2)
+        say("pull, wait 2 s, then scroll")
+        pull(app); sleep(2)
+        for _ in 0..<3 { drag(app, 0.75, 0.3, 2000) }
+        say("slowly on"); drag(app, 0.75, 0.3, 300, hold: 0.3)
+        say("back up")
+        for _ in 0..<5 { drag(app, 0.3, 0.8, 4000) }
+        sleep(2)
+        say("pull, then a slow drag")
+        pull(app); usleep(300_000)
+        drag(app, 0.7, 0.4, 300, hold: 0.3); drag(app, 0.7, 0.4, 300, hold: 0.3)
+        say("no pull: flings")
+        for _ in 0..<3 { drag(app, 0.75, 0.25, 2500) }
+        for _ in 0..<2 { drag(app, 0.35, 0.75, 1500) }
         say("end")
+        sleep(1)
     }
     override func setUp() {
         continueAfterFailure = true

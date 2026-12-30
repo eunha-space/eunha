@@ -17,5 +17,5 @@ echo "::endgroup::"
 echo "::group::$name page"
 grep -c , "$RUNNER_TEMP/$name.log"
 echo "where the page has the header (top, height, viewport offset):"; grep -v '^#' "$RUNNER_TEMP/$name.log" | awk -F, 'NF>6{print $3","$4","$5}' | sort | uniq -c | sort -rn | head -40
-grep '^#' "$RUNNER_TEMP/$name.log"
+cat "$RUNNER_TEMP/$name.log"
 echo "::endgroup::"
