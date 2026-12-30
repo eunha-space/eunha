@@ -1117,9 +1117,9 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
     );
 }
 
-/// `/api/eunha/v1/chats/name`: a group is called the same by everyone in it,
-/// and any of them may change it; nobody else is told, and a chat between two
-/// has no name.
+/// `/api/eunha/v1/chats/name`: a group is called by everyone in it what its
+/// first message was sent with, and a name given there later is its giver's
+/// alone. Nobody else is told, and a chat between two has no name.
 #[tokio::test]
 async fn test_a_group_chats_first_name_is_everyones_and_a_later_one_its_givers() {
     let ctx = TestContext::new("conv-chat-name").await;
@@ -1255,4 +1255,136 @@ async fn test_a_group_chats_first_name_is_everyones_and_a_later_one_its_givers()
         let resp = rename(ctx.alice_token.clone(), ids, name.to_owned()).await;
         assert_eq!(resp.status(), status, "{name}");
     }
+}
+
+/// `chat_name` on a direct message renames its group for everyone, as its text
+/// has to say. The newest name stands, over all but one's own, and those of
+/// somebody the reader blocks are not theirs to see.
+#[tokio::test]
+async fn test_a_message_renames_a_group_chat_for_everyone() {
+    let ctx = TestContext::new("conv-chat-rename").await;
+    accept_private_mentions(&ctx).await;
+    let (carol_id, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    let (alice, bob, carol) = (&ctx.alice_id, &ctx.bob_id, &carol_id.to_string());
+    let send =
+        |token: String, text: &'static str, visibility: &'static str, name: Option<String>| {
+            let api = &ctx.api;
+            async move {
+                let mut body = json!({"status": text, "visibility": visibility});
+                if let Some(name) = name {
+                    body["chat_name"] = json!(name);
+                }
+                api.post_json("/api/v1/statuses", Some(&token), &body).await
+            }
+        };
+    let name = |token: String, ids: [String; 2]| {
+        let api = &ctx.api;
+        async move {
+            let path = format!(
+                "/api/eunha/v1/chats/name?account_ids[]={}&account_ids[]={}",
+                ids[0], ids[1]
+            );
+            api.get(&path, Some(&token))
+                .await
+                .json::<Value>()
+                .await
+                .unwrap()
+        }
+    };
+    let of_alice = || name(ctx.alice_token.clone(), [bob.clone(), carol.clone()]);
+    let of_bob = || name(ctx.bob_token.clone(), [alice.clone(), carol.clone()]);
+    let of_carol = || name(carol_token.clone(), [alice.clone(), bob.clone()]);
+
+    // A group that started without a name can be given one.
+    let resp = send(ctx.alice_token.clone(), "@bob @carol hello", "direct", None).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let resp = send(
+        ctx.bob_token.clone(),
+        "@alice @carol Changed the group name to “Hikers”.",
+        "direct",
+        Some(" Hikers\n".into()),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let everyones = |name: &str| json!({"name": name, "own": false});
+    assert_eq!(of_alice().await, everyones("Hikers"));
+    assert_eq!(of_bob().await, everyones("Hikers"));
+    assert_eq!(of_carol().await, everyones("Hikers"));
+
+    // One's own name stays over a newer one for everyone.
+    let resp = ctx
+        .api
+        .put_json(
+            "/api/eunha/v1/chats/name",
+            Some(&ctx.alice_token),
+            &json!({"account_ids": [bob, carol], "name": "Friends"}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.json::<Value>().await.unwrap(),
+        json!({"name": "Friends", "own": true})
+    );
+    let resp = send(
+        carol_token.clone(),
+        "@alice @bob Changed the group name to “Walkers”.",
+        "direct",
+        Some("Walkers".into()),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(of_bob().await, everyones("Walkers"));
+    assert_eq!(of_alice().await, json!({"name": "Friends", "own": true}));
+
+    // Whoever blocks Carol has the name from before hers.
+    let resp = ctx
+        .api
+        .post_json(
+            &format!("/api/v1/accounts/{carol}/block"),
+            Some(&ctx.bob_token),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(of_bob().await, everyones("Hikers"));
+    assert_eq!(of_carol().await, everyones("Walkers"));
+
+    // Renaming it for everyone is giving up one's own name for it.
+    let resp = send(
+        ctx.alice_token.clone(),
+        "@bob @carol Changed the group name to “Climbers”.",
+        "direct",
+        Some("Climbers".into()),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    for given in [of_alice().await, of_bob().await, of_carol().await] {
+        assert_eq!(given, everyones("Climbers"));
+    }
+
+    for (text, visibility, name) in [
+        // Nobody would know who renamed it.
+        ("@bob @carol hi", "direct", "Runners"),
+        ("@bob Runners", "direct", "Runners"),
+        ("@bob @carol Runners", "public", "Runners"),
+    ] {
+        let resp = send(
+            ctx.alice_token.clone(),
+            text,
+            visibility,
+            Some(name.to_owned()),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{text}");
+    }
+    let resp = send(
+        ctx.alice_token.clone(),
+        "@bob @carol hi",
+        "direct",
+        Some("x".repeat(51)),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(of_carol().await, everyones("Climbers"));
 }

@@ -250,7 +250,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
       <DialogContent showCloseButton={false} initialFocus={close} finalFocus={returnFocus}
         // Not w-screen, which counts the page's scrollbar gutter and so sets the
         // viewer off to the left, its edge out of the window.
-        className="flex h-dvh w-full max-w-none gap-0 rounded-none bg-background p-0 text-foreground ring-0 sm:max-w-none"
+        className="covers-page flex h-dvh w-full max-w-none gap-0 rounded-none bg-background p-0 text-foreground ring-0 sm:max-w-none"
         onClick={event => event.stopPropagation()}>
         <div ref={root} className="flex min-h-0 min-w-0 flex-1">
           <div data-slot="viewer-media" className="flex min-w-0 flex-1 flex-col bg-background text-foreground">

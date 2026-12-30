@@ -522,7 +522,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
               aria-labelledby={headingId}
               data-mode={isMessage ? 'message' : 'post'}
               className={cn(
-                'compose-panel text-foreground fixed z-50 md:rounded-xl md:border md:shadow-xl',
+                'compose-panel max-md:covers-page text-foreground fixed z-50 md:rounded-xl md:border md:shadow-xl',
                 // Where it sits and how wide: `.compose-panel` in styles.css.
                 // Motion eunha adds: upstream swaps the panel in with none.
                 closing

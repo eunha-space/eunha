@@ -1145,6 +1145,7 @@ async fn publish_one(
         scheduled_at: None,
         allowed_mentions: ids("allowed_mentions"),
         only_mention: ids("only_mention"),
+        chat_name: None,
     };
 
     // `PostStatusService#validate_media!` over the scheduled status's own

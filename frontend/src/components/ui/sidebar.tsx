@@ -207,8 +207,10 @@ function Sidebar({
           // The drawer is the visible screen's height (`dvh`, which follows
           // Safari's bars, where `h-full` can reach under them), clips to it,
           // and scrolls its content, which keeps a swipe that reaches the end
-          // of the list from passing to the locked page behind it.
-          className="w-(--sidebar-width) gap-0 overflow-hidden bg-sidebar p-0 outline-none text-sidebar-foreground data-[side=left]:h-dvh data-[side=right]:h-dvh [&>button]:hidden [&_[data-sidebar=content]]:overscroll-contain"
+          // of the list from passing to the locked page behind it. Its ground
+          // runs on below the screen (`covers-page`) as a shadow, which what it
+          // clips does not take in.
+          className="w-(--sidebar-width) shadow-[0_30rem_0_0_var(--sidebar),0_10px_15px_-3px_rgb(0_0_0/0.1),0_4px_6px_-4px_rgb(0_0_0/0.1)] gap-0 overflow-hidden bg-sidebar p-0 outline-none text-sidebar-foreground data-[side=left]:h-dvh data-[side=right]:h-dvh [&>button]:hidden [&_[data-sidebar=content]]:overscroll-contain"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,

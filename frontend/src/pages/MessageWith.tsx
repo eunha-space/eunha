@@ -84,8 +84,6 @@ export default function MessageWith() {
         {accounts ? <DisplayName account={accounts[i]} /> : <Handle acct={h} />}
       </span>
     )),
-    // One with a message in it is opened at that instead.
-    false,
   )
 
   return (

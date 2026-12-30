@@ -273,6 +273,20 @@ test('the post is beside its picture, with its replies and without the pictures 
   await expect(page.getByRole('dialog').getByText('Image 1 of 2')).toBeVisible()
 })
 
+// A tablet's keyboard goes: for a moment the screen is taller than the viewer.
+test('nothing of the page is seen under the viewer as the keyboard goes', async ({ page }) => {
+  await setupMember(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  await expect(beside(page)).toBeVisible()
+  const viewer = page.getByRole('dialog')
+  await viewer.evaluate((el) => {
+    el.style.cssText += 'top: 0; translate: -50% 0; height: 50%'
+  })
+  await expect.poll(() => viewer.evaluate((el) =>
+    [0.6, 0.8, 0.99].map((part) => document.elementFromPoint(innerWidth / 2, innerHeight * part) === el),
+  )).toEqual([true, true, true])
+})
+
 test('what is done to the post beside its picture shows on the page under it', async ({ page }) => {
   await setupMember(page)
   await page.getByRole('button', { name: 'View image: A blue portrait' }).click()

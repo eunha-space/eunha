@@ -215,6 +215,10 @@ pub struct PostStatusForm {
     /// anyone else in the text is only text (see [`keep_mentions`]).
     #[serde(default, deserialize_with = "rails::opt_strings")]
     pub only_mention: Option<Vec<String>>,
+    /// Eunha's own: what a direct message renames its group chat to for
+    /// everyone in it, which its text has to say (`crate::statuses::chat_names`).
+    #[serde(default, deserialize_with = "rails::opt_present")]
+    pub chat_name: Option<String>,
 }
 
 /// Why [`process_status`] posted nothing.
@@ -245,6 +249,38 @@ pub struct Posting<'a> {
     /// The id the status is given, so that a caller can tell whether a
     /// failure came before it was written or after.
     pub status_id: i64,
+}
+
+/// What a post with `chat_name` renames its chat to: a direct message to two or
+/// more others, whose text has the name, so that everyone in the chat is told
+/// who renamed it, whatever software they read it with.
+fn new_chat_name(
+    name: &str,
+    visibility: &str,
+    text: &str,
+    author: &Account,
+    mentioned: &[(String, Account)],
+) -> AppResult<String> {
+    use crate::statuses::chat_names;
+
+    let name = chat_names::clean(name);
+    let others: std::collections::HashSet<i64> = mentioned
+        .iter()
+        .map(|(_, account)| account.id)
+        .filter(|&id| id != author.id)
+        .collect();
+    let error = if visibility != "direct" || others.len() < 2 {
+        "Only a chat with two or more other people has a name".to_owned()
+    } else if name.is_empty() {
+        "Name can't be blank".to_owned()
+    } else if name.chars().count() > chat_names::MAX_LENGTH {
+        chat_names::too_long()
+    } else if !chat_names::says(text, &name) {
+        "The message has to say what it renames the chat to".to_owned()
+    } else {
+        return Ok(name);
+    };
+    Err(AppError::Unprocessable(error))
 }
 
 /// `PostStatusService#process_status!` and `postprocess_status!`: the
@@ -360,6 +396,11 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
             return Err(PostError::UnexpectedMentions(body));
         }
     }
+
+    let chat_name = match form.chat_name.as_deref() {
+        Some(name) => Some(new_chat_name(name, &visibility, &text, account, &resolved)?),
+        None => None,
+    };
 
     // Mastodon safeguard_private_mention_quote!, after safeguard_mentions!: a
     // direct post that quotes someone else's status must mention that author,
@@ -639,9 +680,19 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     .await;
 
     // The first message of a group chat gives everyone the name its author
-    // gave it: before it is in anyone's chats, where the mention's notification
-    // puts it, or goes to other servers.
-    if visibility == "direct" {
+    // gave it, and one that renames the chat its new one: before it is in
+    // anyone's chats, where the mention's notification puts it, or goes to
+    // other servers.
+    if let Some(name) = &chat_name {
+        crate::statuses::chat_names::rename_for_everyone(
+            &state.db,
+            account.id,
+            status.id,
+            name,
+            status.created_at,
+        )
+        .await?;
+    } else if visibility == "direct" {
         crate::statuses::chat_names::share_first(&state.db, account.id, status.id).await?;
     }
 

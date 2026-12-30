@@ -168,6 +168,9 @@ export function postStatus(
     // The ids of the accounts to mention; a handle of anyone else in the text
     // is only text. Without it, everyone the text names is mentioned.
     onlyMention?: string[]
+    // What a direct message, which has to say it, renames its group chat to for
+    // everyone in it.
+    chatName?: string
   },
 ): Promise<mastodon.v1.Status> {
   const { mediaIds, poll, ...post } = params
@@ -973,22 +976,26 @@ export async function findChatWith(
 /** The longest name a group chat takes. */
 export const CHAT_NAME_LENGTH = 50
 
-async function chatName(token: string, accountIds: string[], init?: RequestInit): Promise<string | null> {
+/** What the reader calls a group chat, if anything, and whether only they do. */
+export type ChatName = { name: string | null; own: boolean }
+
+async function chatName(token: string, accountIds: string[], init?: RequestInit): Promise<ChatName> {
   const params = new URLSearchParams(accountIds.map((id) => ['account_ids[]', id]))
   const res = await fetch(`${window.location.origin}/api/eunha/v1/chats/name${init ? '' : `?${params}`}`, {
     ...init,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
   })
   if (!res.ok) throw await responseError(res)
-  return ((await res.json()) as { name: string | null }).name
+  return res.json()
 }
 
-/** What the reader calls the group chat with `accountIds`, if anything. */
+/** What the reader calls the group chat with `accountIds`. */
 export const getChatName = (token: string, accountIds: string[]) => chatName(token, accountIds)
 
 /**
  * Names that chat for the reader, and for everyone in it if they go on to send
- * its first message; `''` goes back to the name it was started with.
+ * its first message; `''` goes back to the name it has for everyone. A message
+ * with `chatName` (`postStatus`) renames it for everyone after that.
  */
 export const setChatName = (token: string, accountIds: string[], name: string) =>
   chatName(token, accountIds, { method: 'PUT', body: JSON.stringify({ account_ids: accountIds, name }) })

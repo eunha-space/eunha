@@ -82,7 +82,12 @@ export function useRecipientSearch(token: string, query: string, recipients: mas
   return { q, searching, suggestions }
 }
 
-/** The people chosen, each with a button that takes them out again. */
+/**
+ * The people chosen, each with a button that takes them out again. They have a
+ * line around them, as they are drawn on more than one ground: the new message
+ * window is of their own colour, where without it only the gaps they make
+ * would show.
+ */
 export function RecipientChips({ recipients }: { recipients: mastodon.v1.Account[] }) {
   return (
     <>
@@ -91,7 +96,7 @@ export function RecipientChips({ recipients }: { recipients: mastodon.v1.Account
           key={a.id}
           showRemove={false}
           title={handle(a.acct)}
-          className="bg-background h-6 max-w-full pr-0"
+          className="border-input bg-background h-6 max-w-full border pr-0"
         >
           <AccountAvatar account={a} className="size-4 shrink-0 rounded-sm" />
           <DisplayName account={a} className="truncate" />
