@@ -34,7 +34,7 @@ import {
 import { calendarDay } from '@/lib/date.ts'
 import { useKeptState } from '@/lib/kept-state.ts'
 import { currentLocale, t } from '@/i18n.tsx'
-import { errorMessage } from '@/lib/utils.ts'
+import { cn, errorMessage } from '@/lib/utils.ts'
 
 // Mastodon's dashboard, in its order: the five counters, then the dimensions.
 const MEASURES: { key: string; label: string; href?: string }[] = [
@@ -196,7 +196,7 @@ function DimensionCard({
         <h2 className="text-sm font-semibold">{label}</h2>
         {loading && <RankSkeleton />}
         {!loading && rows.length === 0 && <p className="text-muted-foreground text-xs">{t({ id: 'eunha.admin.dashboard.no_data', defaultMessage: 'No data' })}</p>}
-        <ul className="space-y-1.5">
+        {rows.length > 0 && <ul className="space-y-1.5">
           {rows.map((r) => (
             <li key={r.key} className="space-y-0.5" title={`${r.human_key}: ${r.human_value ?? r.value}`}>
               <div className="flex justify-between gap-2 text-xs">
@@ -213,7 +213,7 @@ function DimensionCard({
               </div>
             </li>
           ))}
-        </ul>
+        </ul>}
       </CardContent>
     </Card>
   )
@@ -382,6 +382,11 @@ export default function Dashboard() {
     can(permissions, r.permission),
   )
   const pendingChecks = waiting?.pending_server_checks ?? 0
+  // What is under something of unknown height is not seen before it is known:
+  // the health card over the latest actions and, on a narrower window, those
+  // over the figures.
+  const checked = !!waiting || waitingFailed
+  const settled = checked && (!auditLog || logs !== null)
 
   const byKey = <T extends { key: string }>(list: T[], key: string) =>
     list.find((x) => x.key === key)
@@ -430,7 +435,7 @@ export default function Dashboard() {
     <AdminLayout title={t({ id: 'mastodon.admin.dashboard.title', defaultMessage: 'Dashboard' })} permission="view_dashboard" actions={periodPicker}>
       <AdminError error={error} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-4">
+        <div className={cn('min-w-0 space-y-4', !settled && 'max-xl:invisible')}>
           <p className="text-muted-foreground text-xs">
             {t({ id: 'eunha.admin.dashboard.last_days', defaultMessage: 'Last {days} days, against the {days} before.' }, { days: period })}
           </p>
@@ -495,7 +500,7 @@ export default function Dashboard() {
             </Card>
           )}
           {auditLog && (
-            <Card className="gap-1 py-3">
+            <Card className={cn('gap-1 py-3', !checked && 'invisible')}>
               <CardContent className="px-3">
                 <h2 className="mb-1 text-sm font-semibold">
                   {t({ id: 'eunha.admin.dashboard.recent_actions', defaultMessage: 'Recent actions' })}

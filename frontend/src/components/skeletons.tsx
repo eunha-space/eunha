@@ -30,12 +30,13 @@ function lines(n: number, className = 'h-4') {
   ))
 }
 
-/** A bar standing for words, centred in the height a line of them has, so that
- *  what is under it is where it will be. `line` is that height. */
-function Words({ line = 'h-5', className }: { line?: string; className?: string }) {
+/** A bar standing for words, as wide as `bar` says, centred in the height a
+ *  line of them has (`className`), so that what is under it is where it will
+ *  be. */
+function Words({ className, bar }: { className?: string; bar?: string }) {
   return (
-    <div className={cn('flex items-center', line)}>
-      <Skeleton className={cn('h-3 max-w-full', className)} />
+    <div className={cn('flex h-5 items-center', className)}>
+      <Skeleton className={cn('h-3 max-w-full', bar)} />
     </div>
   )
 }
@@ -54,13 +55,13 @@ export function StatusSkeleton({ n = 0 }: { n?: number }) {
         <div className="@container">
           {/* On one line where there is room for both, as on the card. */}
           <div className="flex flex-col @[22rem]:flex-row @[22rem]:gap-x-2">
-            <Words line="h-[1.09375rem] @[22rem]:h-5" className="w-28" />
-            <Words line="h-[1.09375rem] @[22rem]:h-5" className="w-32" />
+            <Words className="h-[1.09375rem] @[22rem]:h-5" bar="w-28" />
+            <Words className="h-[1.09375rem] @[22rem]:h-5" bar="w-32" />
           </div>
         </div>
         <div>
           {POSTS[n % POSTS.length].map((width, i) => (
-            <Words key={i} line="h-[1.375rem]" className={width} />
+            <Words key={i} className="h-[1.375rem]" bar={width} />
           ))}
         </div>
         <div className="flex h-7 items-center justify-between pr-1">
@@ -112,17 +113,17 @@ export function ThreadSkeleton() {
           <div className="flex gap-3">
             <Skeleton className="size-10 shrink-0 rounded-full" />
             <div className="flex-1 self-center">
-              <Words line="h-[1.09375rem]" className="w-32" />
-              <Words line="h-[1.09375rem]" className="w-24" />
+              <Words className="h-[1.09375rem]" bar="w-32" />
+              <Words className="h-[1.09375rem]" bar="w-24" />
             </div>
           </div>
           <div>
             {['w-full', 'w-11/12', 'w-3/5'].map((width) => (
-              <Words key={width} line="h-6" className={width} />
+              <Words key={width} className="h-6" bar={width} />
             ))}
           </div>
           <div className="border-b pb-3">
-            <Words className="w-40" />
+            <Words bar="w-40" />
           </div>
           <div className="flex h-7 items-center justify-between pr-1">
             {Array.from({ length: 5 }, (_, i) => (
@@ -163,8 +164,8 @@ export function AccountRowSkeleton() {
     <div className="flex items-center gap-3 p-2">
       <Skeleton className="size-10 shrink-0 rounded-full" />
       <div className="min-w-0 flex-1">
-        <Words line="h-6" className="w-32" />
-        <Words className="w-24" />
+        <Words className="h-6" bar="w-32" />
+        <Words bar="w-24" />
       </div>
     </div>
   )
@@ -186,9 +187,9 @@ export function AccountListSkeleton({ count = 4 }: { count?: number }) {
 export function ServerSummarySkeleton() {
   return (
     <div aria-hidden className="space-y-1 border-b px-3 py-3 sm:px-4">
-      <Words line="h-7" className="h-4 w-36" />
-      <Words className="w-4/5" />
-      <Words className="w-32" />
+      <Words className="h-7" bar="h-4 w-36" />
+      <Words bar="w-4/5" />
+      <Words className="h-6" bar="w-32" />
     </div>
   )
 }
@@ -200,21 +201,21 @@ export function PeopleSkeleton({ count = 3, heading }: { count?: number; heading
     <>
       {heading}
       <Loading>
-        <Words line="mt-1 h-4 px-2" className="h-2.5 w-44" />
+        <Words className="mt-1 h-4 px-2" bar="h-2.5 w-44" />
         {Array.from({ length: count }, (_, i) => (
           <div key={i} className="flex gap-3 px-2">
             <Skeleton className="mt-3 size-10 shrink-0 rounded-full" />
             <div className={cn('min-w-0 flex-1 py-3', i > 0 && 'border-t')}>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <Words line="h-6" className="w-32" />
-                  <Words className="w-24" />
+                  <Words className="h-6" bar="w-32" />
+                  <Words bar="w-24" />
                 </div>
                 <Skeleton className="h-7 w-16 shrink-0" />
               </div>
               <div className="mt-0.5">
-                <Words className="w-full" />
-                <Words className="w-2/3" />
+                <Words bar="w-full" />
+                <Words bar="w-2/3" />
               </div>
             </div>
           </div>
@@ -241,8 +242,8 @@ export function NotificationSkeleton() {
       <div className="min-w-0 flex-1 space-y-1.5">
         <Skeleton className="size-8 rounded-full" />
         <div className="space-y-0.5">
-          <Words line="h-[1.375rem]" className="w-40" />
-          <Words line="h-[1.375rem]" className="w-2/3" />
+          <Words className="h-[1.375rem]" bar="w-40" />
+          <Words className="h-[1.375rem]" bar="w-2/3" />
         </div>
       </div>
     </div>
@@ -321,7 +322,7 @@ export function ListRowsSkeleton({ count = 2, lines: n = 2 }: { count?: number; 
         <div key={i} className="flex items-center justify-between gap-2 p-2">
           <div className="min-w-0 flex-1">
             {Array.from({ length: n }, (_, line) => (
-              <Words key={line} line={line > 0 && n > 2 ? 'h-4' : 'h-5'} className={['w-40', 'w-56', 'w-24'][(i + line) % 3]} />
+              <Words key={line} className={line > 0 && n > 2 ? 'h-4' : 'h-5'} bar={['w-40', 'w-56', 'w-24'][(i + line) % 3]} />
             ))}
           </div>
           <Skeleton className="h-7 w-16 shrink-0" />
@@ -339,8 +340,8 @@ export function ActionLogSkeleton({ count = 5 }: { count?: number }) {
         <div key={i} className="flex items-start gap-3 p-2.5">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1">
-            <Words className={['w-4/5', 'w-full', 'w-3/5'][i % 3]} />
-            <Words line="h-6" className="w-24" />
+            <Words bar={['w-4/5', 'w-full', 'w-3/5'][i % 3]} />
+            <Words className="h-6" bar="w-24" />
           </div>
         </div>
       ))}
@@ -451,17 +452,17 @@ export function ProfileSkeleton() {
         <Skeleton className="h-7 w-24" />
       </div>
       <div className="mt-3">
-        <Words line="h-[1.5625rem]" className="h-4 w-40" />
-        <Words line="h-6" className="w-28" />
+        <Words className="h-[1.5625rem]" bar="h-4 w-40" />
+        <Words className="h-6" bar="w-28" />
       </div>
       <div className="mt-4">
-        <Words line="h-[1.525rem]" className="w-full" />
-        <Words line="h-[1.525rem]" className="w-3/4" />
+        <Words className="h-[1.525rem]" bar="w-full" />
+        <Words className="h-[1.525rem]" bar="w-3/4" />
       </div>
       <div className="mt-4 flex gap-5">
-        <Words className="w-16" />
-        <Words className="w-20" />
-        <Words className="w-20" />
+        <Words bar="w-16" />
+        <Words bar="w-20" />
+        <Words bar="w-20" />
       </div>
       <div className="frame-bleed mt-4 mb-3 flex h-[2.9375rem] items-center gap-7 border-b px-4">
         {['w-10', 'w-12', 'w-12'].map((width, i) => (

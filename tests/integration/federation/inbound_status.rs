@@ -944,8 +944,8 @@ async fn test_a_remote_post_opening_with_a_hashtag_is_no_reply() {
 }
 
 /// The name of a group chat goes with every message in it between eunha
-/// servers, `chatName` and `chatNamedAt`, and the latest one stands. A chat
-/// between two takes none, nor does a post that is not a direct message.
+/// servers, as `chatName`, and is taken from the first. A chat between two
+/// takes none, nor does a post that is not a direct message.
 #[tokio::test]
 async fn test_a_group_chats_name_goes_with_its_messages() {
     let ctx = TestContext::new("inbound-chat-name").await;
@@ -1039,4 +1039,104 @@ async fn test_a_group_chats_name_goes_with_its_messages() {
         .await
         .unwrap();
     assert_eq!(kept, 1);
+}
+
+/// A message with `chatNamedAt` renames a group chat for everyone in it here,
+/// when its text says so. The latest name stands, whichever arrives last, and
+/// the message that renames a chat here says so to other servers.
+#[tokio::test]
+async fn test_a_remote_message_renames_a_group_chat() {
+    let ctx = TestContext::new("inbound-chat-rename").await;
+    let (remy_id, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
+    let to = [
+        format!("https://{}/users/alice", ctx.domain),
+        format!("https://{}/users/bob", ctx.domain),
+    ];
+    let now = chrono::Utc::now();
+    let message = |n: u32, text: &str, name: &str, named_ago: Option<i64>| {
+        let tag: Vec<Value> = to
+            .iter()
+            .map(|href| json!({"type": "Mention", "href": href}))
+            .collect();
+        let mut note = json!({
+            "id": format!("{remy}/statuses/{n}"),
+            "type": "Note",
+            "attributedTo": remy,
+            "to": to,
+            "tag": tag,
+            "content": format!("<p>{text}</p>"),
+            "published": now.to_rfc3339(),
+            "chatName": name,
+        });
+        if let Some(seconds) = named_ago {
+            note["chatNamedAt"] = json!((now - chrono::Duration::seconds(seconds)).to_rfc3339());
+        }
+        create(&remy, note)
+    };
+    let name = || async {
+        let resp = ctx
+            .api
+            .get(
+                &format!(
+                    "/api/eunha/v1/chats/name?account_ids[]={remy_id}&account_ids[]={}",
+                    ctx.bob_id
+                ),
+                Some(&ctx.alice_token),
+            )
+            .await;
+        resp.json::<Value>().await.unwrap()["name"].clone()
+    };
+
+    send(&ctx, &remy, &key, &message(1, "hello", "Hikers", None)).await;
+    let walkers = "Changed the group name to “Hills &amp; walks”.";
+    send(
+        &ctx,
+        &remy,
+        &key,
+        &message(2, walkers, "Hills & walks", Some(60)),
+    )
+    .await;
+    assert_eq!(name().await, "Hills & walks");
+    // One that nobody in the chat would see.
+    send(&ctx, &remy, &key, &message(3, "hi", "Sneaky", Some(30))).await;
+    // One from before, that came late.
+    send(&ctx, &remy, &key, &message(4, "Older", "Older", Some(600))).await;
+    assert_eq!(name().await, "Hills & walks");
+
+    // One from the future does not keep the chat from being renamed again.
+    send(
+        &ctx,
+        &remy,
+        &key,
+        &message(5, "Ahead", "Ahead", Some(-9000)),
+    )
+    .await;
+    assert_eq!(name().await, "Ahead");
+    let mut notes = Vec::new();
+    for body in [
+        json!({"status": "@remy@remote.invalid @bob now Climbers", "visibility": "direct",
+               "chat_name": "Climbers"}),
+        json!({"status": "@remy@remote.invalid @bob hi", "visibility": "direct"}),
+    ] {
+        let posted: Value = ctx
+            .api
+            .post_json("/api/v1/statuses", Some(&ctx.alice_token), &body)
+            .await
+            .json()
+            .await
+            .unwrap();
+        let id: i64 = posted["id"].as_str().unwrap().parse().unwrap();
+        let note = eunha::federation::note::build_note(&ctx.state, &ctx.domain, id)
+            .await
+            .unwrap()
+            .unwrap()
+            .into_note();
+        notes.push(note);
+    }
+    assert_eq!(name().await, "Climbers");
+    for note in &notes {
+        assert_eq!(note["chatName"], "Climbers");
+    }
+    assert!(notes[0]["chatNamedAt"].is_string());
+    assert!(notes[1]["chatNamedAt"].is_null());
 }

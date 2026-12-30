@@ -16,8 +16,8 @@ import { noteVisit, resumeState } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
-/** The tabs, in order: the timelines this reader may read, and with `unknown`
- *  whether the instance has yet to say which they are. */
+/** The tabs, in order: the timelines this reader may read. Null stands for one
+ *  most servers have, until the instance has said which there are. */
 export function useTimelineTabs() {
   const token = getToken()
   const [instance, setInstance] = useState(getCachedInstance)
@@ -40,15 +40,16 @@ export function useTimelineTabs() {
   const access = liveFeedsFor(token, getMeAccount())
   const local = access.local || pathname === '/local'
   const federated = access.federated || pathname === '/public'
-  const tabs = [
+  const unknown = !instance && !failed
+  const tabs: ({ to: string; label: string } | null)[] = [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
-    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: siteName() }] : []),
-    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' }) }] : []),
+    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: siteName() }] : unknown && (token || !federated) ? [null] : []),
+    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' }) }] : unknown && token ? [null] : []),
   ]
-  return { tabs, unknown: !instance && !failed }
+  return tabs
 }
 
-export const useTimelines = () => useTimelineTabs().tabs
+export const useTimelines = () => useTimelineTabs().filter((tab) => tab !== null)
 
 /**
  * Following, the site's own feed and Elsewhere as one row of tabs, each as wide as
@@ -70,9 +71,8 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
   useRefreshEdge()
   const { pathname, key } = useLocation()
   useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
-  const { tabs, unknown } = useTimelineTabs()
-  // As many as most servers have, for those there are not to move or grow.
-  const missing = unknown ? Math.max(0, (getToken() ? 3 : 1) - tabs.length) : 0
+  const slots = useTimelineTabs()
+  const tabs = slots.filter((tab) => tab !== null)
   const reclick = useReclickRefresh()
   const nav = useSwitchMotion(tabs.map((tab) => tab.to), pathname)
   return (
@@ -82,7 +82,11 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
       data-slot="timeline-tabs"
       className="timeline-tabs frame-bleed relative flex items-stretch border-b"
     >
-      {tabs.map((tab) => (
+      {slots.map((tab, i) => tab === null ? (
+        <div key={i} aria-hidden className="flex h-12 min-w-0 flex-1 items-center justify-center">
+          <Skeleton className="h-3 w-14" />
+        </div>
+      ) : (
         <NavLink
           key={tab.to}
           to={tab.to}
@@ -107,11 +111,6 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
             </span>
           )}
         </NavLink>
-      ))}
-      {Array.from({ length: missing }, (_, i) => (
-        <div key={i} aria-hidden className="flex h-12 min-w-0 flex-1 items-center justify-center">
-          <Skeleton className="h-3 w-14" />
-        </div>
       ))}
       {children && <div className="flex shrink-0 items-center px-2">{children}</div>}
       <RefreshBar at="edge" />
