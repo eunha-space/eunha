@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { useBackDismiss } from "@/hooks/use-back-dismiss"
+import { useKeepsPlace } from "@/hooks/use-keeps-place"
 import { Button } from "@/components/ui/button"
 import { XButton } from "@/components/ui/x-button"
 import { t } from "@/i18n.tsx"
@@ -13,6 +14,7 @@ import { t } from "@/i18n.tsx"
 function Dialog({ back, ...props }: DialogPrimitive.Root.Props & { back?: false | (() => void | false) }) {
   const actions = React.useRef<DialogPrimitive.Root.Actions>(null)
   useBackDismiss(back !== false && !!props.open, back || (() => actions.current?.close()), "window")
+  useKeepsPlace(!!props.open)
   return <DialogPrimitive.Root data-slot="dialog" actionsRef={actions} {...props} />
 }
 

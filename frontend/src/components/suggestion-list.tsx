@@ -166,7 +166,7 @@ export function SuggestionList<T>({
 
   return (
     // Opened and closed by what is typed; the field keeps the focus.
-    <Popover open={open}>
+    <Popover open={open} back={false}>
       <PopoverContent
         inert={!open}
         anchor={anchor}

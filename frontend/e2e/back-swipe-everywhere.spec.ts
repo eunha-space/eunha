@@ -92,14 +92,14 @@ const parts = (page: Page, root: string) => page.locator(root).evaluate((frame) 
 })
 
 /** Goes back with a finger from what `open` opens over the page on screen, and
-    says what was wrong: from its middle, or its top where the middle is a tab's
+    says what was wrong: from its middle, or its top or its header where that is a tab's
     own to follow; with `everywhere`, from its top, middle and bottom. */
 async function goesBack(page: Page, open: () => Promise<void>, everywhere = false) {
   const from = await at(page)
   const was = await parts(page, '.page-frame')
   const wrong: string[] = []
   let swiped = 0
-  for (const y of everywhere ? [130, 420, 760] : [420, 130]) {
+  for (const y of everywhere ? [130, 420, 760] : [420, 130, 24]) {
     if (swiped > 0 && !everywhere) break
     await open()
     await expect.poll(() => at(page)).not.toBe(from)

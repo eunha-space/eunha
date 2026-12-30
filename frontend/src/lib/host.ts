@@ -115,6 +115,9 @@ function tabOf(pathname: string): string | null {
   if (first === 'explore' || first === 'search') return '/explore'
   return first === 'notifications' || first === 'messages' ? `/${first}` : null
 }
+/** The tab the last of `pages` is in. An app starts out at home, whatever page
+    it opens first. */
+const tabOfLast = (pages: Entry[]) => pages.map((page) => tabOf(pathOf(page))).filter((tab) => tab !== null).at(-1) ?? '/'
 /** A tab's own page, rather than one opened from it. */
 const isTabPage = (pathname: string) =>
   isPlace(pathname) || /^\/(explore\/[^/]+|notifications\/(mentions|moderation))$/.test(pathname)
@@ -215,9 +218,7 @@ function openTab(path: string, navigate: Navigate) {
     savePositionOnScreen()
     const here = openPages()
     const inTabs = here.filter((page) => tabOf(pathOf(page)) !== null)
-    // An app starts out at home, whatever page it opens first.
-    const last = inTabs.at(-1)
-    if ((last ? tabOf(pathOf(last)) : '/') === path) {
+    if (tabOfLast(here) === path) {
       if (isTabPage(window.location.pathname)) return fresh(path)
       const under = inTabs.filter((page) => isTabPage(pathOf(page))).at(-1)
       // With none under it, as for a notification's post, it comes as if it were.
@@ -288,6 +289,26 @@ function clientPath(address: string, routes: RouteObject[]): string | null {
   return url.pathname + url.search + url.hash
 }
 
+// The state the app was last told.
+let told: HostState | null = null
+/** Tells the app the state of the page. */
+export function tellHost(state: HostState) {
+  told = state
+  window.eunhaHost?.onState?.(state)
+}
+
+/**
+ * A window asks before it closes, and the page stays meanwhile. An app marks
+ * the tab pressed at once, and a page such as a profile as in the tab marked
+ * last: told of the tab's own page first, it marks that one again.
+ */
+function stayed() {
+  if (!told) return
+  const state = told
+  tellHost({ ...state, path: tabOfLast(openPages()) })
+  tellHost(state)
+}
+
 /**
  * Answers `eunha:open`, whose `detail` is the page's address, by taking it
  * (`preventDefault`) where the web client can go there as it is. Otherwise,
@@ -326,6 +347,6 @@ export function openForHost(routes: RouteObject[], router: ReturnType<typeof cre
       else if (isTab) openTab(path, navigate)
       else if (hostDrawsNavigation() && isPlace(path)) backToFirst(() => navigate(path, { replace: true }))
       else navigate(path)
-    })
+    }, stayed)
   })
 }

@@ -86,3 +86,106 @@ test('a post being reported is closed by Back', async ({ page }) => {
   await expect(window).toHaveCount(0)
   expect(await path(page)).toBe('/@bob')
 })
+
+test('an app’s tab or button to write does not throw away a profile being changed', async ({ page }) => {
+  await page.addInitScript(() => {
+    const told: unknown[] = []
+    // openPage sets the host after this, whole.
+    let host = {}
+    Object.defineProperty(window, 'eunhaHost', {
+      get: () => host,
+      set: (given: object) => { host = { ...given, onState: (state: unknown) => told.push(state) } },
+    })
+    Object.assign(window, { told })
+  })
+  await openPage(page, '/', { locale: 'en', app: true })
+  await open(page, '/@alice')
+  await expect.poll(() => path(page)).toBe('/@alice')
+  await page.getByRole('button', { name: 'Edit profile' }).click()
+  const window = page.getByRole('dialog')
+  const question = page.getByRole('alertdialog')
+  await expect(window).toBeVisible()
+  // The app's button would lie over what is in the window.
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { told: unknown[] }).told.at(-1))).toMatchObject({ overlay: false, drawer: true, goesBack: true })
+  await window.getByRole('textbox').first().fill('Somebody else')
+  for (const press of [
+    () => open(page, '/notifications'),
+    () => page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:compose', { cancelable: true }))),
+  ]) {
+    await press()
+    await expect(question).toBeVisible()
+    await page.waitForTimeout(200)
+    expect(await path(page)).toBe('/@alice')
+    await expect(page.locator('.compose-panel')).toHaveCount(0)
+    await question.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(question).toHaveCount(0)
+    await expect(window.getByRole('textbox').first()).toHaveValue('Somebody else')
+  }
+  // An app marks the tab pressed at once: it is told which one the page is in.
+  const paths = await page.evaluate(() => (globalThis as unknown as { told: { path: string }[] }).told.map((state) => state.path))
+  expect(paths.slice(paths.indexOf('/@alice') + 1)).toContain('/')
+  expect(paths.at(-1)).toBe('/@alice')
+  // Kept, the tab pressed is forgotten, and let go it is gone to.
+  await page.waitForTimeout(300)
+  expect(await path(page)).toBe('/@alice')
+  await open(page, '/notifications')
+  await question.getByRole('button', { name: 'Discard' }).click()
+  await expect.poll(() => path(page)).toBe('/notifications')
+  await expect(window).toHaveCount(0)
+})
+
+test('Back closes a menu, and what it opened, before it leaves the page', async ({ page }) => {
+  await openFromHome(page, '/@bob')
+  const menu = page.getByRole('menu')
+  const more = page.locator('[data-post]').first().getByRole('button', { name: 'More', exact: true })
+  await more.click()
+  await expect(menu).toBeVisible()
+  await page.goBack()
+  await expect(menu).toHaveCount(0)
+  expect(await path(page)).toBe('/@bob')
+
+  // One closed any other way leaves nothing to go back over.
+  await more.click()
+  await expect(menu.getByRole('menuitem').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Report post' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.waitForTimeout(300)
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.waitForTimeout(300)
+  expect(await path(page)).toBe('/@bob')
+  await page.goBack()
+  await expect.poll(() => path(page)).toBe('/')
+})
+
+test('Back closes a select', async ({ page }) => {
+  await openFromHome(page, '/settings/preferences/notifications')
+  await page.getByRole('combobox', { name: 'New accounts' }).click()
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  expect(await path(page)).toBe('/settings/preferences/notifications')
+  await page.goBack()
+  await expect.poll(() => path(page)).toBe('/')
+})
+
+test.describe('on an iPhone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' })
+
+  test('the page under a window is where it was as that closes', async ({ page }) => {
+    await openPage(page, '/@alice', { locale: 'en', app: false })
+    await page.getByRole('button', { name: 'Edit profile' }).click()
+    const window = page.getByRole('dialog')
+    await expect(window.getByRole('textbox').first()).toBeVisible()
+    const was = await page.evaluate(() => scrollY)
+    // As the keyboard has it.
+    await page.evaluate((to) => scrollTo(0, to), was + 40)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(was)
+    await page.keyboard.press('Escape')
+    await expect(window).toHaveCount(0)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(was)
+  })
+})

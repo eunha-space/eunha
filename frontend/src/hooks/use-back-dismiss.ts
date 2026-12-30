@@ -4,7 +4,7 @@ import { isLanguageRemount } from '@/lib/language-remount.ts'
 
 /** What an overlay covers: the whole screen, or, as the phone's drawer, only the
     side of it. A window, or a question, lies in the middle of what is there. */
-type OverlayKind = 'screen' | 'drawer' | 'window'
+type OverlayKind = 'screen' | 'drawer' | 'window' | 'menu'
 
 // `idx` is React Router's number for an entry. An overlay's has the next one,
 // as it is one more to go back over: a link's page that takes its place is
@@ -31,7 +31,11 @@ const opened = new Map<string, OverlayKind>()
 const listeners = new Set<() => void>()
 const mark = (id: string, open: boolean, kind: OverlayKind = 'screen') => {
   if (open) opened.set(id, kind)
-  else opened.delete(id)
+  else {
+    opened.delete(id)
+    // What it asked was answered: what closes with that has by then.
+    if (held) window.setTimeout(answered)
+  }
   for (const listener of listeners) listener()
 }
 const subscribe = (listener: () => void) => {
@@ -45,6 +49,10 @@ const subscribe = (listener: () => void) => {
 const closed = new Set<string>()
 // Whether all are being closed, for `closeOverlays`.
 let closingAll = false
+// The window that has stayed open as they were, to ask first, and what is to
+// be run if it is let go.
+let kept: string | null = null
+let held: (() => void) | null = null
 let steppingBack = false
 // The pages the router is on its way to.
 let going = 0
@@ -116,7 +124,18 @@ export function useBackDismiss(open: boolean, close: () => void | false, kind: O
       if (overlaysHere().includes(id)) return
       // Still open, it is there to go back over again. Before what it asks,
       // whose entry goes on top of its own.
-      if (closeRef.current() === false && !closingAll) enter()
+      if (closeRef.current() !== false) {
+        // One closed as this one opened over it, as a menu is by what is taken
+        // from it, still has its entry under this one's.
+        queueMicrotask(takeOff)
+        return
+      }
+      if (!closingAll) enter()
+      // A window is the page's, and would be gone with it.
+      else if (kind === 'window') {
+        kept = id
+        enter()
+      }
     }
     // One just closed is to take its own entry off first, not this one's.
     if (steppingBack) window.addEventListener('popstate', enter, { once: true })
@@ -168,9 +187,9 @@ export function navigateOverOverlays(router: ReturnType<typeof createBrowserRout
       })
     }
     if (typeof to === 'number') return go(to)
-    const over = opened.get(overlaysHere().at(-1) ?? '') === 'window'
+    const over = opened.get(overlaysHere().at(-1) ?? '')
     going++
-    return go(to, over ? { ...options, replace: true } : options).finally(() => {
+    return go(to, over === 'window' || over === 'menu' ? { ...options, replace: true } : options).finally(() => {
       going--
       takeOff()
     })
@@ -180,16 +199,39 @@ export function navigateOverOverlays(router: ReturnType<typeof createBrowserRout
 
 /**
  * Closes what is open over the page, one after another, as Back closes it, and
- * then runs `then`. What one of them asks as it is closed stays, over whatever
- * `then` goes to.
+ * then runs `then`. What the composer asks as it is closed stays, over whatever
+ * `then` goes to; but a window that asks first is part of the page, so `then`
+ * waits for the answer, and is dropped if the window is kept. `onAsked` is run
+ * as it asks.
  */
-export function closeOverlays(then: () => void, open = overlaysHere()): void {
+export function closeOverlays(then: () => void, onAsked?: () => void, open = overlaysHere()): void {
+  if (steppingBack) {
+    whenSteppedBack(() => closeOverlays(then, onAsked, open))
+    return
+  }
   const top = overlaysHere().at(-1)
   closingAll = top !== undefined && open.includes(top)
   if (!closingAll) {
     then()
     return
   }
-  window.addEventListener('popstate', () => window.setTimeout(() => closeOverlays(then, open)), { once: true })
+  kept = null
+  held = null
+  window.addEventListener('popstate', () => window.setTimeout(() => {
+    if (kept === null) {
+      closeOverlays(then, onAsked, open)
+      return
+    }
+    closingAll = false
+    held = then
+    onAsked?.()
+  }), { once: true })
   window.history.back()
+}
+
+function answered() {
+  const then = held
+  if (!then) return
+  held = null
+  if (!opened.has(kept ?? '')) closeOverlays(then)
 }

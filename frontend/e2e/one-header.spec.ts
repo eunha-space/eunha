@@ -10,7 +10,7 @@ const back = (page: Page) => page.getByRole('button', { name: 'Back' })
 
 for (const path of ['/@bob', '/@bob/500', '/@bob/followers', '/tags/trains', '/lists', '/lists/1', '/filters', '/follow-requests', '/followed_tags', '/scheduled', '/collections/1',
   '/collections', '/notifications/requests', '/settings', '/settings/account', '/settings/preferences/appearance', '/settings/applications/new',
-  '/blocked', '/domain_blocks', '/disputes/strikes']) {
+  '/blocked', '/domain_blocks', '/disputes/strikes', '/bookmarks', '/favourites']) {
   test(`${path} has its own header alone, with the way back`, async ({ page }) => {
     await openPage(page, path, { locale: 'en', app: false })
     await expect(back(page)).toBeInViewport({ ratio: 1 })
@@ -28,6 +28,18 @@ for (const path of ['/', '/notifications', '/messages', '/@alice']) {
     await expect(topBar(page).getByRole('button', { name: 'Open menu' })).toBeInViewport({ ratio: 1 })
   })
 }
+
+test('the tabs of Saved stay under its header', async ({ page }) => {
+  await openPage(page, '/bookmarks', { locale: 'en', app: false })
+  await expect(page.locator('[data-post]').first()).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 900))
+  await expect(back(page)).toBeInViewport({ ratio: 1 })
+  const likes = page.getByRole('link', { name: 'Likes', exact: true })
+  await expect(likes).toBeInViewport({ ratio: 1 })
+  // Not covered by the header: it can be pressed.
+  await likes.click()
+  await expect(page).toHaveURL(/\/favourites$/)
+})
 
 test('a chat is under Messages, whoever wrote last in it', async ({ page }) => {
   await openPage(page, '/messages/@bob', { locale: 'en', app: false })

@@ -1435,6 +1435,20 @@ html:has(.heading-tabs) {
   scroll-padding-top: calc(var(--mobile-header-height, 0px) + 3.25rem);
 }
 
+/* Under the header that has the bar's place on a phone (Saved): that is 3rem. */
+.page-frame:has(.mobile-header[data-member]):has(.page-header-inner) {
+  &:has(> .heading-tabs) {
+    --profile-bars: 5.75rem;
+  }
+  .heading-tabs {
+    top: 3rem;
+  }
+}
+
+html:has(.page-header-inner):has(.mobile-header[data-member]):has(.heading-tabs) {
+  scroll-padding-top: 6.25rem;
+}
+
 .heading-tabs a {
   scroll-margin-top: -3.25rem;
 }

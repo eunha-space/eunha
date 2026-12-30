@@ -101,7 +101,7 @@ export default function Saved() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={title} rule={!token} />
+      <PageHeader title={title} phoneBack="/" rule={!token} />
       {token ? (
         <>
           <HeadingTabs

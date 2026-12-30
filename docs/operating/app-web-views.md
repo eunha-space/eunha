@@ -24,7 +24,11 @@ event.defaultPrevented; // whether the web client took it
 ~~~~
 
 What is open over the page, such as the composer, closes first, as Back would
-close it. On that page already, the web client loads what is new on it.
+close it. A window that asks before it closes, as a profile being changed does,
+asks, and the page is gone to only once that is let go; `eunha:compose` does the
+same. An app that marks the tab pressed at once is told the state anew as it
+asks (`onState`, below): first with the path of the tab the page is in, then
+with its own. On that page already, the web client loads what is new on it.
 
 The event is left alone when nobody is signed in, and for an address that is not
 one of the web client's pages: another site's, or one the server draws itself,
@@ -223,16 +227,17 @@ window.eunhaHost = {
 icon and the name of the app's button: `"post"`, `"message"` or `"mention"`.
 `overlay` is whether something covers the page, such as the composer or a
 picture: the app hides its bar meanwhile. `drawer` is whether the drawer is
-open: the bar stays, as moving it would resize the page while the drawer
-slides, but a button that floats over the page is to go. `swipesBack` is
+open, or a window or a question: the bar stays, as moving it would resize the
+page while the drawer slides, but a button that floats over the page is to go,
+or it would cover what is in the window. `swipesBack` is
 whether a finger from the left side of the screen is the page's
 ([*Navigation*](#navigation)). `goesBack` is whether there is something for a
 phone's Back button to go back over in the page: something open, a question
-too, or a page gone to from another. The app then runs `history.back()` in the
-page. Android's web view cannot be asked instead: its `canGoBack()` and
-`goBack()` skip what was gone to before the page was touched, such as the
-composer the app's own button opens. `unreadNotifications`
-and `unreadMessages` are the counts the web client's own tabs would show.
+or a menu too, or a page gone to from another. The app then runs
+`history.back()` in the page. Android's web view cannot be asked instead: its
+`canGoBack()` and `goBack()` skip what was gone to before the page was touched,
+such as the composer the app's own button opens. `unreadNotifications` and
+`unreadMessages` are the counts the web client's own tabs would show.
 
 `onHaptic`, if the app gives one, is called with nothing when the phone is to
 give a light tap under the finger: as a like or another reaction is made, though

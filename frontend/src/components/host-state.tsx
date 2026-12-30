@@ -7,7 +7,7 @@ import { swipeGoesBack } from '@/hooks/use-back-swipe.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useUnreadConversations } from '@/hooks/use-unread-conversations.ts'
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications.ts'
-import { hostLeavesBackSwipe } from '@/lib/host.ts'
+import { hostLeavesBackSwipe, tellHost } from '@/lib/host.ts'
 import { useComposes } from '@/lib/shown-profile.ts'
 
 /** Tells an app that draws the navigation, whenever it changes, what it needs
@@ -21,15 +21,19 @@ function Teller() {
   const path = useLocation().pathname
   const composes = useComposes(path)
   const overlay = useOverlayOpen('screen')
-  const drawer = useOverlayOpen('drawer')
-  const over = useOverlayOpen('window')
+  const hasDrawer = useOverlayOpen('drawer')
+  const hasWindow = useOverlayOpen('window')
+  const menu = useOverlayOpen('menu')
+  // For the app they are the same: its bar stays, and its button over the page,
+  // which would cover what is in the window, goes.
+  const drawer = hasDrawer || hasWindow
   // Over the page, what is open goes first, by the web view's own swipe.
-  const swipesBack = useIsMobile() && hostLeavesBackSwipe() && !overlay && !drawer && !over && swipeGoesBack()
-  const goesBack = overlay || drawer || over || pageNumber() > 0
+  const swipesBack = useIsMobile() && hostLeavesBackSwipe() && !overlay && !drawer && !menu && swipeGoesBack()
+  const goesBack = overlay || drawer || menu || pageNumber() > 0
   const unreadNotifications = useUnreadNotifications(token)
   const unreadMessages = useUnreadConversations(token)
   useEffect(() => {
-    window.eunhaHost?.onState?.({ path, composes, overlay, drawer, swipesBack, goesBack, unreadNotifications, unreadMessages })
+    tellHost({ path, composes, overlay, drawer, swipesBack, goesBack, unreadNotifications, unreadMessages })
   }, [path, composes, overlay, drawer, swipesBack, goesBack, unreadNotifications, unreadMessages])
   return null
 }
