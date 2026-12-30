@@ -109,10 +109,12 @@ const finger = async (page: Page, x: number, y: number) => {
     touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at, y }] })
   await send('touchStart')
   return {
-    to: async (next: number) => {
-      const step = Math.sign(next - at) * 10
+    // Each step waits for the page to have drawn the one before, so a flick
+    // takes long ones.
+    to: async (next: number, length = 10) => {
+      const step = Math.sign(next - at) * length
       while (at !== next) {
-        at = Math.abs(next - at) <= 10 ? next : at + step
+        at = Math.abs(next - at) <= length ? next : at + step
         await send('touchMove')
       }
     },
@@ -155,7 +157,8 @@ test('a finger brings in the timeline beside this one, and may put it back', asy
   // Past the middle, then flicked back: it goes back.
   touch = await finger(page, 360, 500)
   await touch.to(60)
-  await touch.to(130)
+  await touch.rest()
+  await touch.to(130, 35)
   await touch.up()
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await on(page, 'Following')

@@ -47,7 +47,7 @@ function Sessions({ token }: { token: string }) {
       ) : sessions.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t({ id: 'eunha.sessions_settings.no_browser_is_signed_in', defaultMessage: 'No browser is signed in.' })}</p>
       ) : (
-        <ul className="divide-y rounded border text-sm">
+        <ul className="divide-y rounded border text-sm wrap-anywhere">
           {sessions.map((session) => (
             <li key={session.id} className="flex items-center justify-between gap-2 p-2">
               <span>
@@ -105,7 +105,7 @@ function AuthorizedApplications({ token }: { token: string }) {
       </p>
       {!apps && <ListRowsSkeleton lines={3} />}
       {apps && (
-        <ul className="divide-y rounded border text-sm">
+        <ul className="divide-y rounded border text-sm wrap-anywhere">
           {apps.map((app) => (
             <li key={app.id} className="flex items-start justify-between gap-2 p-2">
               <span className="space-y-0.5">
@@ -193,7 +193,7 @@ function AuthenticationHistory({ token }: { token: string }) {
         <p className="text-muted-foreground text-sm">{t({ id: 'mastodon.login_activities.empty', defaultMessage: 'No authentication history available' })}</p>
       ) : (
         <>
-          <ul className="divide-y rounded border text-sm">
+          <ul className="divide-y rounded border text-sm wrap-anywhere">
             {items.map((item) => {
               const method =
                 METHODS[item.authentication_method ?? ''] ??

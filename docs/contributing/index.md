@@ -127,6 +127,25 @@ that are in *frontend/src/components/skeletons.tsx*:
 What this browser has seen already is drawn at once, without a skeleton.
 
 
+Pages that move one way at a time
+---------------------------------
+
+On a phone a page scrolls up and down, or something on it goes sideways with
+the finger, and never both:
+
+ -  Nothing reaches past the side of the screen, which would let the page be
+    dragged there. What people write and call themselves has words of any
+    length. A line of its own breaks one (*frontend/src/styles.css*), and so do
+    `DisplayName`, `Handle` and `koreanBreaks` in a row beside something else;
+    any other such words in a row take `wrap-anywhere`, or `min-w-0 truncate`.
+ -  Whatever follows a finger sideways does so with `useSwipe`
+    (*frontend/src/hooks/use-swipe.ts*), which holds the page still meanwhile.
+
+*frontend/e2e/every-page.spec.ts* opens every page the app has with long words
+and drags it aslant. A new page goes in `PAGES` of *every-page.ts*, with the
+answers it asks the server for.
+
+
 Web client translations
 -----------------------
 

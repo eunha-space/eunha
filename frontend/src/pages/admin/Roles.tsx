@@ -401,7 +401,7 @@ export default function Roles() {
           ) : (
             <div key={role.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-sm font-medium">
+                <div className="flex items-center gap-2 text-sm font-medium wrap-anywhere">
                   {role.color && (
                     <span
                       className="inline-block size-3 rounded-full"
