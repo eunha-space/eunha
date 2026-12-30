@@ -56,7 +56,8 @@ test('deleting an account takes the username, a password and a confirmation', as
     .locator('form')
     .getByRole('button', { name: 'Delete account' })
   await expect(submit).toBeDisabled()
-  await page.getByLabel('Current password').fill('hunter2hunter2')
+  // Two-factor authentication, above, asks for it as well once it has loaded.
+  await page.locator('#delete-password').fill('hunter2hunter2')
   // Since Mastodon 4.7.3 the username is asked for as well.
   await expect(submit).toBeDisabled()
   await expect(page.locator('form code')).toHaveText('alice')
