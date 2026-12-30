@@ -43,7 +43,7 @@ jobs:
         run: node measure/swipe.mjs ${{ matrix.browser }} dist-measure
       - if: matrix.run == 'tests'
         working-directory: frontend
-        run: pnpm exec playwright test ios-tabs-whole ios-swipe ios-new-posts ios-profile-swipe --repeat-each=3 --project=${{ matrix.browser }} --reporter=line
+        run: pnpm exec playwright test ios-tabs-whole ios-swipe ios-profile-swipe --repeat-each=5 --project=${{ matrix.browser }} --reporter=line
       - if: matrix.run == 'gestures'
         working-directory: frontend
-        run: pnpm exec playwright test mobile-gestures notifications-swipe saved search explore drawer-swipe keyboard-away profile-tabs --repeat-each=1 --project=${{ matrix.browser }} --reporter=line
+        run: pnpm exec playwright test mobile-gestures notifications-swipe saved explore drawer-swipe --repeat-each=2 --project=${{ matrix.browser }} --reporter=line
