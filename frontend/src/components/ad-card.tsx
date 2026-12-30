@@ -163,6 +163,7 @@ export function useTimelineAds(
   const from = peek ? peek.resume : resumedEntry(location, navigationType)
   const resume = from === null ? null : `${kind}:${from}`
   const [held, setHeld] = useState(() => ({ kind, ads: (resume && placed.get(resume)?.ads) || null }))
+  const still = !!peek?.still
   useEffect(() => {
     const before = resume ? placed.get(resume) : undefined
     if (before) {
@@ -170,6 +171,8 @@ export function useTimelineAds(
       setHeld({ kind, ads: before.ads })
       return
     }
+    // Not for a timeline that may never be brought in.
+    if (still) return
     let live = true
     getTimelineAds(kind, currentLocale(), sidebar)
       .then((placement) => {
@@ -186,7 +189,7 @@ export function useTimelineAds(
     // `resume` is where `entry` starts from, once; a window resized since
     // brings no new ads in among the posts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, token, entry])
+  }, [kind, token, entry, still])
   return held.kind === kind ? held.ads : null
 }
 

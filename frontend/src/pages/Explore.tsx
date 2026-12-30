@@ -29,7 +29,9 @@ import { AccountListSkeleton, FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@
 import { t } from '@/i18n.tsx'
 import { isIos } from '@/lib/install.ts'
 import { kept } from '@/lib/kept.ts'
+import { loadingFor } from '@/lib/loaded-pictures.ts'
 import { relationships as knownRelationships } from '@/lib/known.ts'
+import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { directoryHasPeople } from '@/lib/server-meta.ts'
 
 // Each pane owns its own paginator, and only the one on screen is mounted, with
@@ -41,15 +43,17 @@ function Pane<T>({
   deps,
   empty,
   skeleton,
+  whole,
   children,
 }: {
   open: () => AsyncIterable<T[]>
   deps: unknown[]
   empty: string
   skeleton: ReactNode
+  whole?: (items: T[]) => Promise<void> | null
   children: (items: T[]) => ReactNode
 }) {
-  const feed = useInfinitePaginator<T>(open, deps, 'explore')
+  const feed = useInfinitePaginator<T>(open, deps, 'explore', whole)
   return (
     <div className="space-y-2">
       {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
@@ -122,7 +126,7 @@ function LinkRow({ card }: { card: mastodon.v1.TrendLink }) {
           src={card.image}
           alt=""
           className="size-20 shrink-0 rounded object-cover"
-          loading="lazy"
+          {...loadingFor(card.image)}
         />
       )}
       <div className="min-w-0">
@@ -406,6 +410,7 @@ function ExplorePane({ pane }: { pane: string }) {
       {...trendingPosts(token)}
       empty={t({ id: 'eunha.explore.no_posts_are_trending_yet', defaultMessage: 'No posts are trending yet.' })}
       skeleton={<FeedSkeleton />}
+      whole={loadFirstPictures}
     >
       {(items) => (
         <TimelineStack>

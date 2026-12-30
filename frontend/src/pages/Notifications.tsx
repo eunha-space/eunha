@@ -32,6 +32,7 @@ import { HeadingTabs } from '@/components/heading-tabs.tsx'
 import { tabsFloor } from '@/components/profile-tabs.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { isIos } from '@/lib/install.ts'
+import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { PushPrompt } from '@/components/push-prompt.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -561,6 +562,9 @@ function emptyText(only: Only | undefined): string {
 export const preloadNotifications = (token: string) =>
   preloadFeed<mastodon.v1.Notification>(() => getNotifications(token), [token, undefined], 'notifications')
 
+const firstPictures = (items: mastodon.v1.Notification[]) =>
+  loadFirstPictures(items.flatMap((item) => ('status' in item && item.status) || []))
+
 /**
  * The member's notifications: all of them, or `only` those of one tab. `read`
  * is how far they were read before (`useReadPosition`), one for all the tabs.
@@ -572,6 +576,8 @@ function Feed({ only, read }: { only?: Only; read: { upTo: ReadPosition; asked: 
     (maxId) => (token ? getNotifications(token, maxId, only && ONLY[only]) : Promise.resolve([])),
     [token, only],
     'notifications',
+    undefined,
+    firstPictures,
   )
   const { mutate, peek, reload } = feed
   // Brought in beside the other tab by a finger, it may yet go back unread.
@@ -819,7 +825,7 @@ export default function Notifications() {
           />
           {/* Keyed, so that none shows another's while it loads. The row
               on iPhone and iPad does so itself. */}
-          <TimelinePager key={isIos() ? 'row' : pathname} paths={tabs.map((tab) => tab.to)} draw={drawFeed} floor={floor}>
+          <TimelinePager key={isIos() ? 'row' : pathname} paths={tabs.map((tab) => tab.to)} draw={drawFeed} floor={floor} ahead>
             {drawFeed(pathname)}
           </TimelinePager>
         </>

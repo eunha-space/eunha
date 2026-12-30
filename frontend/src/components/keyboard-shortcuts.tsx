@@ -46,10 +46,11 @@ const overlaid = () =>
     ':is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]):not([data-closed]), .compose-backdrop',
   )
 
-// The posts on screen in reading order, columns left to right.
+// The posts on screen in reading order, columns left to right. Not those of a
+// timeline beside the page's own (`useBeside`).
 function posts() {
   return Array.from(document.querySelectorAll<HTMLElement>(POST_SELECTOR)).filter(
-    (el) => el.getClientRects().length > 0,
+    (el) => el.getClientRects().length > 0 && !el.closest('[inert]'),
   )
 }
 

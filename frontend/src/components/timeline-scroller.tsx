@@ -1,9 +1,8 @@
 // The timelines side by side in a row the browser itself scrolls.
-import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { FeedSkeleton } from '@/components/skeletons.tsx'
-import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, tieBar, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
+import { BesideFeed, drawBar, liftBar, putDown, takeOver, tieBar, useBeside, type Bar, type Timelines } from '@/components/timeline-beside.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useSwipesTabs } from '@/hooks/use-mobile.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
@@ -11,8 +10,6 @@ import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
 // How long after the last scroll the row is taken to have come to rest, where
 // the browser has no `scrollend` to say so (Safari before 26.2).
 const REST = 100
-
-type Brought = Beside & { drawn: boolean }
 
 /**
  * `TimelinePager` for iPhone and iPad. Safari there draws what a script moves
@@ -25,10 +22,11 @@ type Brought = Beside & { drawn: boolean }
  * `Profile` of all its tabs), for the
  * next finger to find: only what its places hold is drawn anew.
  *
- * Each place is empty until the row is on its way to it. The row is as tall
+ * The places either side of the page's own have their timelines in them before
+ * the row is on its way (`useBeside`). The row is as tall
  * as the page's own timeline, and the window still scrolls it up and down.
  */
-export function TimelineScroller({ paths: timelines, at: address, draw, floor, children }: Timelines & { children: ReactNode }) {
+export function TimelineScroller({ paths: timelines, at: address, draw, floor, ahead, children }: Timelines & { children: ReactNode }) {
   const swipes = useSwipesTabs()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -47,9 +45,11 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, c
     bar.current = null
   }, [])
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
-  const [beside, setBeside] = useState<Record<string, Brought>>({})
-  // The same, as the scroll's handlers know it: ahead of what is drawn.
-  const brought = useRef<Record<string, Brought>>({})
+  const touching = useRef(false)
+  const { beside, held, bring, clear, restSoon, setElement } = useBeside(
+    { paths, current, floor, ahead },
+    () => touching.current,
+  )
 
   const width = useRef(0)
   const rest = useCallback(() => {
@@ -71,16 +71,14 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, c
   useLayoutEffect(
     () => () => {
       dropBar()
-      brought.current = {}
-      setBeside({})
+      clear()
     },
-    [here, dropBar],
+    [here, dropBar, clear],
   )
 
-  const touching = useRef(false)
   const settled = useRef(() => {})
-  const latest = useRef({ paths, current, navigate, floor })
-  latest.current = { paths, current, navigate, floor }
+  const latest = useRef({ paths, current, navigate })
+  latest.current = { paths, current, navigate }
 
   useEffect(() => {
     const row = scroller.current!
@@ -96,10 +94,8 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, c
       if (Math.abs(row.scrollLeft - at * row.clientWidth) > 1) return
       if (at === current) {
         dropBar()
-        if (Object.keys(brought.current).length > 0) {
-          brought.current = {}
-          setBeside({})
-        }
+        if (Object.values(held.current).some((it) => it.coming)) clear()
+        restSoon()
         overlay?.removeAttribute('data-away')
         return
       }
@@ -108,22 +104,11 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, c
       // Left where it is: the page it goes to is drawn in its place.
       gone = true
       arriveByFinger(path)
-      const it = brought.current[path]
+      const it = held.current[path]
       navigate(path, { replace: true, state: it && takeOver(it) })
     }
 
     settled.current = settle
-
-    const bring = (path: string) => {
-      if (brought.current[path]) return
-      const it = { ...peekAt(path, latest.current.floor?.()), drawn: false }
-      brought.current = { ...brought.current, [path]: it }
-      setBeside(brought.current)
-      // Its posts take a moment, which must not hold up the page.
-      startTransition(() =>
-        setBeside((all) => (all[path]?.peek === it.peek ? { ...all, [path]: { ...it, drawn: true } } : all)),
-      )
-    }
 
     const onScroll = () => {
       const { paths, current } = latest.current
@@ -170,7 +155,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, c
       row.removeEventListener('scrollend', settle)
       row.removeEventListener('touchstart', onTouch)
     }
-  }, [overlay, here, dropBar])
+  }, [overlay, here, dropBar, held, bring, clear, restSoon])
 
   return (
     <>
@@ -189,19 +174,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, c
           const it = beside[path]
           return (
             <div key={path} inert className="timeline-place" data-beside>
-              {it && (
-                <div className="timeline-peek space-y-2" style={{ top: it.top }}>
-                  {it.drawn ? (
-                    <BesideFeed peek={it.peek}>{draw(path)}</BesideFeed>
-                  ) : (
-                    // At the top of the window, wherever its posts will be,
-                    // or right under tabs that have not reached it.
-                    <div style={{ paddingTop: Math.max(0, window.scrollY - it.top - (floor?.() ?? 0)) }}>
-                      <FeedSkeleton />
-                    </div>
-                  )}
-                </div>
-              )}
+              {it && <BesideFeed it={it} path={path} draw={draw} floor={floor} setElement={setElement} />}
             </div>
           )
         })}

@@ -50,8 +50,8 @@ const lastTap = () => (tap && performance.now() - tap.at < 1000 ? tap : null)
 
 const AVATAR = '[data-slot="avatar"]'
 const isOnScreen = (element: Element) => {
-  const { top, bottom, width } = element.getBoundingClientRect()
-  return width > 0 && bottom > 0 && top < window.innerHeight
+  const { top, bottom, left, right, width } = element.getBoundingClientRect()
+  return width > 0 && bottom > 0 && top < window.innerHeight && right > 0 && left < window.innerWidth
 }
 /** Whose picture it is, as far as can be seen. */
 const faceOf = (avatar: Element) => avatar.querySelector('img')?.src ?? avatar.textContent

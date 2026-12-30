@@ -20,6 +20,7 @@ import { NewHere, useNewHere } from '@/components/new-here.tsx'
 import { AdSlot, adSlotAfter, useTimelineAds } from '@/components/ad-card.tsx'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { scrollerOf } from '@/lib/glide.ts'
+import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { useArrivedIds, useTurnedOn } from '@/lib/motion.ts'
 import { useReadingPreferences } from '@/reading-preferences.ts'
@@ -89,6 +90,7 @@ export function StatusFeed({
     [kind, token],
     `timeline:${kind}`,
     kind === 'home' && token ? lastHomeOf(token) : undefined,
+    loadFirstPictures,
   )
 
   const subscribe = useCallback(

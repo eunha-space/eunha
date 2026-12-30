@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { useLongPress } from '@/hooks/use-long-press.ts'
 import { useOpenPage } from '@/hooks/use-open-page.ts'
 import { tapFeedback } from '@/lib/haptics.ts'
+import { loadingFor } from '@/lib/loaded-pictures.ts'
 import { LIKE } from '@/lib/own-reaction.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -44,15 +45,16 @@ export function ReactionEmoji({ reaction, small }: { reaction: EmojiReaction; sm
   if (!reaction.url) {
     return <span className={small ? 'text-[15px] leading-5' : 'text-xl leading-6'}>{reaction.name}</span>
   }
+  const src = autoPlayGif ? reaction.url : (reaction.staticUrl ?? reaction.url)
   // A custom emoji is drawn at the chip's height and its own shape: many are
   // wider than they are tall (a word, a banner), and a square box shrank
   // those to a sliver. The cap keeps a very wide one from stretching the row.
   return (
     <img
-      src={autoPlayGif ? reaction.url : (reaction.staticUrl ?? reaction.url)}
+      src={src}
       alt={`:${reaction.name}:`}
       className={cn('w-auto object-contain', small ? 'h-5 max-w-20' : 'h-6 max-w-24')}
-      loading="lazy"
+      {...loadingFor(src)}
     />
   )
 }

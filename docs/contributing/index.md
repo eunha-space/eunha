@@ -151,6 +151,11 @@ the finger, and never both:
     any other such words in a row take `wrap-anywhere`, or `min-w-0 truncate`.
  -  Whatever follows a finger sideways does so with `useSwipe`
     (*frontend/src/hooks/use-swipe.ts*), which holds the page still meanwhile.
+ -  A page whose tabs are swiped between is a `TimelinePager`, which draws the
+    tabs beside the open one out of sight before a finger brings them in
+    (`useBeside`). What a tab draws reads `PeekContext`: until the tab is the
+    page it marks nothing as read and opens no stream, and while the context is
+    `still` it fetches nothing it already has something for, and plays nothing.
 
 *frontend/e2e/every-page.spec.ts* opens every page the app has with long words
 and drags it aslant. A new page goes in `PAGES` of *every-page.ts*, with the
