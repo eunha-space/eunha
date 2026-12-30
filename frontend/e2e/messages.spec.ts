@@ -270,6 +270,44 @@ test.describe('on a phone', () => {
     await dialog.getByRole('button', { name: 'Close' }).click()
     await expect(dialog).toHaveCount(0)
   })
+
+  // The window is of the pill's own colour, which left only the gaps around a
+  // name to see.
+  test('somebody chosen shows as a pill, and the rest of the field is for typing', async ({ page }) => {
+    await signedIn(page)
+    await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+    const long = account('4', 'carol', 'Carol of a name long enough to leave no room to type beside it')
+    await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: [bob, long] }))
+    await page.goto('/messages')
+    await page.locator('.compose-fab').click()
+    const dialog = page.getByRole('dialog', { name: 'New message' })
+    const to = dialog.getByRole('combobox', { name: 'Recipients' })
+    const pills = dialog.locator('[data-slot=combobox-chip]')
+
+    // Just past the last pill, on its own line. A press there, not a tap: the
+    // browser gives a finger's tap this close to a button to the button.
+    const beside = () => pills.last().evaluate((el) => {
+      const { right, top, height } = el.getBoundingClientRect()
+      return { x: right + 2, y: top + height / 2 }
+    })
+    for (const name of ['Bob', 'Carol']) {
+      await dialog.getByRole('option', { name: new RegExp(name) }).click()
+      await expect(dialog.getByRole('button', { name: new RegExp(`^Remove ${name}`) })).toBeVisible()
+      expect(await pills.last().evaluate((el, ground) => {
+        const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(el)
+        return parseFloat(borderTopWidth) > 0 && borderTopStyle !== 'none' &&
+          borderTopColor !== getComputedStyle(ground!).backgroundColor
+      }, await dialog.elementHandle())).toBe(true)
+      await to.blur()
+      const { x, y } = await beside()
+      await page.mouse.click(x, y)
+      await expect(to).toBeFocused()
+      await expect(pills).toHaveCount(name === 'Bob' ? 1 : 2)
+    }
+
+    await dialog.getByRole('button', { name: 'Remove Bob' }).tap()
+    await expect(pills).toHaveCount(1)
+  })
 })
 
 // A message to several people. Only those chosen are sent it: a handle in the
