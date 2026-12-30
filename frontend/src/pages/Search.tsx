@@ -226,7 +226,7 @@ export default function Search() {
   const tab: Tab = tabbed && type && offered.includes(type) ? type : 'all'
 
   const [input, setInput] = useState(q)
-  // The steps are there from the start, over what is found.
+  // The steps are there from the start, under what is found.
   const [steps, setSteps] = useState<Step[]>(() =>
     query && tab === 'all' ? running(planSearch(query, !!token, () => {})) : [],
   )
@@ -367,8 +367,19 @@ export default function Search() {
           </Button>
         </div>
       ) : null}
-      {steps.length > 0 && (
-        <ul aria-label={t({ id: 'eunha.search.search_progress', defaultMessage: 'Search progress' })} className="text-muted-foreground mb-4 space-y-1 text-sm">
+      <div className="space-y-4">
+        {!finished && none && <AccountListSkeleton count={3} />}
+        {section('accounts', <PeopleFound accounts={listed.accounts} token={token} relationships={relationships} learn={learn} />)}
+        {section('hashtags', <HashtagsFound hashtags={listed.hashtags} />)}
+        {section('statuses', <PostsFound statuses={listed.statuses} token={token} />)}
+        {finished && none && (
+          <EmptyNote>{t({ id: 'eunha.search.no_results_for', defaultMessage: 'No results for “{q}”.' }, { q })}</EmptyNote>
+        )}
+      </div>
+      {/* Under what is found, which more of it goes under too, so that nothing
+          moves as it goes: once all the parts have answered, unless one failed. */}
+      {steps.some((step) => step.state !== 'done') && (
+        <ul aria-label={t({ id: 'eunha.search.search_progress', defaultMessage: 'Search progress' })} className="text-muted-foreground mt-4 space-y-1 text-sm">
           {steps.map((step) => (
             <li key={step.key} className="flex items-center gap-2">
               <StepIcon state={step.state} />
@@ -389,16 +400,6 @@ export default function Search() {
           ))}
         </ul>
       )}
-
-      <div className="space-y-4">
-        {!finished && none && <AccountListSkeleton count={3} />}
-        {section('accounts', <PeopleFound accounts={listed.accounts} token={token} relationships={relationships} learn={learn} />)}
-        {section('hashtags', <HashtagsFound hashtags={listed.hashtags} />)}
-        {section('statuses', <PostsFound statuses={listed.statuses} token={token} />)}
-        {finished && none && (
-          <EmptyNote>{t({ id: 'eunha.search.no_results_for', defaultMessage: 'No results for “{q}”.' }, { q })}</EmptyNote>
-        )}
-      </div>
     </div>
   )
 

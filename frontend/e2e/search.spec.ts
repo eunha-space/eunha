@@ -64,8 +64,9 @@ test('search shows each part as it finishes, the remote lookup included', async 
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
 
   releasePosts()
-  await expect(progress.getByText('Posts · 1 found')).toBeVisible()
   await expect(page.getByText('A remote post')).toBeVisible()
+  // All of it answered, there is no progress left to show.
+  await expect(progress).toHaveCount(0)
 })
 
 test('a part of the search that fails says why', async ({ page }) => {
@@ -342,8 +343,9 @@ test('search follows up on what the discovery providers find', async ({ page }) 
 
   await page.goto('/search?q=carol')
   const progress = page.getByRole('list', { name: 'Search progress' })
-  await expect(progress.getByText('Searching other sites too · 1 found')).toBeVisible()
   await expect(page.getByText('carol@far.example').first()).toBeVisible()
+  // All of it answered, there is no progress left to show.
+  await expect(progress).toHaveCount(0)
   // Only the account search may ask the providers.
   expect(besides.length).toBeGreaterThan(0)
   expect(besides.every((id) => id === 'none')).toBe(true)
@@ -376,7 +378,7 @@ test('search adds posts from other servers as they are fetched', async ({ page }
   await page.goto('/search?q=post')
   const progress = page.getByRole('list', { name: 'Search progress' })
   await expect(page.getByText('An older post')).toBeVisible()
-  await expect(progress.getByText('Searching for posts on other sites · 2 found')).toBeVisible()
+  await expect(progress).toHaveCount(0)
   const posts = page.getByText(/^(A remote|An older|A newer) post$/)
   // Added below what was already listed, which stays where it was.
   await expect(posts).toHaveText(['A remote post', 'An older post', 'A newer post'])
@@ -429,6 +431,8 @@ test.describe('in Korean', () => {
     await signedIn(page)
     await page.route('**/api/v2/search**', (r) => {
       const type = new URL(r.request().url()).searchParams.get('type')
+      // Never answered, so that the progress stays.
+      if (type === 'hashtags') return
       return r.fulfill({ json: { accounts: [], hashtags: [], statuses: type === 'statuses' ? [remotePost] : [] } })
     })
     await page.goto('/search?q=bob')
@@ -517,8 +521,6 @@ test('the first tab has a few of each kind, and leads to all of it', async ({ pa
   await onTab(page, 'All')
   const people = page.locator('section', { has: page.getByRole('heading', { name: 'People' }) })
   await expect(people.locator('a[href^="/@"]')).toHaveCount(5)
-  // It does not say that it found only as many as it asked for.
-  await expect(page.getByRole('list', { name: 'Search progress' }).getByText('Posts · 20+ found')).toBeVisible()
   await people.getByRole('link', { name: 'View all' }).click()
   await expect(page).toHaveURL(/\/search\?q=bird&type=accounts$/)
   await onTab(page, 'People')
