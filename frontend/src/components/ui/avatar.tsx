@@ -90,7 +90,7 @@ function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={(state) => cn(
-        "flex size-full items-center justify-center rounded-[inherit] bg-accent text-[color-mix(in_oklab,var(--muted-foreground)_90%,var(--accent))] [container-type:size] group-has-data-[slot=avatar-image]/avatar:hidden",
+        "flex size-full items-center justify-center rounded-[inherit] bg-avatar text-[color-mix(in_oklab,var(--muted-foreground)_90%,var(--accent))] [container-type:size] group-has-data-[slot=avatar-image]/avatar:hidden",
         state.imageLoadingStatus === "loading" && "*:invisible",
         className
       )}

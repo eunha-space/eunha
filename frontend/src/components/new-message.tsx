@@ -333,7 +333,7 @@ function PeoplePicker({
               className="hover:bg-accent mx-1 mt-1 flex h-auto w-[calc(100%-0.5rem)] justify-start gap-3 rounded-md border-0 py-2 pr-8 pl-1.5"
               onClick={() => switchTo(true)}
             >
-              <span className="bg-accent flex size-9 shrink-0 items-center justify-center rounded-md">
+              <span className="bg-avatar flex size-9 shrink-0 items-center justify-center rounded-md">
                 <UsersRound className="size-5" />
               </span>
               {t({ id: 'eunha.new_message.create_group', defaultMessage: 'Create group' })}
