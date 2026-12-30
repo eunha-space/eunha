@@ -53,6 +53,10 @@ test('a narrower window keeps the rail and asks for no sidebar', async ({ page }
   await page.setViewportSize({ width: 1280, height: 800 })
   const limits: (string | null)[] = []
   await signedIn(page)
+  // What Explore opens on is not fetched ahead, which asks for 3 as well.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
+  })
   await page.route('**/api/v2/suggestions**', (r) => {
     limits.push(new URL(r.request().url()).searchParams.get('limit'))
     return r.fulfill({ json: [] })

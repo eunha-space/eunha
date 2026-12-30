@@ -100,8 +100,12 @@ test('a content warning draws in what it hid when opened', async ({ page }) => {
 
 test('Read more opens to the whole height rather than jumping', async ({ page }) => {
   await showTimeline(page, [status('10', { content: TALL })])
-  await page.getByRole('button', { name: 'Read more' }).click()
-  const animations = await page.evaluate(() => document.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length)
+  // Counted in the page as it is pressed: it is over in 220 ms.
+  const animations = await page.getByRole('button', { name: 'Read more' }).evaluate(async (button: HTMLElement) => {
+    button.click()
+    await new Promise(requestAnimationFrame)
+    return document.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length
+  })
   expect(animations).toBe(1)
 })
 

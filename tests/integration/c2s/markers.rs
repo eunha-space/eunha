@@ -277,6 +277,7 @@ async fn test_notifications_read_position() {
         resp.json::<Value>().await.unwrap()["unread_chats"].clone()
     };
     assert_eq!(chats().await, 0);
+    super::conversations::accept_private_mentions(&ctx).await;
     for text in ["@bob one", "@bob two"] {
         ctx.api.post_status(&ctx.alice_token, text, "direct").await;
     }

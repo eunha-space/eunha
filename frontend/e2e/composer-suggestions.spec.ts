@@ -58,8 +58,8 @@ for (const [name, size] of [
       await expect.poll(() => onTop(list)).toBe(true)
       await expect(list).toBeInViewport({ ratio: 1 })
       await expect.poll(() => onTop(list.getByRole('option').first())).toBe(true)
-      // The list does not cover the line being typed, the last one.
-      expect(await field.evaluate((el) => {
+      // The list, once open, does not cover the line being typed, the last one.
+      await expect.poll(() => field.evaluate((el) => {
         const list = document.querySelector('[role="listbox"]')!.getBoundingClientRect()
         const field = el.getBoundingClientRect()
         // One line alone is at the top of the field, else at its foot.

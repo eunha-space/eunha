@@ -1195,6 +1195,9 @@ test('a chat with more people is a new conversation', async ({ page }) => {
   await page.getByRole('option', { name: /Dave/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(page).toHaveURL(/\/messages\/@bob,@carol,@dave$/)
+  // The address changes before the chat it was opened from is gone, with a box
+  // of the same name.
+  await expect(page.getByText(/^No messages with/)).toBeVisible()
   await page.getByRole('textbox', { name: 'Write a message' }).fill('welcome')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect.poll(() => sent.length).toBe(1)
