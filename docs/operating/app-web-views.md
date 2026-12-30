@@ -194,7 +194,8 @@ Android the app shows the keyboard itself.
 
 On `/messages`, without `text`, it starts a message instead, with the focus in
 the field for whom it is to. On someone else's profile, without `text`, the post
-starts with a mention of them, unless the member blocks them. Which of these it
+starts with a mention of them, unless the member blocks them. The web client's
+own button, where the app draws none, does the same. Which of these it
 would be is in the state the app is told, as `composes`
 ([below](#what-the-page-tells-the-app)).
 

@@ -765,6 +765,13 @@ test('a profile is mentioned or messaged from beside Follow', async ({ page }) =
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('textbox')).toHaveCount(0)
 
+  // The button to write mentions them too.
+  await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Mention @bob', exact: true }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('@bob ')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+
   await page.route('**/api/eunha/v1/chats**', (route) => route.fulfill({ json: [] }))
   await page.getByRole('button', { name: 'Message', exact: true }).click()
   await expect(page).toHaveURL(/\/messages\/@bob$/)
@@ -824,6 +831,7 @@ test('a blocked profile offers no mention or message', async ({ page }) => {
   await expect(page.getByText(/^Blocked — they cannot follow you/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mention', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
 })
 
 // As on X, the header and the avatar are changed in the edit dialog, not on

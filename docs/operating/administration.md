@@ -215,7 +215,9 @@ feed already shows the rest; the API is unchanged.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved and
 the member's Profile, then the **New post** button, so that a long list of feeds
-never scrolls it away. The two live feeds have no rows of their own,
+never scrolls it away. On Messages the button is **New message**, and on someone
+else's profile, unless the member blocks them, **Mention**, which starts a post
+with their handle. The two live feeds have no rows of their own,
 being tabs over the timeline Home opens, and Home stays marked while either is
 open. Under them, **Feeds** lists each of the member's lists and followed
 hashtags by name, at every window size, and is left out for a member who has
@@ -237,10 +239,11 @@ instance with no icon of its own has its title there instead. A visitor has
 **Create account** or **Sign in** on the right, which is its icon alone where
 its words would push the title off the middle or cut it short.
 **New post** is a round
-pencil button floating over the bottom-right corner of the page, above the
-tab bar, except on the share page and in a private conversation, which have
-composers of their own. Home, Explore, Notifications, Messages and Profile stay
-in the tab bar at the foot of the screen. The drawer opens with the member:
+button floating over the bottom-right corner of the page, above the
+tab bar, with a pencil, or the icon of the new message or the mention that it
+starts where the sidebar's would. It is not on the share page, a post's page or
+in a private conversation, which have composers of their own. Home, Explore,
+Notifications, Messages and Profile stay in the tab bar at the foot of the screen. The drawer opens with the member:
 their avatar, name and `@username`, as one button that opens the accounts
 under them, each as `@username`: the other accounts to switch to, Add
 account, then what the desktop sidebar's account menu holds, Settings, Install

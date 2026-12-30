@@ -162,6 +162,11 @@ test.describe('the phone navigation', () => {
 
     await fab.click()
     await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+
+    // A post's page has its reply box instead.
+    await page.goto('/@alice/10')
+    await expect(page.locator('nav.tab-bar')).toBeVisible()
+    await expect(fab).toHaveCount(0)
   })
 
   test('the drawer opens with the member, and keeps only the theme and language at its foot', async ({ page }) => {

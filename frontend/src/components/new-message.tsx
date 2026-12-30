@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, UsersRound } from 'lucide-react'
+import { ArrowLeft, UsersRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/combobox.tsx'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -37,6 +38,8 @@ import {
 } from '@/components/ui/dialog.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { useSeen, useStillPage } from '@/hooks/use-still-page.ts'
 import { chatNames, chatPath } from '@/lib/open-chats.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -72,12 +75,26 @@ export function NewMessageProvider({ children }: { children: ReactNode }) {
       <NewMessageOpenContext.Provider value={open}>{children}</NewMessageOpenContext.Provider>
       {token && (
         <Dialog open={open} onOpenChange={setOpen}>
-          {/* Near the top on a phone, clear of the keyboard. */}
+          {/* On a phone it fills the screen, coming up from the foot, as the
+              New post window does there; from `md` it is a card. */}
           <DialogContent
             initialFocus={inputRef}
-            className="top-[calc(env(safe-area-inset-top)+1rem)] translate-y-0 grid-cols-[minmax(0,1fr)] sm:top-1/2 sm:max-w-md sm:-translate-y-1/2"
+            showCloseButton={false}
+            className="inset-0 flex max-w-none translate-x-0 translate-y-0 flex-col rounded-none bg-background p-0 ring-0 sm:max-w-none max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-4 max-md:data-closed:zoom-out-100 max-md:data-closed:slide-out-to-bottom-2 md:inset-auto md:top-1/2 md:left-1/2 md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:bg-popover md:ring-1"
           >
             <PeoplePicker token={token} initial={people} inputRef={inputRef} onDone={close} />
+            <DialogClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute top-2 right-2 max-md:top-[calc(env(safe-area-inset-top)+0.5rem)]"
+                  aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
+                />
+              }
+            >
+              <X />
+            </DialogClose>
           </DialogContent>
         </Dialog>
       )}
@@ -130,6 +147,11 @@ function PeoplePicker({
   const [unfinished, setUnfinished] = useState(false)
   const { q, searching, suggestions } = useRecipientSearch(token, query, chosen)
   const likely = useLikelyPeople(token)
+  // What of the window is above an iPhone's keyboard, which Next stays over.
+  const form = useRef<HTMLFormElement>(null)
+  const fillsScreen = useIsMobile()
+  useStillPage(fillsScreen)
+  useSeen(form, fillsScreen)
   const people = q ? suggestions : (likely ?? []).filter((a) => !chosen.some((c) => c.id === a.id))
 
   // A group is two people or more, besides the reader.
@@ -164,7 +186,11 @@ function PeoplePicker({
   }
 
   return (
-    <form onSubmit={(event) => void next(event)} className="contents">
+    <form
+      ref={form}
+      onSubmit={(event) => void next(event)}
+      className="new-message flex flex-none flex-col gap-4 px-4 md:py-4"
+    >
       <DialogHeader>
         <DialogTitle className="flex items-center gap-1">
           {group && (
@@ -221,7 +247,7 @@ function PeoplePicker({
           }
         }}
       >
-        <ComboboxChips className="max-h-28 min-w-0 overflow-y-auto">
+        <ComboboxChips className="max-h-28 min-w-0 shrink-0 overflow-y-auto">
           <RecipientChips recipients={chosen} />
           <ComboboxChipsInput
             ref={inputRef}
@@ -271,7 +297,7 @@ function PeoplePicker({
             {t({ id: 'eunha.new_message.create_group', defaultMessage: 'Create group' })}
           </Button>
         )}
-        <div className="-mx-2 h-[32dvh] overflow-y-auto overscroll-contain sm:h-80">
+        <div className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain md:h-80 md:flex-none">
           <ComboboxEmpty className="flex px-2 empty:hidden">
             {q
               ? searching
@@ -289,7 +315,8 @@ function PeoplePicker({
           </ComboboxList>
         </div>
       </Combobox>
-      <DialogFooter>
+      {/* Clear of a phone's home indicator, which the keyboard covers. */}
+      <DialogFooter className="shrink-0 max-md:rounded-none max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] max-md:in-data-keyboard:pb-4">
         <Button type="submit" disabled={!ready || busy}>
           {group
             ? t({ id: 'eunha.new_message.create', defaultMessage: 'Create' })

@@ -517,6 +517,16 @@
     }
   }
 
+  /* The new message window (components/new-message.tsx), which fills a
+     phone's screen too, likewise ends above the keyboard. */
+  @media (max-width: 767px) {
+    .new-message {
+      height: calc(var(--seen-top, 0px) + var(--seen-height, 100%));
+      padding-top: calc(1rem + max(var(--seen-top, 0px), env(safe-area-inset-top)));
+      padding-bottom: 1rem;
+    }
+  }
+
   .compose-backdrop {
     display: none;
     background: color-mix(in oklch, var(--brand-navy) 40%, transparent);
