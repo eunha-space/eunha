@@ -247,6 +247,31 @@ async fn test_post_search_leaves_out_direct_messages() {
     s.teardown().await;
 }
 
+/// Deliberate divergence: a hashtag only a direct message has is not indexed,
+/// nor found by its whole name.
+#[tokio::test]
+async fn test_hashtag_search_leaves_out_those_of_direct_messages() {
+    let Some(s) = Search::new("es-direct-tag").await else {
+        return;
+    };
+    let ctx = &s.ctx;
+    ctx.api
+        .post_status(&ctx.alice_token, "@bob #bandicoots", "direct")
+        .await;
+    s.index().await;
+    for query in ["bandi", "bandicoots"] {
+        let body = s.search(query, Some(&ctx.bob_token)).await;
+        assert_eq!(body["hashtags"], json!([]), "{query}: {body}");
+    }
+    ctx.api
+        .post_status(&ctx.alice_token, "#bandicoots for all", "public")
+        .await;
+    s.index().await;
+    let body = s.search("bandi", Some(&ctx.bob_token)).await;
+    assert_eq!(body["hashtags"][0]["name"], "bandicoots", "{body}");
+    s.teardown().await;
+}
+
 /// The posts tagged with the words searched for come from the database, in
 /// order among those the cluster finds, whether or not their author is
 /// `indexable`; a query with more to it than words stays the cluster's.

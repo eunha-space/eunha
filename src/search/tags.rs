@@ -24,6 +24,29 @@ pub struct Options {
     pub exclude_unreviewed: bool,
 }
 
+/// The hashtags, `tags`, a search may name: those of a post that is not a
+/// direct message, and those the moderators let into searches or promoted
+/// (the `hashtag-search-needs-a-post` divergence). A hashtag has a row in
+/// `tags` whatever it was written in, so that one written only in a direct
+/// message would otherwise be shown to anyone who types how it begins.
+///
+/// Whatever answers with hashtags someone did not name in full has to have
+/// this in its query.
+pub(super) const FINDABLE: &str = "\
+    (tags.listable IS TRUE \
+     OR EXISTS (SELECT 1 FROM statuses_tags st JOIN statuses s ON s.id = st.status_id \
+       WHERE st.tag_id = tags.id AND s.deleted_at IS NULL AND s.visibility <> 3) \
+     OR EXISTS (SELECT 1 FROM eunha.promoted_tags p WHERE p.tag_id = tags.id))";
+
+/// Whether the hashtag is [`FINDABLE`].
+pub(super) async fn findable(state: &AppState, id: i64) -> sqlx::Result<bool> {
+    let sql = format!("SELECT EXISTS (SELECT 1 FROM tags WHERE id = $1 AND {FINDABLE})");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(id)
+        .fetch_one(&state.db)
+        .await
+}
+
 /// `TagSearchService#call`.
 pub async fn search(state: &AppState, query: &str, options: &Options) -> AppResult<Vec<FoundTag>> {
     let query = query.trim();
@@ -36,7 +59,7 @@ pub async fn search(state: &AppState, query: &str, options: &Options) -> AppResu
 
 /// `Tag.search_for`: listable tags whose normalized name starts with the
 /// normalized term, shortest first; with `exclude_unreviewed`, only reviewed
-/// ones unless the name is the term itself.
+/// ones unless the name is the term itself. Only [`FINDABLE`] ones.
 pub async fn search_for(
     state: &AppState,
     term: &str,
@@ -46,21 +69,32 @@ pub async fn search_for(
     // `sanitize_sql_like`, then `matches(..., nil, true)`: a case-sensitive
     // LIKE on `lower(name)`, so that the B-tree index serves it.
     let pattern = format!("{}%", crate::search::sanitize_sql_like(&normalized));
-    Ok(sqlx::query_as::<_, FoundTag>(
-        "SELECT id, name, coalesce(display_name, name) AS display_name FROM tags \
-         WHERE lower(name) LIKE lower($1) \
-           AND (listable = TRUE OR listable IS NULL) \
-           AND (NOT $4 OR lower(name) = lower($5) OR reviewed_at IS NOT NULL) \
-         ORDER BY LENGTH(name) ASC, name ASC \
-         LIMIT $2 OFFSET $3",
+    // `OFFSET 0` keeps PostgreSQL from looking for a post of every hashtag that
+    // begins so, of which a letter has thousands: put in order first, only
+    // those up to the end of the page are looked at.
+    let sql = format!(
+        "SELECT id, name, display_name FROM ( \
+           SELECT id, name, coalesce(display_name, name) AS display_name, listable, \
+             LENGTH(name) AS letters FROM tags \
+           WHERE lower(name) LIKE lower($1) \
+             AND (listable = TRUE OR listable IS NULL) \
+             AND (NOT $4 OR lower(name) = lower($5) OR reviewed_at IS NOT NULL) \
+           ORDER BY letters ASC, name ASC OFFSET 0 \
+         ) tags \
+         WHERE {FINDABLE} \
+         ORDER BY letters ASC, name ASC \
+         LIMIT $2 OFFSET $3"
+    );
+    Ok(
+        sqlx::query_as::<_, FoundTag>(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(pattern)
+            .bind(options.limit)
+            .bind(options.offset)
+            .bind(options.exclude_unreviewed)
+            .bind(&normalized)
+            .fetch_all(&state.db)
+            .await?,
     )
-    .bind(pattern)
-    .bind(options.limit)
-    .bind(options.offset)
-    .bind(options.exclude_unreviewed)
-    .bind(&normalized)
-    .fetch_all(&state.db)
-    .await?)
 }
 
 /// `Tag.find_normalized`: the tag this name names.

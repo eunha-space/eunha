@@ -405,7 +405,9 @@ pub async fn unfeature_tag_by_name(
 /// `FeaturedTags::SuggestionsController#index`:
 /// `Tag.suggestions_for_account`, the tags of the account's last thousand
 /// posts of the past year used more than once and not yet featured, the
-/// most used first.
+/// most used first. Direct messages are none of those posts: what is featured
+/// is on the profile for anyone to see (the `hashtag-search-needs-a-post`
+/// divergence).
 pub async fn featured_tag_suggestions(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
@@ -422,7 +424,7 @@ pub async fn featured_tag_suggestions(
            JOIN statuses_tags st ON st.tag_id = t.id
            WHERE st.status_id IN (
                SELECT s.id FROM statuses s
-               WHERE s.account_id = $1 AND s.deleted_at IS NULL
+               WHERE s.account_id = $1 AND s.deleted_at IS NULL AND s.visibility <> 3
                  -- `Mastodon::Snowflake.id_at(RECENT_STATUS_MAX_AGE.ago)..`
                  AND s.id >= ((extract(epoch FROM now() - interval '1 year') * 1000)::bigint << 16)
                ORDER BY s.id DESC

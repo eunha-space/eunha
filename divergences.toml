@@ -2192,6 +2192,17 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "hashtag-search-needs-a-post"
+kind = "behaviour"
+summary = "A search names no hashtag only direct messages have"
+mastodon = "A hashtag search finds every listable hashtag ever written, whatever it was written in, and the hashtags suggested for a profile are counted from direct messages too."
+eunha = "A hashtag search finds a hashtag while a post that is not a direct message has it, or when a moderator has set it `listable` or promoted it, with Elasticsearch or without it. The hashtags suggested for a profile are not counted from direct messages."
+why = "A hashtag written only in a private message was shown to anyone who typed how it begins."
+evidence = "tests/integration/c2s/search.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "web-keyboard-shortcuts"
 kind = "behaviour"
 summary = "The web client's keyboard shortcuts are X's"

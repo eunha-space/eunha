@@ -409,10 +409,15 @@ pub async fn tags(
                 .search(&[client.index_name(Index::Tags.base_name())], &body)
                 .await?;
             let ids = hit_ids(&answer);
-            let rows = sqlx::query_as::<_, crate::search::tags::FoundTag>(
+            // An index may still hold one no search may name.
+            let sql = format!(
                 "SELECT id, name, coalesce(display_name, name) AS display_name FROM tags \
-                 WHERE id = ANY($1) AND (listable = TRUE OR listable IS NULL)",
-            )
+                 WHERE id = ANY($1) AND (listable = TRUE OR listable IS NULL) AND {}",
+                crate::search::tags::FINDABLE,
+            );
+            let rows = sqlx::query_as::<_, crate::search::tags::FoundTag>(sqlx::AssertSqlSafe(
+                sql.as_str(),
+            ))
             .bind(&ids)
             .fetch_all(&state.db)
             .await?;
@@ -425,7 +430,12 @@ pub async fn tags(
                     .position(|t| t.name.to_lowercase() == normalized)
                 {
                     Some(i) => Some(results.remove(i)),
-                    None => crate::search::tags::find_normalized(state, query).await?,
+                    None => match crate::search::tags::find_normalized(state, query).await? {
+                        Some(tag) if crate::search::tags::findable(state, tag.id).await? => {
+                            Some(tag)
+                        }
+                        _ => None,
+                    },
                 };
                 if let Some(exact) = exact {
                     results.retain(|t| t.id != exact.id);

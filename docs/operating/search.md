@@ -49,7 +49,8 @@ first. A leading `#` is ignored, and the query is normalized the way hashtags
 are (`HashtagNormalizer`), so full-width letters and accents match their plain
 forms. With `exclude_unreviewed=true`, only reviewed hashtags are returned,
 except the one whose name is the query itself. For a signed-in searcher each
-hashtag says whether they follow and feature it.
+hashtag says whether they follow and feature it. One that only direct messages
+have is not among them: see [direct messages](#direct-messages).
 
 **Posts.** Signed-in users can search post text and content warnings with
 PostgreSQL `ILIKE`. The entire query is a literal substring, with `%`, `_`
@@ -171,6 +172,24 @@ neither its author nor mentioned in it.
  -  A post from another server that is limited to some people, one of whom it
     does not mention, is not a direct message: it is in no conversation, and
     the API calls it `private`. Those it mentions still find it.
+
+A search for hashtags names one only while some post here that is not a direct
+message has it, or when a moderator has let it into searches (`listable`) or
+promoted it. Mastodon names every hashtag ever written, one written only in a
+direct message included, to anyone who types how it begins.
+
+ -  It comes back with the first such post, and goes when the last one is
+    deleted. So one that somebody only follows, or that is left from posts no
+    longer here, is not named either: its page would be empty.
+ -  A followers-only post counts, so its hashtags can be named to people who
+    may not read it, as on Mastodon.
+ -  The hashtags suggested for one's profile are not counted from direct
+    messages.
+ -  A hashtag's own page still opens for whoever types its whole name, and
+    shows none of the messages. Trends never counted them. Moderators still
+    see every hashtag in the list they review.
+ -  With Elasticsearch, the `tags` index leaves such hashtags out as it does
+    direct messages, and one it still holds is taken out of what it finds.
 
 
 The request
@@ -313,8 +332,9 @@ for direct messages the same documents:
  -  `accounts`: searchable accounts, that is not suspended, not moved, and
     local ones confirmed and approved. The bio is indexed only for a
     discoverable account.
- -  `tags`: listable hashtags, with whether they are reviewed and how many
-    accounts used them in the last week. A hashtag longer than 512
+ -  `tags`: listable hashtags that not only [direct messages](#direct-messages)
+    have, with whether they are reviewed and how many accounts used them in the
+    last week. A hashtag longer than 512
     characters, which only one stored before Mastodon 5.0.2 can be, is left
     out.
  -  `public_statuses`: public posts, not boosts, by accounts that are
