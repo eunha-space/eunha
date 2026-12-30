@@ -143,7 +143,7 @@ async function goesBack(page: Page, open: () => Promise<void>, everywhere = fals
 }
 
 const PAGES = [
-  '/@bob', '/@bob/with_replies', '/@bob/media', '/@bob/featured', '/@bob/tagged/a', '/@bob/search', '/@bob/followers', '/@bob/following',
+  '/@bob', '/@bob/with_replies', '/@bob/media', '/@bob/featured', '/@bob/tagged/a', '/@bob/search', '/@bob/followers', '/@bob/following', '/@bob/followers_you_know',
   '/@bob/90', '/@bob/90/favourites', '/@bob/90/reblogs', '/@bob/90/history', '/tags/a', '/search?q=a',
   '/bookmarks', '/favourites', '/lists', '/lists/1', '/collections', '/collections/1', '/followed_tags', '/scheduled', '/filters',
   '/messages/bob', '/notifications/groups/1', '/notifications/requests', '/follow-requests', '/notifications/mentions', '/explore/tags', '/explore/directory',

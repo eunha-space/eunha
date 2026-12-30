@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
+import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getFamiliarFollowers } from '../api.ts'
 import { AccountLink } from '@/components/account-hover-card.tsx'
-import { AccountRow } from '@/components/account-row.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@/components/ui/avatar.tsx'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog.tsx'
 import { kept } from '@/lib/kept.ts'
 import { t } from '@/i18n.tsx'
 
@@ -58,27 +57,37 @@ export function useFamiliarFollowers(accountId: string | null, token: string | n
  * Those `useFamiliarFollowers` found, on the profile, as Mastodon's
  * `FamiliarFollowers`. Nothing while they are not known, as there are often
  * none: the posts under it wait to be drawn until then, so that they stay where
- * they are. Unlike Mastodon's, the others past the two named open a list of
- * them all.
+ * they are. Unlike Mastodon's, their pictures and the others past the two named
+ * lead to a list of them all (`AccountList`).
  */
-export function FamiliarFollowers({ accounts }: { accounts: mastodon.v1.Account[] | undefined }) {
-  const [open, setOpen] = useState(false)
-
+export function FamiliarFollowers({
+  acct,
+  accounts,
+}: {
+  acct: string
+  accounts: mastodon.v1.Account[] | undefined
+}) {
   if (!accounts?.length) return null
+  const list = `/@${acct}/followers_you_know`
   const name1 = <Name account={accounts[0]} />
   const name2 = accounts.length > 1 && <Name account={accounts[1]} />
 
   return (
     <div className="text-muted-foreground mt-3 flex items-center gap-2 text-sm">
-      {/* The names beside them say who they are. */}
-      <AvatarGroup aria-hidden className="shrink-0">
-        {accounts.slice(0, AVATARS).map((account) => (
-          <Avatar key={account.id} size="sm">
-            <AvatarImage src={account.avatarStatic} alt="" />
-            <AvatarFallback acct={account.acct} />
-          </Avatar>
-        ))}
-      </AvatarGroup>
+      <Link
+        to={list}
+        aria-label={t({ id: 'eunha.profile.followers_you_know', defaultMessage: 'Followers you know' })}
+        className="shrink-0 no-underline"
+      >
+        <AvatarGroup>
+          {accounts.slice(0, AVATARS).map((account) => (
+            <Avatar key={account.id} size="sm">
+              <AvatarImage src={account.avatarStatic} alt="" />
+              <AvatarFallback acct={account.acct} />
+            </Avatar>
+          ))}
+        </AvatarGroup>
+      </Link>
       <p className="min-w-0">
         {accounts.length === 1 ? (
           <FormattedMessage
@@ -101,32 +110,14 @@ export function FamiliarFollowers({ accounts }: { accounts: mastodon.v1.Account[
               name2,
               othersCount: accounts.length - 2,
               others: (text) => (
-                <button
-                  type="button"
-                  className="text-foreground cursor-pointer font-medium hover:underline"
-                  onClick={() => setOpen(true)}
-                >
+                <Link to={list} className="text-foreground font-medium no-underline hover:underline">
                   {text}
-                </button>
+                </Link>
               ),
             }}
           />
         )}
       </p>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[80dvh] grid-rows-[auto_minmax(0,1fr)]">
-          <DialogHeader>
-            <DialogTitle>
-              {t({ id: 'eunha.profile.followers_you_know', defaultMessage: 'Followers you know' })}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="-mx-2 overflow-y-auto">
-            {accounts.map((account) => (
-              <AccountRow key={account.id} account={account} />
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

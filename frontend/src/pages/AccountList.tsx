@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { MoreHorizontal, UserMinus } from 'lucide-react'
-import { NavLink, useLocation, useParams } from 'react-router-dom'
+import { Navigate, NavLink, useLocation, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
-import { getFollowers, getFollowing, lookupAccount } from '../api.ts'
+import { getFamiliarFollowers, getFollowers, getFollowing, lookupAccount } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
@@ -39,10 +39,17 @@ async function* unknownPages<T>(): AsyncIterable<T[]> {
   await new Promise(() => {})
 }
 
+// Those the reader follows, which the server gives all at once.
+async function* familiarPages(id: string, token: string): AsyncIterable<mastodon.v1.Account[]> {
+  yield await getFamiliarFollowers(id, token)
+}
+
 export default function AccountList() {
   const { acct = '' } = useParams()
   const handle = acct.replace(/^@/, '')
-  const following = useLocation().pathname.endsWith('/following')
+  const { pathname } = useLocation()
+  const following = pathname.endsWith('/following')
+  const familiar = pathname.endsWith('/followers_you_know')
   const token = getToken()
 
   const [account, setAccount] = useState(() => knownAccount(handle) ?? null)
@@ -72,9 +79,11 @@ export default function AccountList() {
       account
         ? following
           ? getFollowing(account.id, token ?? undefined)
-          : getFollowers(account.id, token ?? undefined)
+          : familiar && token
+            ? familiarPages(account.id, token)
+            : getFollowers(account.id, token ?? undefined)
         : unknownPages<mastodon.v1.Account>(),
-    [account?.id, following, token],
+    [account?.id, following, familiar, token],
     'account-list',
   )
   // The member's own followers can be removed from the list. The paginator
@@ -88,7 +97,12 @@ export default function AccountList() {
   const hidden =
     !!(account as { hideCollections?: boolean | null } | null)?.hideCollections && account?.id !== getMeId()
 
+  // A visitor knows no one, and one's own followers are not looked up this way.
+  const knows = !!token && (account ? account.id !== getMeId() : familiar)
+
   const { relationshipOf, setRelationship, isAsked } = useListRelationships(accounts, token)
+
+  if (familiar && !knows) return <Navigate to={`/@${handle}/followers`} replace />
 
   return (
     <div className="page-frame">
@@ -101,6 +115,11 @@ export default function AccountList() {
         <NavLink to={`/@${handle}/following`} className={cls}>
           {t({ id: 'account.following', defaultMessage: 'Following' })}
         </NavLink>
+        {knows && (
+          <NavLink to={`/@${handle}/followers_you_know`} className={cls}>
+            {t({ id: 'eunha.profile.followers_you_know', defaultMessage: 'Followers you know' })}
+          </NavLink>
+        )}
       </PageTabs>
       {error && <p className="text-destructive text-sm">{error}</p>}
       <div className="space-y-1">

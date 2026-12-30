@@ -3868,13 +3868,14 @@ reviewed_for = "5.0.4"
 [[divergence]]
 id = "web-familiar-followers-list"
 kind = "addition"
-summary = "A profile lists all the followers the reader knows"
+summary = "A tab beside a profile's followers lists all those the reader knows"
 mastodon = """
 The web client's profile names two of the accounts the reader follows that \
 follow the account, and counts the others (`FamiliarFollowers`) without saying \
 who they are."""
 eunha = """
-The count of the others opens a list of all of them. The names link to their \
+Their pictures and the count of the others lead to a list of all of them, a \
+tab beside the profile's followers and follows. The names link to their \
 profiles, as Mastodon's do."""
 why = """
 `GET /api/v1/accounts/familiar_followers` already answers with every one of \

@@ -1130,11 +1130,30 @@ for (const count of [0, 1, 2, 4]) test(`a profile says which ${count} of those y
     { 1: 'Followed by Carol', 2: 'Followed by Carol and Dave', 4: 'Followed by Carol, Dave, and 2 others you know' }[count]!,
   )
   await expect(page.getByRole('link', { name: 'Carol', exact: true })).toHaveAttribute('href', '/@carol')
-  if (count < 3) return
 
-  // The others are counted there, and named in the list.
-  await page.getByRole('button', { name: '2 others you know' }).click()
-  const list = page.getByRole('dialog', { name: 'Followers you know' })
-  await expect(list.getByRole('link')).toHaveCount(4)
-  await expect(list.getByRole('link', { name: 'Frank' })).toHaveAttribute('href', '/@frank')
+  // All of them are in a tab beside the followers.
+  await page.getByRole('link', { name: count < 3 ? 'Followers you know' : '2 others you know' }).click()
+  await expect(page).toHaveURL(/\/@bob\/followers_you_know$/)
+  await expect(page.getByRole('link', { name: 'Followers you know' })).toHaveAttribute('aria-current', 'page')
+  for (const { acct } of known) await expect(page.locator(`.page-frame a[href="/@${acct}"]`)).toBeVisible()
+})
+
+test('only a member has followers they know, and not of their own', async ({ page }) => {
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) => route.fulfill({ json: account }))
+  const tab = page.getByRole('link', { name: 'Followers you know' })
+  await page.goto('/@bob/followers_you_know')
+  await expect(page).toHaveURL(/\/@bob\/followers$/)
+  await expect(page.getByText('Nobody here yet.')).toBeVisible()
+  await expect(tab).toHaveCount(0)
+
+  await page.evaluate(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '2', acct: 'bob' } }]))
+    localStorage.setItem('eunha:active-account', '2')
+  })
+  await page.goto('/@bob/followers_you_know')
+  await expect(page).toHaveURL(/\/@bob\/followers$/)
+  await expect(page.getByText('Nobody here yet.')).toBeVisible()
+  await expect(tab).toHaveCount(0)
 })

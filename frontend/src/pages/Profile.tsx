@@ -1520,7 +1520,7 @@ function ProfilePage() {
               />
             </Link>
           </div>
-          <FamiliarFollowers accounts={familiar} />
+          <FamiliarFollowers acct={account.acct} accounts={familiar} />
           {/* Mastodon shows it to visitors only: `!me && account.email_subscriptions`. */}
           {!token && offersEmailSubscriptions(account) && (
             <EmailSubscriptionForm

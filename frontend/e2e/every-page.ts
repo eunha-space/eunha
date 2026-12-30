@@ -267,7 +267,7 @@ export const PAGES = [
   '/messages', '/messages/@bob', '/search', '/search?q=trains', '/explore', '/explore/posts', '/explore/tags', '/explore/links', '/explore/suggestions', '/explore/directory',
   '/bookmarks', '/favourites', '/scheduled', '/lists', '/lists/1', '/collections', '/collections/1', '/followed_tags', '/tags/trains', '/blocked', '/muted', '/domain_blocks', '/filters',
   '/about', '/privacy-policy', '/terms-of-service', '/terms-of-service/2026-01-01', '/invite-tree', '/invites', '/start/profile',
-  '/@bob', '/@bob/with_replies', '/@bob/media', '/@bob/featured', '/@bob/tagged/trains', '/@bob/search?q=bread', '/@bob/followers', '/@bob/following',
+  '/@bob', '/@bob/with_replies', '/@bob/media', '/@bob/featured', '/@bob/tagged/trains', '/@bob/search?q=bread', '/@bob/followers', '/@bob/following', '/@bob/followers_you_know',
   '/@bob/500', '/@bob/114', '/@bob/500/favourites', '/@bob/500/reblogs', '/@bob/500/history',
   '/settings', '/settings/account', '/settings/privacy', '/settings/preferences/appearance', '/settings/preferences/notifications', '/settings/statuses_cleanup',
   '/settings/export', '/settings/imports', '/settings/applications', '/settings/applications/new', '/settings/applications/1', '/disputes/strikes', '/disputes/strikes/1',

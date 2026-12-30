@@ -309,6 +309,7 @@ const routes = [
   { path: '/:acct/search', element: <ProfileSearch /> },
   { path: '/:acct/followers', element: <AccountList /> },
   { path: '/:acct/following', element: <AccountList /> },
+  { path: '/:acct/followers_you_know', element: <AccountList /> },
   { path: '/:acct/:id', element: <StatusThread /> },
   // Three segments, so these never compete with `/:acct/:id` above.
   { path: '/:acct/:id/favourites', element: <StatusReactions /> },
