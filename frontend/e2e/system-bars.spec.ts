@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openPage } from './every-page.ts'
 
 // The installed app's status bar takes the page's `theme-color`
 // (lib/system-bars.ts): one tag, on the colour the page is drawn on, which
@@ -33,4 +34,16 @@ test('the theme colour follows a ground the site chose', async ({ page }) => {
     document.head.append(style)
   })
   await expect(themeColor(page)).toHaveAttribute('content', '#123456')
+})
+
+test('the theme colour dims with the page under a menu, and comes back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openPage(page, '/', { locale: 'en', app: false })
+  const bar = () => themeColor(page).getAttribute('content')
+  const ground = await bar()
+  await page.locator('[data-post]').first().getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect.poll(bar).not.toBe(ground)
+  await page.keyboard.press('Escape')
+  await expect.poll(bar).toBe(ground)
 })

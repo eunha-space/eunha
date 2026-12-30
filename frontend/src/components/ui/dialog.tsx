@@ -48,7 +48,7 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       className={cn(
         // Past the foot of the screen, which a keyboard going away uncovers (`covers-page`).
-        "phone-sheet-dims fixed inset-x-0 top-0 -bottom-120 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-x-0 top-0 -bottom-120 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -73,7 +73,7 @@ function DialogContent({
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay className={cn(sheet && "phone-sheet-dims")} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(

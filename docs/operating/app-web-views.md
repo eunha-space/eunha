@@ -213,6 +213,10 @@ left alone.
 What the page tells the app
 ---------------------------
 
+Its `theme-color` is the colour the page is drawn on, for the app to draw behind
+the system's bars, and as dim as the page is while a menu, a window or the
+drawer is open over it.
+
 `onState`, if the app gives one, is called with the state of the page as it
 starts and whenever it changes:
 
