@@ -101,7 +101,7 @@ export default function FollowedTags() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })} />
+      <PageHeader title={t({ id: 'search_results.hashtags', defaultMessage: 'Hashtags' })} phoneBack="/settings" />
       <PageBody>
         {token ? (
           <FollowedTagList key={getActiveAccountId()} token={token} />

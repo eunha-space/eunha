@@ -127,10 +127,10 @@ shows a reaction as it is made or taken back
 ([streaming](../mastodon/streaming.md#channels-and-what-reaches-them)).
 
 Holding a finger on a message offers ❤️ 👍 😂 😮 😢 🙏, and the emoji picker for
-any other; with a mouse or the keyboard, the smiley button beside the message
-does. Choosing the emoji you reacted with takes it back. Since a held finger
-reacts, it does not select the message's text: **Copy** in the message's menu
-copies it.
+any other, and under them Reply, Copy and what else can be done to the message;
+with a mouse or the keyboard, the smiley button beside the message offers the
+emoji. Choosing the emoji you reacted with takes it back. Since a held finger
+reacts, it does not select the message's text: **Copy** copies it.
 
 A reaction to a direct message, and its `Undo`, are sent to the server of
 everyone the message is between, whoever wrote it, not only to its author's

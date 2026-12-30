@@ -1354,6 +1354,31 @@ nav > .refresh-bar-edge {
   background: var(--background);
 }
 
+/* On a phone a member's page with a way back has that header alone, in the top
+   bar's place: two bars took an eighth of the screen, and the drawer is a step
+   back away. A visitor's top bar stays, as their way in is on it. Not drawn,
+   the bar has no height (`useMobileHeaderHeight`), so all that keeps clear of
+   it follows, and the gap that stands in for it has no margins. */
+.page-frame:has(.page-header-inner) .mobile-header[data-member] {
+  display: none;
+}
+
+.page-frame:has(.page-header-inner):has(.mobile-header[data-member]) .pull-gap {
+  margin: 0;
+}
+
+/* With tabs under it the header is not `.page-header-sticky`, as the bar over
+   it stays. Without the bar, it does. */
+.page-frame:has(.mobile-header[data-member]) .page-header-inner:not(.page-header-sticky) {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin-top: calc(var(--frame-gutter, 0px) * -1);
+  margin-inline: calc(var(--frame-gutter, 0px) * -1);
+  padding: var(--frame-gutter, 0px) 0.75rem 0.25rem 0.25rem;
+  background: var(--background);
+}
+
 /* What is scrolled to (a post taken by `j` and `k`, a focused field) clears
    that header as well as the top bar. */
 html:has(.page-header-sticky) {

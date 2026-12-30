@@ -152,7 +152,7 @@ function ManageFilters({ token, heading }: { token: string; heading: string }) {
   }
 
   if (editing) return <>
-    <PageHeader title={heading} />
+    <PageHeader title={heading} phoneBack="/settings/privacy" />
     <PageBody className="space-y-3">
       <FilterForm token={token} filter={editing === 'new' ? undefined : editing}
         onCancel={() => setEditing(undefined)} onSaved={() => {
@@ -164,7 +164,7 @@ function ManageFilters({ token, heading }: { token: string; heading: string }) {
 
   return (
     <>
-      <PageHeader title={heading}>
+      <PageHeader title={heading} phoneBack="/settings/privacy">
         <Button variant="outline" size="sm" onClick={() => setEditing('new')}>{t({ id: 'eunha.filters.new_filter', defaultMessage: 'New filter' })}</Button>
       </PageHeader>
       <PageBody className="space-y-3">
@@ -194,7 +194,7 @@ export default function Filters() {
   return (
     <div className="page-frame">
       <TopBar />
-      {token ? <ManageFilters token={token} heading={heading} /> : <><PageHeader title={heading} /><PageBody><SignInNote /></PageBody></>}
+      {token ? <ManageFilters token={token} heading={heading} /> : <><PageHeader title={heading} phoneBack="/settings/privacy" /><PageBody><SignInNote /></PageBody></>}
     </div>
   )
 }

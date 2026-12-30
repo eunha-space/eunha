@@ -242,6 +242,11 @@ tab bar, with a pencil. On Messages it is **New message** instead, and on
 someone else's profile, unless the member blocks them, **Mention**, which starts
 a post with their handle, each with its own icon. It is not on the share page,
 a post's page or in a private conversation, which have composers of their own.
+A member's page with a way back, such as a post, a profile, a chat, a list or a
+hashtag, has no top bar on a phone: its own header, with the back arrow and the
+title, is in its place. The member's own profile, being a tab, keeps the bar.
+Lists, Hashtags, Filters, Follow requests, Scheduled posts and a hashtag's page
+have the arrow on a phone alone.
 Home, Explore, Notifications, Messages and Profile stay in the tab bar at the
 foot of the screen. The drawer opens with the member: their avatar, name and
 `@username`, as one button that opens the accounts under them, each as
@@ -286,6 +291,14 @@ or the browser cannot do it. A list that has run out ends with **End**, one too
 short to scroll included. A tap on a post anywhere but its links, buttons and
 media opens it, on a phone and on a computer, where **Ctrl** or **Command**
 opens it in a new tab and dragging still selects its text.
+
+A finger held on a message in a chat opens the emoji to
+react with and under them Reply, Copy and the rest; with a mouse they are beside
+the message under the pointer. In **Messages** a finger held on a chat brings
+out its **Delete** button, which asks before it deletes. With a mouse the
+button is at the end of each row. A phone's Messages has no **New** at the top,
+as the round button starts one. The button at the top of **Notifications**
+opens the requests and the policy, and has on it how many requests wait.
 
 **Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
 **Likes** (`/favourites`), the posts the member has bookmarked and those they

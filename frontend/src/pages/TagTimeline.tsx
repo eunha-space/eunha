@@ -91,7 +91,7 @@ export default function TagTimeline() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={`#${name}`}>
+      <PageHeader title={`#${name}`} phoneBack="/explore/tags">
         {token && name && <TagTrendButton key={`trend:${name}`} name={name} token={token} />}
         {token && name && <TagFollowButton key={name} name={name} token={token} />}
       </PageHeader>

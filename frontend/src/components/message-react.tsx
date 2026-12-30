@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { useRef, type ComponentProps, type ReactNode } from 'react'
 import { Plus, SmilePlus } from 'lucide-react'
 
 import { EmojiPicker } from '@/components/emoji-picker.tsx'
@@ -14,8 +14,9 @@ const QUICK = [LIKE, '👍', '😂', '😮', '😢', '🙏']
 /**
  * Reacting to a message: a few emoji in a row, and the whole picker behind the
  * last button. The button beside the message opens it, or a finger held on the
- * message, which opens it at `anchor`, where the finger is. On a touch screen
- * the button is there only for a screen reader, so the bubble keeps the room.
+ * message, which opens it at `anchor`, where the finger is, with what else can
+ * be done to the message (`children`) under the emoji. On a touch screen the
+ * button is there only for a screen reader, so the bubble keeps the room.
  *
  * `own` is the emoji the reader reacted with, which choosing again takes back.
  */
@@ -26,6 +27,7 @@ export function MessageReact({
   anchor,
   disabled,
   onReact,
+  children,
 }: {
   own: string | null
   open: boolean
@@ -34,7 +36,9 @@ export function MessageReact({
   disabled?: boolean
   /** Handed a Unicode emoji, or a custom one's shortcode. */
   onReact: (emoji: string) => void
+  children?: ReactNode
 }) {
+  const popup = useRef<HTMLDivElement>(null)
   const label = t({ id: 'eunha.reactions.react', defaultMessage: 'React' })
   const more = t({ id: 'eunha.reactions.more', defaultMessage: 'More emoji' })
   const pick = (emoji: string) => {
@@ -61,8 +65,14 @@ export function MessageReact({
         sideOffset={anchor ? 16 : 4}
         anchor={anchor}
         aria-label={label}
-        className="w-auto flex-row gap-0.5 rounded-full p-1"
+        ref={popup}
+        // Under a finger no one emoji is picked out.
+        initialFocus={anchor ? popup : undefined}
+        // Replying has the focus go to the box, and stay there.
+        finalFocus={anchor ? false : undefined}
+        className={cn('w-auto gap-0 p-1', anchor ? 'rounded-2xl' : 'rounded-full')}
       >
+        <div className="flex gap-0.5">
         {QUICK.map((emoji) => (
           <Button
             key={emoji}
@@ -92,6 +102,8 @@ export function MessageReact({
           }
           onPick={(picked) => pick(picked.type === 'custom' ? picked.shortcode : picked.native)}
         />
+        </div>
+        {anchor && children && <div className="mt-1 flex flex-col border-t pt-1">{children}</div>}
       </PopoverContent>
     </Popover>
   )

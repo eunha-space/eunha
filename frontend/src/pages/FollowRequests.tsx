@@ -33,7 +33,7 @@ export default function FollowRequests() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })} />
+      <PageHeader title={t({ id: 'column.follow_requests', defaultMessage: 'Follow requests' })} phoneBack="/" />
       <PageBody>
         {!token ? (
           <SignInNote>

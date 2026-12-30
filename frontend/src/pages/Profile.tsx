@@ -41,7 +41,7 @@ import {
   type AsyncRefreshHeader,
 } from '../api.ts'
 import { getToken } from '../auth.ts'
-import { getMeId, loadMe } from '../me.ts'
+import { getMeAccount, getMeId, loadMe } from '../me.ts'
 import { gatherThreads, withoutMessages } from '../lib/statuses.ts'
 import { kept } from '../lib/kept.ts'
 import { useKeptState } from '../lib/kept-state.ts'
@@ -126,6 +126,7 @@ import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.
 import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { isIos } from '@/lib/install.ts'
+import { hostDrawsNavigation } from '@/lib/host.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { PROFILE_HEADER } from '@/lib/media-shape.ts'
@@ -1169,7 +1170,10 @@ function ProfilePage() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={account && !account.suspended ? <DisplayName account={account} /> : `@${handle}`} back="/">
+      <PageHeader title={account && !account.suspended ? <DisplayName account={account} /> : `@${handle}`} back="/"
+        // In an app it is no tab, but a page of the drawer's.
+        keepsBar={!!token && !hostDrawsNavigation() && getMeAccount()?.acct === handle}
+      >
         {/* Search is a member's (`no-search-for-visitors`). */}
         {token && account && !account.suspended && (
           <Tooltip>

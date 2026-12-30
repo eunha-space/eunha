@@ -12,7 +12,7 @@ export default function ScheduledStatuses() {
   return (
     <div className="page-frame">
       <TopBar />
-      <PageHeader title={t({ id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' })} />
+      <PageHeader title={t({ id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' })} phoneBack="/" />
       <PageBody className="space-y-3">
         {token ? (
           <ManageScheduled token={token} />

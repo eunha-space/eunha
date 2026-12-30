@@ -118,6 +118,8 @@ window.dispatchEvent(new CustomEvent("eunha:sidebar", { detail: false }));
 ~~~~
 
 No swipe opens the drawer while it is open; the header's menu button still does.
+That button is not on a page with a way back, whose own header takes the place
+of the one with the button on it.
 
 A page the app's tabs open (`/`, `/local`, `/public`, `/explore`,
 `/notifications` and `/messages`), asked for with `eunha:open`, takes the place

@@ -47,7 +47,7 @@ function ListIndex({ token }: { token: string }) {
 
   return (
     <>
-      <PageHeader title={t({ id: 'column.lists', defaultMessage: 'Lists' })} />
+      <PageHeader title={t({ id: 'column.lists', defaultMessage: 'Lists' })} phoneBack="/settings" />
       <PageBody className="space-y-3">
         <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
           <Input value={title} aria-label={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} placeholder={t({ id: 'eunha.lists.list_name', defaultMessage: 'List name' })} maxLength={100}
@@ -205,7 +205,6 @@ export default function Lists() {
   return (
     <div className="page-frame">
       <TopBar />
-      {id && <Link to="/lists">{t({ id: 'eunha.lists.all_lists', defaultMessage: 'All lists' })}</Link>}
       {token ? id ? <ListDetail key={id} id={id} token={token} /> : <ListIndex token={token} />
         : <SignInNote />}
     </div>

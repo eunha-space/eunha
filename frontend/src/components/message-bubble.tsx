@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Copy, ExternalLink, Flag, Heart, MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react'
+import { Copy, ExternalLink, Flag, Heart, MoreHorizontal, Pencil, Reply, Trash2, type LucideIcon } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getStatusSource, setFavourite, updateStatus } from '../api.ts'
@@ -103,11 +103,10 @@ function plainText(html: string): string {
  * the right in the primary colour, everyone else's on the left.
  *
  * A bubble carries what a status card's body does — content warning, media,
- * poll, link card, quote — but its actions sit beside it on hover (always, on
- * a touch screen) instead of in a bar under every message. Boosting is not
- * among them: a private mention cannot be boosted. A finger held on a message
- * reacts to it, so its text is not selected by touch and is copied from the
- * menu instead.
+ * poll, link card, quote — but its actions sit beside it on hover instead of in
+ * a bar under every message. Boosting is not among them: a private mention
+ * cannot be boosted. A finger held on a message has them all, the emoji to react
+ * with first, so its text is not selected by touch and is copied from there.
  */
 export function MessageBubble({
   status: initial,
@@ -247,18 +246,36 @@ export function MessageBubble({
     }
   }
 
+  // What the menu beside the message has, and a finger held on it under the
+  // emoji.
+  const menu: { label: string; icon: LucideIcon; destructive?: boolean; href?: string; act?: () => void }[] = [
+    ...(hasText ? [{ label: t({ id: 'mastodon.generic.copy', defaultMessage: 'Copy' }), icon: Copy, act: () => void copyText() }] : []),
+    ...(remoteUrl ? [{ label: t({ id: 'account.open_original_page', defaultMessage: 'Open original page' }), icon: ExternalLink, href: remoteUrl }] : []),
+    ...(mine
+      ? [
+          { label: t({ id: 'status.edit', defaultMessage: 'Edit' }), icon: Pencil, act: () => void startEdit() },
+          { label: t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' }), icon: Trash2, destructive: true, act: () => setConfirmingDelete(true) },
+        ]
+      : [{ label: t({ id: 'eunha.status_card.report_post', defaultMessage: 'Report post' }), icon: Flag, destructive: true, act: () => setReporting(true) }]),
+  ]
+  const replyLabel = t({ id: 'status.reply', defaultMessage: 'Reply' })
+  const held = [{ label: replyLabel, icon: Reply, act: () => onReply(status) }, ...menu]
+
   const actions = token && (
     <div
       className={cn(
         'relative flex shrink-0 items-center self-center opacity-0 transition-opacity',
-        'group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
+        'group-focus-within:opacity-100 group-hover:opacity-100',
+        // On a touch screen a finger held on the message has them, and the
+        // bubble the room; a screen reader and a keyboard still find them here.
+        'pointer-coarse:not-has-focus-visible:sr-only',
         mine && 'flex-row-reverse',
       )}
     >
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={t({ id: 'status.reply', defaultMessage: 'Reply' })}
+        aria-label={replyLabel}
         onClick={() => onReply(status)}
       >
         <Reply />
@@ -284,7 +301,23 @@ export function MessageBubble({
         anchor={reactAt ?? undefined}
         disabled={busy}
         onReact={(emoji) => void react(emoji)}
-      />
+      >
+        {held.map(({ label, icon: Icon, destructive, href, act }) => (
+          <Button
+            key={label}
+            variant="ghost"
+            className={cn('h-10 justify-start rounded-xl px-3 font-normal no-underline', destructive && 'text-destructive')}
+            nativeButton={!href}
+            render={href ? <a href={href} target="_blank" rel="noopener noreferrer" /> : undefined}
+            onClick={() => {
+              setReacting(false)
+              act?.()
+            }}
+          >
+            <Icon /> {label}
+          </Button>
+        ))}
+      </MessageReact>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={t({ id: 'eunha.navigation_bar.more', defaultMessage: 'More' })} />}
@@ -292,31 +325,16 @@ export function MessageBubble({
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align={mine ? 'end' : 'start'}>
-          {hasText && (
-            <DropdownMenuItem onClick={() => void copyText()}>
-              <Copy /> {t({ id: 'mastodon.generic.copy', defaultMessage: 'Copy' })}
+          {menu.map(({ label, icon: Icon, destructive, href, act }) => (
+            <DropdownMenuItem
+              key={label}
+              variant={destructive ? 'destructive' : 'default'}
+              onClick={act}
+              render={href ? <a href={href} target="_blank" rel="noopener noreferrer" /> : undefined}
+            >
+              <Icon /> {label}
             </DropdownMenuItem>
-          )}
-          {remoteUrl && (
-            <DropdownMenuItem render={<a href={remoteUrl} target="_blank" rel="noopener noreferrer" />}>
-              <ExternalLink /> {t({ id: 'account.open_original_page', defaultMessage: 'Open original page' })}
-            </DropdownMenuItem>
-          )}
-          {!mine && (
-            <DropdownMenuItem variant="destructive" onClick={() => setReporting(true)}>
-              <Flag /> {t({ id: 'eunha.status_card.report_post', defaultMessage: 'Report post' })}
-            </DropdownMenuItem>
-          )}
-          {mine && (
-            <DropdownMenuItem onClick={() => void startEdit()}>
-              <Pencil /> {t({ id: 'status.edit', defaultMessage: 'Edit' })}
-            </DropdownMenuItem>
-          )}
-          {mine && (
-            <DropdownMenuItem variant="destructive" onClick={() => setConfirmingDelete(true)}>
-              <Trash2 /> {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
-            </DropdownMenuItem>
-          )}
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -553,7 +571,9 @@ export function MessageList({
   const byId = new Map(messages.map((m) => [m.id, m]))
 
   return (
-    <div className="space-y-0.5">
+    // Held, a message whose own text cannot be selected had an iPhone select the
+    // nearest that could, the time under it, and end the hold: so none can be.
+    <div className={cn('space-y-0.5', token && 'pointer-coarse:select-none')}>
       {messages.map((m, i) => {
         const prev = messages[i - 1]
         const next = messages[i + 1]

@@ -516,7 +516,7 @@ function Thread({ id }: { id: string }) {
   if (direct && status) {
     return (
       <div className={cn('page-frame flex flex-col', token && latest && 'pb-(--tab-bar-height)')}>
-        <TopBar compose={false} />
+        <TopBar compose={false} at="/messages" />
         <PageHeader
           title={heading.title}
           back="/messages"

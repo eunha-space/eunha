@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { useBackSwipe } from '@/hooks/use-back-swipe.ts'
 import { useDrawerSwipe } from '@/hooks/use-drawer-swipe.ts'
@@ -1153,12 +1153,14 @@ function DesktopRail({
   icon,
   account,
   registrationsOpen,
+  at,
 }: {
   token: string | null
   title: string
   icon: string | null | undefined
   account: MeAccount | null
   registrationsOpen: boolean | undefined
+  at?: string
 }) {
   const unread = useUnreadNotifications(token)
   const inviteCount = useAvailableInvites(token)
@@ -1173,15 +1175,15 @@ function DesktopRail({
   // A feed's row is square: the open one keeps its ground, without the
   // pill the places above have.
   const row = (item: NavItem, feed = false) => (
-    <NavLink
+    <Link
       key={item.to}
       to={item.to}
-      end={item.end}
       onClick={reclick(item.to)}
-      className={({ isActive }) =>
+      aria-current={isCurrent(item, at ?? pathname) ? 'page' : undefined}
+      className={
         cn(
           navLink,
-          (isActive || item.matchAlso?.(pathname)) && activeNavLink,
+          isCurrent(item, at ?? pathname) && activeNavLink,
           feed && 'rounded-none',
         )
       }
@@ -1193,7 +1195,7 @@ function DesktopRail({
           <Badge count={item.badge} />
         </span>
       ) : null}
-    </NavLink>
+    </Link>
   )
 
   return (
@@ -1285,12 +1287,14 @@ function MobileDrawer({
   icon,
   account,
   registrationsOpen,
+  at,
 }: {
   token: string | null
   title: string
   icon: string | null | undefined
   account: MeAccount | null
   registrationsOpen: boolean | undefined
+  at?: string
 }) {
   const intl = useIntl()
   const t = intl.formatMessage
@@ -1378,9 +1382,9 @@ function MobileDrawer({
     <SidebarMenuItem key={item.to}>
       <SidebarMenuButton
         className={cn(drawerRow, square && 'rounded-none')}
-        isActive={isCurrent(item, location.pathname)}
+        isActive={isCurrent(item, at ?? location.pathname)}
         onClick={follow(item.to)}
-        render={<NavLink to={item.to} end={item.end} />}
+        render={<Link to={item.to} aria-current={isCurrent(item, at ?? location.pathname) ? 'page' : undefined} />}
       >
         <item.icon />
         <span className="truncate">{item.label}</span>
@@ -1522,7 +1526,7 @@ function tabBarItems(rows: NavItem[], account: MeAccount | null): NavItem[] {
 // posts, lists, invites, administration, settings — are in the drawer behind
 // the header's button. Fixed to the foot of the screen; `--tab-bar-height` (styles.css)
 // keeps the page, sticky composers and toasts clear of it.
-function TabBar({ token, account }: { token: string; account: MeAccount | null }) {
+function TabBar({ token, account, at }: { token: string; account: MeAccount | null; at?: string }) {
   const unread = useUnreadNotifications(token)
   const unreadMessages = useUnreadConversations(token)
   // Invites have no tab, so there is nothing to ask the server about them.
@@ -1534,7 +1538,7 @@ function TabBar({ token, account }: { token: string; account: MeAccount | null }
   return (
     <nav className="tab-bar bg-background fixed inset-x-0 bottom-0 z-30 flex border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
       {tabs.map((item) => {
-        const current = isCurrent(item, pathname)
+        const current = isCurrent(item, at ?? pathname)
         return (
           <Link
             key={item.to}
@@ -1647,7 +1651,7 @@ function MobileHeader({
     // any, under them as part of the same bar. Signed in, nothing sits on the
     // right: New post floats over the page (`ComposeFab`), and Search is a
     // row of the drawer.
-    <header ref={header} className={cn('mobile-header grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2 pt-2', tabs ? '' : 'border-b pb-2')}>
+    <header ref={header} data-member={token ? '' : undefined} className={cn('mobile-header grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2 pt-2', tabs ? '' : 'border-b pb-2')}>
       <div className="flex items-center">
         <DrawerButton account={token ? account : null} />
       </div>
@@ -1712,6 +1716,7 @@ function TopBarInner({
   registrationsOpen,
   tabs,
   compose,
+  at,
 }: {
   token: string | null
   title: string
@@ -1720,6 +1725,7 @@ function TopBarInner({
   registrationsOpen: boolean | undefined
   tabs?: ReactNode
   compose: boolean
+  at?: string
 }) {
   const { isMobile } = useSidebar()
   const narrow = useIsMobile()
@@ -1735,6 +1741,7 @@ function TopBarInner({
           icon={icon}
           account={account}
           registrationsOpen={registrationsOpen}
+          at={at}
         />
       )}
       {isMobile ? (
@@ -1752,7 +1759,7 @@ function TopBarInner({
       {/* Straight after the header: in the installed app it holds the
           header's place in the page. */}
       {narrow && <PullToRefresh />}
-      {isMobile && token && !hostDrawsNavigation() && <TabBar token={token} account={account} />}
+      {isMobile && token && !hostDrawsNavigation() && <TabBar token={token} account={account} at={at} />}
       {isMobile && token && compose && !hostDrawsNavigation() && <ComposeFab />}
       {token && <SignOutConfirm account={account} />}
       {token && <InstallSteps />}
@@ -1765,6 +1772,7 @@ function TopBarInner({
             icon={icon}
           account={account}
           registrationsOpen={registrationsOpen}
+          at={at}
         />
       )}
     </>
@@ -1781,8 +1789,9 @@ const serverTitle =
 // header always name the server. `tabs`, a timeline's switcher, goes in the
 // phone's sticky header, and at the top of the column from `md`. `compose`
 // off leaves out the phone's floating button to write, for a page that has a
-// composer of its own.
-export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?: ReactNode; compose?: boolean }) {
+// composer of its own. `at` is the place in the navigation the page belongs to
+// where its address does not say, as a chat's is that of its last message.
+export function TopBar({ title, tabs, compose = true, at }: { title?: string; tabs?: ReactNode; compose?: boolean; at?: string }) {
   const token = getToken()
   const [instance, setInstance] = useState(getCachedInstance)
   const [account, setAccount] = useState<MeAccount | null>(() => getMeAccount())
@@ -1858,6 +1867,7 @@ export function TopBar({ title, tabs, compose = true }: { title?: string; tabs?:
         registrationsOpen={registrationsOpen}
         tabs={tabs}
         compose={compose}
+        at={at}
       />
     </SidebarProvider>
   )

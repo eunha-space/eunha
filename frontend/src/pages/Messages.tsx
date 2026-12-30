@@ -7,6 +7,8 @@ import type { mastodon } from '../masto.ts'
 import { deleteChat, getChats, markChatRead, type Chat } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { useMessageRequestCount } from '../hooks/use-message-request-count.ts'
+import { useIsMobile } from '../hooks/use-mobile.ts'
+import { useLongPress } from '../hooks/use-long-press.ts'
 import { preloadList, useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
 import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
@@ -20,6 +22,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
 import { chatNames, fetchAhead, knowMessage } from '@/lib/open-chats.ts'
+import { hostDrawsNavigation } from '@/lib/host.ts'
+import { tapFeedback } from '@/lib/haptics.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { audienceKey, excerpt } from '@/components/message-bubble.tsx'
@@ -34,16 +38,25 @@ function participants(accounts: mastodon.v1.Account[]): string {
 function ConversationRow({
   conversation,
   token,
+  aside,
+  onAside,
   onRead,
   onRemoved,
 }: {
   conversation: Chat
   token: string
+  /** Moved aside, off its Delete button. */
+  aside: boolean
+  onAside: () => void
   onRead: (id: string) => void
   onRemoved: (id: string) => void
 }) {
   const [busy, setBusy] = useState(false)
   const confirm = useConfirm()
+  const longPress = useLongPress(() => {
+    tapFeedback()
+    onAside()
+  })
   const last = conversation.lastStatus
   const accounts = conversation.accounts
   const lead = accounts[0]
@@ -135,29 +148,54 @@ function ConversationRow({
     </>
   )
 
+  const deleteLabel = t({ id: 'eunha.messages.delete_conversation_with', defaultMessage: 'Delete conversation with {name}' }, { name })
+
   return (
-    <div className="flex items-center gap-2">
+    <div data-chat={conversation.id} data-aside={aside || undefined} className="relative">
+      {/* On a touch screen it is under the row, which a finger held on it moves
+          aside; a screen reader finds it there all the same. */}
+      <Button
+        variant="destructive"
+        data-delete-chat
+        aria-label={deleteLabel}
+        disabled={busy}
+        onClick={() => void remove()}
+        onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) onAside() }}
+        className="absolute inset-y-1 right-0 h-auto w-[80px] pointer-fine:hidden"
+      >
+        {t({ id: 'confirmations.delete.confirm', defaultMessage: 'Delete' })}
+      </Button>
+      <div
+        className="bg-background relative flex items-center gap-2 transition-transform duration-200 [-webkit-touch-callout:none]"
+        style={{ transform: aside ? 'translateX(-88px)' : undefined }}
+      >
       {href ? (
         <Link
           to={href}
-          onPointerDown={() => last && fetchAhead(audienceKey(last), last)}
+          {...longPress}
+          onPointerDown={(e) => {
+            longPress.onPointerDown(e)
+            if (last) fetchAhead(audienceKey(last), last)
+          }}
           onClick={open}
           className="hover:bg-muted/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 no-underline"
         >
           {inner}
         </Link>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-3 p-2">{inner}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-3 p-2" {...longPress}>{inner}</div>
       )}
       <Button
         variant="ghost"
         size="icon"
-        aria-label={t({ id: 'eunha.messages.delete_conversation_with', defaultMessage: 'Delete conversation with {name}' }, { name })}
+        aria-label={deleteLabel}
         disabled={busy}
         onClick={() => void remove()}
+        className="pointer-coarse:hidden"
       >
         <Trash2 />
       </Button>
+      </div>
     </div>
   )
 }
@@ -212,6 +250,25 @@ export function MessagesFeed() {
     'messages',
   )
   const conversations = feed.items
+  // The chat moved aside, off its Delete button. A tap anywhere but on the
+  // button puts it back and does nothing else, as does a scroll.
+  const [asideId, setAsideId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!asideId) return
+    const close = () => setAsideId(null)
+    const onClick = (event: MouseEvent) => {
+      close()
+      if (event.target instanceof Element && event.target.closest('[data-delete-chat]')) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    document.addEventListener('click', onClick, true)
+    window.addEventListener('scroll', close, { passive: true })
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      window.removeEventListener('scroll', close)
+    }
+  }, [asideId])
 
   // A message arrived, or a chat was read: the newest chats go in at the top,
   // each in place of what the list had of it. A burst is asked about once.
@@ -246,7 +303,7 @@ export function MessagesFeed() {
     <>
       <MessageRequestsLink token={token} />
       {feed.error && <FeedError onRetry={feed.reload}>{feed.error}</FeedError>}
-      <div className="space-y-1">
+      <div className="space-y-1 pointer-coarse:select-none">
         {conversations === null && !feed.error && (
           <AccountListSkeleton />
         )}
@@ -255,6 +312,8 @@ export function MessagesFeed() {
             key={c.id}
             conversation={c}
             token={token}
+            aside={asideId === c.id}
+            onAside={() => setAsideId(c.id)}
             onRead={(id) =>
               feed.mutate((items) =>
                 items.map((item) => (item.id === id ? { ...item, unread: false } : item)),
@@ -280,12 +339,14 @@ export function MessagesFeed() {
 }
 
 export default function Messages() {
+  // The round button to write starts one there, or an app's own.
+  const elsewhere = useIsMobile() || hostDrawsNavigation()
   return (
     <>
       <div className="page-frame">
         <TopBar />
         <PageHeader title={t({ id: 'tabs_bar.messages', defaultMessage: 'Messages' })}>
-          <NewMessageButton />
+          {!elsewhere && <NewMessageButton />}
         </PageHeader>
         <PageBody>
           <MessagesFeed />

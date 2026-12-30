@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button.tsx'
 import { PullRoom } from '@/components/pull-to-refresh.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { cn } from '@/lib/utils.ts'
+import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { hostDrawsSidebar } from '@/lib/host.ts'
 import { useGoBack } from '@/hooks/use-go-back.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
 import { t } from '@/i18n.tsx'
@@ -23,6 +25,12 @@ import { t } from '@/i18n.tsx'
  * button before the title, for a page reached from another (a profile, a post),
  * going back where there is somewhere to go back to and to `back` otherwise.
  *
+ * On a phone, a member's page with a way back has this header alone: it takes
+ * the top bar's place (`.page-header-inner` in styles.css). `phoneBack` is
+ * `back` for a page that has one only there, being in the sidebar on a wider
+ * screen. `keepsBar` leaves the top bar, for the member's own profile, which is
+ * one of the tab bar's.
+ *
  * `title` may carry custom emoji (`DisplayName`), so a profile's or a
  * conversation's heading draws them as the name under it does.
  *
@@ -33,13 +41,19 @@ export function PageHeader({
   title,
   children,
   rule = true,
-  back,
+  back: always,
+  phoneBack,
+  keepsBar = false,
 }: {
   title: ReactNode
   children?: ReactNode
   rule?: boolean
   back?: string
+  phoneBack?: string
+  keepsBar?: boolean
 }) {
+  const narrow = useIsMobile() || hostDrawsSidebar()
+  const back = always ?? (narrow ? phoneBack : undefined)
   useRefreshEdge(rule)
   return (
     <>
@@ -52,6 +66,7 @@ export function PageHeader({
           back && rule && 'pl-1',
           // A page one goes back from keeps the way back on screen.
           back && rule && 'page-header-sticky',
+          back && !keepsBar && 'page-header-inner',
         )}
       >
         {back && <BackButton fallback={back} />}
