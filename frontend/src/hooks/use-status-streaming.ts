@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
 import { forgetOwnPost } from '@/lib/own-posts.ts'
 import { keepAbove } from '@/lib/posts-above.ts'
 import { loadButtonAvatars, loadPostPictures } from '@/lib/post-pictures.ts'
-import { scrollerOf } from '@/lib/glide.ts'
+import { jump, scrollerOf, scrollTopOf } from '@/lib/glide.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
 
 type StatusFeed = {
   items: mastodon.v1.Status[] | null
   restored: boolean
+  // Why its first page did not come.
+  error: string | null
   reload: () => void
+  reloadThen: (ready: (items: mastodon.v1.Status[], land: () => void) => void) => void
   // How many times its first page has been fetched and drawn.
   loads: number
   peek: (maxId?: string) => Promise<mastodon.v1.Status[]>
@@ -51,6 +55,10 @@ export interface FreshPosts {
   // There are more than were fetched; showing them loads the feed anew.
   more: boolean
   show: () => void
+  // Asked for, and waiting for what they are drawn with.
+  coming: boolean
+  // Whether the page is on its way up to those just put in.
+  gliding: RefObject<boolean>
 }
 
 // `live` came from the stream, newest first; `missed` came while it was down
@@ -62,15 +70,40 @@ const NONE: Held = { live: [], missed: [], more: false }
 const CATCH_UP_PAGES = 5
 
 // How many of the posts put in together at the top have their pictures loaded
-// first: about what a window shows. The rest load theirs as they are reached.
-const IN_VIEW = 5
+// first: as many of the shortest as a window shows. The rest load theirs as
+// they are reached.
+const SHORTEST = 100
+const inView = () => Math.ceil(window.innerHeight / SHORTEST)
+
+// Further down than this from where they asked for the posts, the reader has
+// gone on reading instead.
+const GONE_ON = 40
 
 const isMessage = (s: mastodon.v1.Status) => (s.reblog ?? s).visibility === 'direct'
 
-function atTop(node: HTMLElement | null) {
-  if (!node) return true
-  const top = scrollerOf(node)?.getBoundingClientRect().top ?? 0
-  return node.getBoundingClientRect().top - top >= -40
+// Where the posts on screen are, to be found there again once others have gone
+// in above them: how far down the page has to be for that, or `null` if none of
+// them is left, or only one that has moved up, as a conversation does with a new
+// reply. Not left to the browser, as Safari has no scroll anchoring and others
+// have none at the very top.
+function holdRows(list: HTMLElement | null, scroller: HTMLElement | null) {
+  const target = scroller ?? window
+  const edge = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
+  const from = scrollTopOf(target)
+  const place = (row: Element) => row.getBoundingClientRect().top + scrollTopOf(target)
+  const rows = [...(list?.querySelectorAll('[data-post]') ?? [])]
+    .filter((row) => {
+      const { top, bottom } = row.getBoundingClientRect()
+      return bottom > edge.top && top < edge.bottom
+    })
+    .map((row) => ({ row, was: place(row) }))
+  return () => {
+    for (const { row, was } of rows) {
+      const down = row.isConnected ? place(row) - was : 0
+      if (down > 0) return from + down
+    }
+    return null
+  }
 }
 
 // `live` goes on top, whatever its age, as it would have on arriving; what
@@ -93,9 +126,10 @@ function withHeld(items: mastodon.v1.Status[], held: Held) {
 /**
  * Keeps a timeline up to date from its stream. A post that arrives is held
  * back, so the page does not move under the reader, until they ask for it
- * (`NewPostsButton`), at the top as well as further down. It is then drawn once
- * its pictures are here, or have taken too long, so that it comes in whole. A
- * timeline with nothing in it draws the post at once.
+ * (`NewPostsButton`), at the top as well as further down. Once its pictures are
+ * here, or have taken too long, it goes in above what is on screen, which stays
+ * where it is, and the page glides up to it: it is there, whole, before it
+ * comes into view. A timeline with nothing in it draws the post at once.
  *
  * Events sent while the connection was down are gone, so each time it is made
  * again the newest pages are fetched, until one reaches a post the feed had.
@@ -121,13 +155,14 @@ export function useStatusStreaming({
   // The list of posts, whose place says whether the reader is at the top.
   top: RefObject<HTMLElement | null>
 }): FreshPosts {
-  const { mutate, reload, peek } = feed
+  const { mutate, reload, reloadThen, peek } = feed
   const [held, setHeld] = useState<Held>(NONE)
   // What is held right now, ahead of the render that shows it, so that taking
   // it never leaves out a post that came just before.
   const now = useRef<Held>(NONE)
   const hold = useCallback((fn: (held: Held) => Held) => {
-    now.current = fn(now.current)
+    const next = fn(now.current)
+    now.current = next.live.length || next.missed.length || next.more ? next : NONE
     setHeld(now.current)
   }, [])
   const latest = useRef(feed)
@@ -141,8 +176,17 @@ export function useStatusStreaming({
   // that is slow holds back the ones after it, which wait no longer for it
   // than for their own.
   const line = useRef({ length: 0, end: Promise.resolve() })
-  // Whether what is held waits for its pictures, to be put in at the top.
-  const taking = useRef(false)
+  // What was asked for is waited for, and then on its way: the button stays,
+  // saying what it did, until the page is at the top, so that pressing it twice
+  // never presses the post that would be in its place.
+  const [asked, setAsked] = useState<{ posts: mastodon.v1.Status[]; more: boolean; coming: boolean } | null>(null)
+  const under = useRef(false)
+  const gliding = useRef(false)
+  const end = useCallback(() => {
+    under.current = false
+    gliding.current = false
+    setAsked(null)
+  }, [])
   const loadPictures = useCallback(
     (posts: mastodon.v1.Status[]) =>
       loadPostPictures(posts, top.current?.clientWidth || window.innerWidth),
@@ -247,34 +291,15 @@ export function useStatusStreaming({
     [mutate, reload, hold],
   )
 
-  // Puts in what is held once the pictures of the newest are here, if the
-  // reader is still at the top by then; if not, it stays held.
-  const takeHeld = useCallback(() => {
-    if (taking.current || now.current === NONE) return
-    const { live, missed, more } = now.current
-    const loading = more ? null : loadPictures([...live, ...missed].slice(0, IN_VIEW))
-    if (!loading) {
-      take(now.current)
-      return
-    }
-    const mine = run.current
-    taking.current = true
-    void loading.then(() => {
-      if (mine !== run.current) return
-      taking.current = false
-      if (now.current !== NONE && atTop(top.current)) take(now.current)
-    })
-  }, [take, loadPictures, top])
-
   useEffect(
     () => () => {
       run.current++
       preparing.current.clear()
       line.current = { length: 0, end: Promise.resolve() }
-      taking.current = false
       hold(() => NONE)
+      end()
     },
-    [subscribe, token, hold],
+    [subscribe, token, hold, end],
   )
 
   // A first page fetched anew has what was held, or its next pages do, but for
@@ -344,15 +369,87 @@ export function useStatusStreaming({
     const known = new Set(items.map((s) => s.id))
     return withHeld(items, held).filter((s) => !known.has(s.id))
   }, [held, feed.items])
+  const drawn = useRef(posts)
+  drawn.current = posts
 
-  // Glides up first and shows them once there, so they come in at the top,
-  // in view, as X has it.
+  // Draws them above what is on screen and sets off up to them, all before the
+  // browser paints.
+  const goUp = useCallback(
+    (put: () => void) => {
+      const scroller = scrollerOf(top.current)
+      const target = scroller ?? window
+      const place = holdRows(top.current, scroller)
+      gliding.current = true
+      flushSync(() => {
+        put()
+        setAsked((asked) => asked && { ...asked, coming: false })
+      })
+      // With nothing left of what was there, as after a long time away, from as
+      // far down as a glide starts.
+      jump(target, place() ?? (scroller ?? document.documentElement).scrollHeight)
+      scrollToTop(target, end)
+    },
+    [top, end],
+  )
+
   const show = useCallback(() => {
-    // Loading on the way up, they have less to wait for there.
+    if (under.current || now.current === NONE) return
+    under.current = true
+    const mine = run.current
     const { live, missed, more } = now.current
-    if (!more) void loadPictures([...live, ...missed].slice(0, IN_VIEW))
-    scrollToTop(scrollerOf(top.current) ?? window, takeHeld)
-  }, [takeHeld, loadPictures, top])
+    const posts = drawn.current
+    setAsked({ posts, more, coming: true })
+    if (more) {
+      reloadThen((page, land) => {
+        const go = () => {
+          if (mine === run.current) goUp(land)
+        }
+        const loading = loadPictures(page.slice(0, inView()))
+        if (loading) void loading.then(go)
+        else go()
+      })
+      return
+    }
+    // Those that come meanwhile wait behind the button in their turn, as their
+    // pictures are not here.
+    const ids = new Set([...live, ...missed].map((s) => s.id))
+    const target = scrollerOf(top.current) ?? window
+    const from = scrollTopOf(target)
+    const go = () => {
+      if (mine !== run.current) return
+      const chosen = (held: Held, those: boolean): Held => ({
+        live: held.live.filter((s) => ids.has(s.id) === those),
+        missed: held.missed.filter((s) => ids.has(s.id) === those),
+        more: those ? false : held.more,
+      })
+      const next = chosen(now.current, true)
+      // Deleted meanwhile, or in a page loaded anew.
+      const none = !next.live.length && !next.missed.length
+      if (none || scrollTopOf(target) - from > GONE_ON) {
+        end()
+        return
+      }
+      goUp(() => {
+        hold((held) => chosen(held, false))
+        mutate((items) => withHeld(items, next))
+      })
+    }
+    const loading = loadPictures(posts.slice(0, inView()))
+    if (loading) void loading.then(go)
+    else go()
+  }, [goUp, end, hold, mutate, reloadThen, loadPictures, top])
 
-  return { posts, more: held.more, show }
+  // The page that was to bring them did not come.
+  const { error } = feed
+  useEffect(() => {
+    if (error && under.current && !gliding.current) end()
+  }, [error, end])
+
+  return {
+    posts: asked?.posts ?? posts,
+    more: asked?.more ?? held.more,
+    show,
+    coming: asked?.coming ?? false,
+    gliding,
+  }
 }

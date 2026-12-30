@@ -148,10 +148,10 @@ export function StatusFeed({
     const posts = withoutMessages(feed.items)
     return after && posts ? posts.filter((s) => !after.has((s.reblog ?? s).id)) : posts
   }, [feed.items, after])
-  // Posts put in at the top while the reader is there settle into
-  // place; the first page takes its placeholder's place with a fade.
+  // The reader's own post, or the first on an empty timeline, settles into
+  // place at the top; the first page takes its placeholder's place with a fade.
   const ids = useMemo(() => statuses?.map((s) => s.id) ?? null, [statuses])
-  const arrived = useArrivedIds(ids, top)
+  const arrived = useArrivedIds(ids, top, fresh.gliding)
   const settle = useTurnedOn(statuses !== null) > 0
   const rows = useMemo<TimelineRow[] | null>(
     () =>

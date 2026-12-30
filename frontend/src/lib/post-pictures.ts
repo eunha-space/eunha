@@ -109,7 +109,7 @@ function load({ key, src, srcSet, sizes }: Picture): Promise<void> {
   const asked = new Promise<void>((resolve) => {
     const image = new Image()
     image.onload = () => {
-      notePictureLoaded(key)
+      notePictureLoaded(key, { srcSet, sizes })
       resolve()
     }
     image.onerror = () => {

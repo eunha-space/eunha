@@ -201,6 +201,7 @@ test('posts sent while the connection was down are fetched', async ({ page }) =>
   await expect(text(page, 121)).toHaveCount(1)
   await expect(text(page, 125)).toHaveCount(1)
   await expect(text(page, 120)).toHaveCount(1)
+  await expect(button(page)).toHaveCount(0)
   // And the new connection carries on.
   server.send('update', post(146))
   await button(page).click()
@@ -304,6 +305,7 @@ test('a reply arriving is offered once the posts above it are here', async ({ pa
   await button(page).click()
   await expect(text(page, 122)).toBeVisible()
   await expect(text(page, 121)).toHaveCount(0)
+  await expect(button(page)).toHaveCount(0)
   above.answer()
   await button(page).click()
   await expect(page.locator('[data-post]').first()).toContainText('post 50.')
@@ -432,13 +434,14 @@ test('posts held back load their pictures when asked for', async ({ page }) => {
   expect(asked).not.toContain('/media/blob.png')
   await button(page).click()
   await expect.poll(() => asked).toContain('/media/blob.png')
-  // One that comes meanwhile stays above it.
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  // The page stays where it is until they are here, and one that comes
+  // meanwhile waits behind the button in its turn.
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(400)
   server.send('update', post(122))
   answer()
   await expect(text(page, 121)).toBeInViewport()
-  await expect(page.locator('[data-post]').first()).toContainText('post 122.')
-  await expect(button(page)).toHaveCount(0)
+  await expect(page.locator('[data-post]').first()).toContainText('post 121.')
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
 })
 
 test('the button comes with its avatars loaded', async ({ page }) => {

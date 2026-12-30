@@ -5,24 +5,24 @@ import { glide, jump, scrollTopOf, stopGlide, type Scroller } from '@/lib/glide.
 import { motionReduced } from '@/lib/motion.ts'
 
 /**
- * Scrolls `target` to its top, quickly, then calls `done`. Straight there for
- * a reader who asked for less motion. Already there, or pulled down past it
- * (an iPhone's page is above its top while it springs back from a pull to
- * refresh), it is left alone, and `done` is called at once. A wheel, touch,
- * click or key on the way stops it where it is, and `done` is not called.
+ * Scrolls `target` to its top, quickly. Straight there for a reader who asked
+ * for less motion. Already there, or pulled down past it (an iPhone's page is
+ * above its top while it springs back from a pull to refresh), it is left
+ * alone. A wheel, touch, click or key on the way stops it where it is. `ended`
+ * is called once it is there, or has stopped, which may be at once.
  * `floor` stops it that far down instead, for a page whose list starts there.
  * `settle` moves as iOS's own scroll to the top does (`glide`).
  */
-export function scrollToTop(target: Scroller = window, done?: () => void, floor = 0, settle = false) {
+export function scrollToTop(target: Scroller = window, ended?: () => void, floor = 0, settle = false) {
   stopGlide()
   if (scrollTopOf(target) <= floor) {
-    done?.()
+    ended?.()
     return
   }
   if (motionReduced()) {
     jump(target, floor)
-    done?.()
+    ended?.()
     return
   }
-  glide(target, floor, { done, settle })
+  glide(target, floor, { done: ended, stopped: ended, settle })
 }

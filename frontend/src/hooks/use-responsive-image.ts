@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { mastodon } from '../masto.ts'
+import { loadedFiles } from '@/lib/loaded-pictures.ts'
 import { responsiveSource } from '@/lib/responsive-source.ts'
 
 /**
@@ -15,7 +16,8 @@ import { responsiveSource } from '@/lib/responsive-source.ts'
  * tall box is scaled to the box's height and drawn wider than the box.
  *
  * Until the element has been measured there is no `srcSet`, as the browser
- * would otherwise take the viewport's width and load the original anyway.
+ * would otherwise take the viewport's width and load the original anyway. One
+ * loaded before its post was drawn has what it was loaded with.
  */
 export function useResponsiveImage<T extends HTMLElement>(
   m: mastodon.v1.MediaAttachment,
@@ -41,5 +43,5 @@ export function useResponsiveImage<T extends HTMLElement>(
 
   const preview = m.previewUrl || m.url || ''
 
-  return { ref, src: preview, ...responsiveSource(m, box) }
+  return { ref, src: preview, ...(box ? responsiveSource(m, box) : loadedFiles(preview)) }
 }

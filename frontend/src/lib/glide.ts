@@ -15,8 +15,9 @@ const SCREENS = 1.5
 // milliseconds, from however far away. It sets off at full speed and settles
 // for the better part of a second.
 const SETTLE_MS = 100
-// The most one frame of it covers. The page loads again as it sets off, and a
-// frame held up by that would otherwise take the fastest part in one jump.
+// The most one frame of a glide covers. Posts are drawn or the page loads again
+// as it sets off, and a frame held up by that would otherwise take the fastest
+// part in one jump.
 const FRAME_MS = 34
 
 export type Scroller = HTMLElement | Window
@@ -44,25 +45,27 @@ export const glidingTo = (target: Scroller) => (current?.target === target ? cur
 
 /**
  * Glides `target` to `to`, then calls `done`. A wheel, touch, click or key on
- * the way stops it where it is, as the reader has taken over, and `done` is
- * not called. `onKey` decides about a key instead. `settle` moves as iOS does
- * (`SETTLE_MS`), over the whole way, rather than for `ms`; pressing the link
- * of the page already open does not stop that one, as the press asks for the
- * same glide again and would only make it stutter.
+ * the way stops it where it is, as the reader has taken over, and `stopped` is
+ * called instead. `onKey` decides about a key instead. `settle` moves as iOS
+ * does (`SETTLE_MS`), over the whole way, rather than for `ms`. Pressing what
+ * started it (`data-glides`, or for `settle` the link of the page already open)
+ * does not stop it, as the press asks for the same glide again and would only
+ * make it stutter.
  */
 export function glide(
   target: Scroller,
   to: number,
-  { ms = GLIDE_MS, settle = false, done, onKey }: {
+  { ms = GLIDE_MS, settle = false, done, stopped, onKey }: {
     ms?: number
     settle?: boolean
     done?: () => void
+    stopped?: () => void
     onKey?: (event: KeyboardEvent) => void
   } = {},
 ) {
   // One that takes over from another is already moving, so its time runs from
   // now; any other's from its first frame, however long that takes to come.
-  let began = current ? performance.now() : null
+  let last = current ? performance.now() : null
   stopGlide()
   const reach = (target instanceof Window ? target.innerHeight : target.clientHeight) * SCREENS
   const from = scrollTopOf(target)
@@ -71,21 +74,27 @@ export function glide(
 
   let frame = 0
   const listeners = new AbortController()
-  const stop = () => {
+  const finish = () => {
     cancelAnimationFrame(frame)
     listeners.abort()
-    if (current?.stop === stop) current = null
+    if (current?.stop !== stop) return false
+    current = null
+    return true
+  }
+  const stop = () => {
+    if (finish()) stopped?.()
   }
   const press = (event: Event) => {
-    if (settle && event.target instanceof Element && event.target.closest('a[aria-current="page"]')) return
+    const again = settle ? 'a[aria-current="page"], [data-glides]' : '[data-glides]'
+    if (event.target instanceof Element && event.target.closest(again)) return
     stop()
   }
   current = { target, to, stop }
   let listening = false
-  let last: number | null = null
-  let settled = 0
+  let elapsed = 0
   const step = (now: number) => {
-    began ??= now
+    elapsed += Math.min(FRAME_MS, Math.max(0, now - (last ?? now)))
+    last = now
     if (!listening) {
       listening = true
       // Only from the first frame: the click or key that started it is
@@ -95,17 +104,14 @@ export function glide(
       for (const event of ['touchstart', 'pointerdown']) window.addEventListener(event, press, options)
       window.addEventListener('keydown', onKey ?? stop, options)
     }
-    const elapsed = Math.max(0, now - began)
-    settled += Math.min(FRAME_MS, Math.max(0, now - (last ?? began)))
-    last = now
-    const left = (start - to) * (settle ? Math.exp(-settled / SETTLE_MS) : 1 - easeOut(Math.min(1, elapsed / ms)))
+    const left = (start - to) * (settle ? Math.exp(-elapsed / SETTLE_MS) : 1 - easeOut(Math.min(1, elapsed / ms)))
     if (settle ? Math.abs(left) >= 0.5 : elapsed < ms) {
       jump(target, Math.round(to + left))
       frame = requestAnimationFrame(step)
       return
     }
     jump(target, to)
-    stop()
+    finish()
     done?.()
   }
   frame = requestAnimationFrame(step)
