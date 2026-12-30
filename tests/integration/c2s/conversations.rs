@@ -7,7 +7,7 @@ use crate::helpers::TestContext;
 /// by his notification policy (`for_private_mentions`, which filters a
 /// private mention from someone he does not follow), and reach his
 /// conversations as Mastodon adds them, with the notification.
-async fn accept_private_mentions(ctx: &TestContext) {
+pub(super) async fn accept_private_mentions(ctx: &TestContext) {
     sqlx::query(
         "INSERT INTO follows (account_id, target_account_id, created_at, updated_at) VALUES ($1, $2, now(), now())",
     )

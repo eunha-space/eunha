@@ -638,6 +638,13 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     )
     .await;
 
+    // The first message of a group chat gives everyone the name its author
+    // gave it: before it is in anyone's chats, where the mention's notification
+    // puts it, or goes to other servers.
+    if visibility == "direct" {
+        crate::statuses::chat_names::share_first(&state.db, account.id, status.id).await?;
+    }
+
     let mut notified = std::collections::HashSet::new();
     // `notify_mentioned_accounts!`: the accounts it mentions, and only
     // those; a reply's parent author is told only if mentioned.
@@ -658,12 +665,6 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
 
     // The "bell" — `FeedInsertWorker#notify?` — is the fan-out's
     // (`crate::feed::distribute`).
-
-    // The first message of a group chat gives everyone the name its author
-    // gave it: before it is in anyone's chats, or goes to other servers.
-    if visibility == "direct" {
-        crate::statuses::chat_names::share_first(&state.db, account.id, status.id).await?;
-    }
 
     // Fan-out to follower feeds and list feeds in background (non-blocking)
     crate::feed::distribute_later(&state, status.id).await;
