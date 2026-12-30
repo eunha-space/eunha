@@ -128,6 +128,7 @@ import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { isIos } from '@/lib/install.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { localizeLinks } from '@/lib/content.ts'
+import { PROFILE_HEADER } from '@/lib/media-shape.ts'
 import { FeedSkeleton, ProfileSkeleton } from '@/components/skeletons.tsx'
 import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
@@ -537,7 +538,7 @@ function PostsPane({
     <div className="space-y-2 pt-3">
       {switches && <div className="frame-bleed -mt-3 flex justify-end border-b px-3">{switches}</div>}
       <div className={cn('space-y-2', switches && 'pt-1')}>
-        <FeaturedTagFilter account={account} featuredTags={featuredTags ?? []} tagged={tagged} />
+        <FeaturedTagFilter account={account} featuredTags={headed ? featuredTags : []} tagged={tagged} />
         {/* The pins, the line under them and the timeline meet with no
             gap, as a stack's rows meet at their rule: each row carries its
             own padding, and a gap here left a blank band under the last
@@ -1240,7 +1241,7 @@ function ProfilePage() {
               <button
                 ref={headerButton}
                 type="button"
-                className="block w-full cursor-zoom-in outline-none focus-visible:after:ring-ring focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
+                className="bg-muted block w-full cursor-zoom-in outline-none focus-visible:after:ring-ring focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
                 aria-label={t({ id: 'eunha.profile.view_header_image', defaultMessage: 'View header image' })}
                 onClick={() => setViewing('header')}
               >
@@ -1248,7 +1249,9 @@ function ProfilePage() {
                   src={headerSrc}
                   alt=""
                   onError={() => setFailedHeader(account.header)}
-                  className="h-auto max-h-80 w-full object-cover"
+                  // Its shape is known before the picture is, so that nothing
+                  // under it moves as it loads. It opens whole.
+                  className={cn(PROFILE_HEADER, 'w-full object-cover')}
                 />
               </button>
               <ImageViewer
@@ -1505,7 +1508,7 @@ function ProfilePage() {
               />
             </Link>
           </div>
-          {token && signedInOther && (
+          {token && selfId && !isSelf && (
             <FamiliarFollowers key={account.id} accountId={account.id} token={token} />
           )}
           {/* Mastodon shows it to visitors only: `!me && account.email_subscriptions`. */}
