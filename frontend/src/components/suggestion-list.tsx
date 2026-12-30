@@ -4,6 +4,10 @@ import { Popover, PopoverContent } from '@/components/ui/popover.tsx'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { cn } from '@/lib/utils.ts'
 
+/** Between the line being typed and the list under it on a phone, in pixels:
+ *  the account's picture, beside the first line, reaches lower than it. */
+const GAP = 20
+
 /** Where the word being typed, from `start` to the caret, is in the window. */
 function wordBox(field: HTMLTextAreaElement, start: number): DOMRect {
   const style = getComputedStyle(field)
@@ -80,8 +84,8 @@ export function SuggestionList<T>({
     const list = listRef.current
     const field = fieldRef.current
     if (!isMobile || !list || !field) return
-    const covered = wordBox(field, start).bottom - list.getBoundingClientRect().top
-    if (covered > 0) scrollerOf(list)?.scrollBy({ top: covered + 4, behavior: 'instant' })
+    const covered = wordBox(field, start).bottom + GAP - list.getBoundingClientRect().top
+    if (covered > 0) scrollerOf(list)?.scrollBy({ top: covered, behavior: 'instant' })
   }, [fieldRef, start, items, isMobile])
 
   // The row the arrow keys reach is seen, without moving what is around the list.
@@ -105,7 +109,7 @@ export function SuggestionList<T>({
         isMobile
           ? // From edge to edge, on the ground of what the composer is in
             // (`--compose-ground`), which hides what it may lie over.
-            'sticky bottom-(--tab-bar-height) z-10 -mx-4 shrink-0 border-t bg-(--compose-ground,var(--background))'
+            'sticky bottom-(--tab-bar-height) z-10 -mx-4 mt-3 shrink-0 border-t bg-(--compose-ground,var(--background))'
           : 'min-h-0 py-1',
       )}
     >
