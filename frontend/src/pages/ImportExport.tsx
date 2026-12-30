@@ -38,7 +38,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table.tsx'
-import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { Pending } from '@/components/skeletons.tsx'
+import { useSectionData } from '@/hooks/use-section-data.ts'
 import { dateTime } from '@/lib/date.ts'
 import { siteName } from '@/lib/server-meta.ts'
 import { currentLocale, t } from '@/i18n.tsx'
@@ -216,20 +217,29 @@ function preamble(pending: BulkImport): ReactNode {
 
 }
 
+// Drawn until the counts are in, each with the room of a likely one.
+const NOT_IN: ExportSummary = {
+  storage: 100_000_000,
+  statuses: 100,
+  follows: 100,
+  followers: 100,
+  lists: 1,
+  mutes: 10,
+  blocks: 10,
+  domain_blocks: 1,
+  bookmarks: 100,
+  custom_filters: 1,
+  backups: [],
+  can_request_backup: true,
+}
+
 function Exports({ token }: { token: string }) {
-  const [summary, setSummary] = useState<ExportSummary | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { value, reload: load, waiting, missing } = useSectionData('export', () => getExportSummary(token))
   const [requesting, setRequesting] = useState(false)
 
-  const load = useCallback(() => {
-    getExportSummary(token)
-      .then(setSummary)
-      .catch(() => {
-        setFailed(true)
-        toast.error(t({ id: 'eunha.import_export.could_not_load_your_export', defaultMessage: 'Could not load your export' }))
-      })
-  }, [token])
-  useEffect(load, [load])
+  useEffect(() => {
+    if (missing) toast.error(t({ id: 'eunha.import_export.could_not_load_your_export', defaultMessage: 'Could not load your export' }))
+  }, [missing])
 
   const download = async (file: string) => {
     try {
@@ -243,7 +253,7 @@ function Exports({ token }: { token: string }) {
     setRequesting(true)
     try {
       await requestBackup(token)
-      load()
+      void load()
     } catch {
       toast.error(t({ id: 'eunha.import_export.could_not_request_your_archive', defaultMessage: 'Could not request your archive' }))
     } finally {
@@ -259,77 +269,80 @@ function Exports({ token }: { token: string }) {
     }
   }
 
-  if (!summary) return failed ? null : <SectionSkeleton rows={4} />
+  if (missing) return null
+  const summary = value ?? NOT_IN
 
   return (
-    <section className="space-y-4 rounded-lg border p-4">
-      <h2 className="font-semibold">{t({ id: 'eunha.import_export.data_export', defaultMessage: 'Data export' })}</h2>
-      <Table>
-        <TableBody>
-          <TableRow>
-            <TableHead>{t({ id: 'mastodon.exports.storage', defaultMessage: 'Media storage' })}</TableHead>
-            <TableCell>{humanSize(summary.storage)}</TableCell>
-            <TableCell />
-          </TableRow>
-          {EXPORTS.map(({ label, count, file }) => (
-            <TableRow key={label}>
-              <TableHead>{label}</TableHead>
-              <TableCell>{Number(summary[count]).toLocaleString(currentLocale())}</TableCell>
-              <TableCell className="text-right">
-                {file && (
-                  <Button variant="ghost" size="sm" onClick={() => download(file)}>
-                    <Download /> {file.endsWith('.json') ? 'JSON' : 'CSV'}
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-
-      <p className="text-muted-foreground text-sm">
-        <FormattedMessage
-          id='mastodon.exports.archive_takeout.hint_html'
-          defaultMessage='You can request an archive of your <strong>posts and uploaded media</strong>. The exported data will be in the ActivityPub format, readable by any compliant software. You can request an archive every 7 days.'
-          values={{ strong: (chunks) => <strong>{chunks}</strong> }}
-        />
-      </p>
-      {summary.can_request_backup && (
-        <Button size="sm" disabled={requesting} onClick={request}>
-          {t({ id: 'mastodon.exports.archive_takeout.request', defaultMessage: 'Request your archive' })}
-        </Button>
-      )}
-      {summary.backups.length > 0 && (
+    <Pending when={!value} held={waiting}>
+      <section className="space-y-4 rounded-lg border p-4">
+        <h2 className="font-semibold">{t({ id: 'eunha.import_export.data_export', defaultMessage: 'Data export' })}</h2>
         <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t({ id: 'mastodon.sessions.date', defaultMessage: 'Date' })}</TableHead>
-              <TableHead>{t({ id: 'mastodon.exports.archive_takeout.size', defaultMessage: 'Size' })}</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
           <TableBody>
-            {summary.backups.map((backup) => (
-              <TableRow key={backup.id}>
-                <TableCell>{dateTime(backup.created_at)}</TableCell>
-                {backup.processed ? (
-                  <>
-                    <TableCell>{humanSize(backup.dump_file_size ?? 0)}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" onClick={() => openBackup(backup.id)}>
-                        <Download /> {t({ id: 'mastodon.exports.archive_takeout.download', defaultMessage: 'Download your archive' })}
-                      </Button>
-                    </TableCell>
-                  </>
-                ) : (
-                  <TableCell colSpan={2}>{t({ id: 'mastodon.exports.archive_takeout.in_progress', defaultMessage: 'Compiling your archive...' })}</TableCell>
-                )}
+            <TableRow>
+              <TableHead>{t({ id: 'mastodon.exports.storage', defaultMessage: 'Media storage' })}</TableHead>
+              <TableCell><span data-value>{humanSize(summary.storage)}</span></TableCell>
+              <TableCell />
+            </TableRow>
+            {EXPORTS.map(({ label, count, file }) => (
+              <TableRow key={label}>
+                <TableHead>{label}</TableHead>
+                <TableCell><span data-value>{Number(summary[count]).toLocaleString(currentLocale())}</span></TableCell>
+                <TableCell className="text-right">
+                  {file && (
+                    <Button variant="ghost" size="sm" onClick={() => download(file)}>
+                      <Download /> {file.endsWith('.json') ? 'JSON' : 'CSV'}
+                    </Button>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-      )}
-    </section>
+
+        <p className="text-muted-foreground text-sm">
+          <FormattedMessage
+            id='mastodon.exports.archive_takeout.hint_html'
+            defaultMessage='You can request an archive of your <strong>posts and uploaded media</strong>. The exported data will be in the ActivityPub format, readable by any compliant software. You can request an archive every 7 days.'
+            values={{ strong: (chunks) => <strong>{chunks}</strong> }}
+          />
+        </p>
+        {summary.can_request_backup && (
+          <Button size="sm" disabled={requesting} onClick={request}>
+            {t({ id: 'mastodon.exports.archive_takeout.request', defaultMessage: 'Request your archive' })}
+          </Button>
+        )}
+        {summary.backups.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t({ id: 'mastodon.sessions.date', defaultMessage: 'Date' })}</TableHead>
+                <TableHead>{t({ id: 'mastodon.exports.archive_takeout.size', defaultMessage: 'Size' })}</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summary.backups.map((backup) => (
+                <TableRow key={backup.id}>
+                  <TableCell>{dateTime(backup.created_at)}</TableCell>
+                  {backup.processed ? (
+                    <>
+                      <TableCell>{humanSize(backup.dump_file_size ?? 0)}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => openBackup(backup.id)}>
+                          <Download /> {t({ id: 'mastodon.exports.archive_takeout.download', defaultMessage: 'Download your archive' })}
+                        </Button>
+                      </TableCell>
+                    </>
+                  ) : (
+                    <TableCell colSpan={2}>{t({ id: 'mastodon.exports.archive_takeout.in_progress', defaultMessage: 'Compiling your archive...' })}</TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+    </Pending>
   )
 }
 
