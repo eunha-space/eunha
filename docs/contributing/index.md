@@ -156,6 +156,8 @@ the finger, and never both:
     (`useBeside`). What a tab draws reads `PeekContext`: until the tab is the
     page it marks nothing as read and opens no stream, and while the context is
     `still` it fetches nothing it already has something for, and plays nothing.
+    The tabs' names are `TabName`s, which light up with the finger as the bar
+    under them moves (`drawBar`), rather than once the page is the other tab's.
 
 *frontend/e2e/every-page.spec.ts* opens every page the app has with long words
 and drags it aslant. A new page goes in `PAGES` of *every-page.ts*, with the

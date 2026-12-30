@@ -247,14 +247,22 @@ export function BesideFeed({ it, path, draw, floor, setElement }: {
 }
 
 /** What a drag sets on what it moves, taken off again after it. */
-const LIFTED = ['transform', 'transform-origin', 'will-change']
+const LIFTED = ['transform', 'transform-origin', 'will-change', 'opacity']
 
 export const putDown = (element: HTMLElement | null | undefined) => {
   for (const property of LIFTED) element?.style.removeProperty(property)
 }
 
-/** The bar under the tabs' names, and where each name's would be. */
-export type Bar = { element: HTMLElement; from: DOMRect; labels: DOMRect[] }
+/** The bar under the tabs' names, where each name's would be, and the names,
+ *  each drawn both as the current tab's and as another's (`TabName`). */
+export type Bar = {
+  element: HTMLElement
+  from: DOMRect
+  labels: DOMRect[]
+  names: { on: HTMLElement; off: HTMLElement }[]
+  /** What `tieBar` has the scrolling do to the names. */
+  ties: Animation[]
+}
 
 export function liftBar(frame: HTMLElement): Bar | null {
   const nav = frame.querySelector('[data-slot="timeline-tabs"]')
@@ -263,10 +271,27 @@ export function liftBar(frame: HTMLElement): Bar | null {
   // Measured where it rests, not where the last drag had taken it.
   putDown(element)
   const from = element.getBoundingClientRect()
-  const labels = [...nav.querySelectorAll('[data-slot="timeline-label"]')].map((it) => it.getBoundingClientRect())
+  const tabs = [...nav.querySelectorAll('[data-slot="timeline-label"]')]
+  const labels = tabs.map((it) => it.getBoundingClientRect())
+  const names = tabs.map((it) => ({
+    on: it.querySelector<HTMLElement>('[data-slot="tab-on"]')!,
+    off: it.querySelector<HTMLElement>('[data-slot="tab-off"]')!,
+  }))
   element.style.willChange = 'transform'
   element.style.transformOrigin = 'left'
-  return { element, from, labels }
+  for (const { on, off } of names) on.style.willChange = off.style.willChange = 'opacity'
+  return { element, from, labels, names, ties: [] }
+}
+
+/** Leaves the bar and the names to the page again. */
+export function putBarDown(bar: Bar | null | undefined) {
+  if (!bar) return
+  for (const tie of bar.ties) tie.cancel()
+  putDown(bar.element)
+  for (const { on, off } of bar.names) {
+    putDown(on)
+    putDown(off)
+  }
 }
 
 const barAt = ({ from, labels }: Bar, a: number, b: number, part: number) => {
@@ -278,25 +303,47 @@ const barAt = ({ from, labels }: Bar, a: number, b: number, part: number) => {
   return [`translateX(${left - from.left}px)`, `scaleX(${width / from.width})`].join(' ')
 }
 
-/** Puts the bar `part` of the way from the tab at `a` to the one at `b`. */
+/** Puts the bar `part` of the way from the tab at `a` to the one at `b`, and
+ *  has the one's name give way to the other's as much. */
 export function drawBar(bar: Bar, a: number, b: number, part: number) {
   bar.element.style.transform = barAt(bar, a, b, part)
+  const there = bar.names[b] ? part : 0
+  bar.names.forEach(({ on, off }, place) => {
+    const lit = (place === a ? 1 - there : 0) + (place === b ? there : 0)
+    on.style.opacity = `${lit}`
+    off.style.opacity = `${1 - lit}`
+  })
+}
+
+/** Has the bar and the names go from how they are drawn to where `to` puts
+ *  them. */
+export function glideBar(bar: Bar, to: () => void, options: KeyframeAnimationOptions): Animation[] {
+  const looks = () =>
+    [bar.element, ...bar.names.flatMap(({ on, off }) => [on, off])].map((element) => {
+      const { transform, opacity } = element.style
+      return { element, look: element === bar.element ? { transform } : { opacity } }
+    })
+  const before = looks()
+  to()
+  return looks().map(({ element, look }, i) => element.animate([before[i].look, look], options))
 }
 
 // Not in TypeScript's own types yet.
 type ScrollTimelineClass = new (options: { source: Element; axis: 'x' }) => AnimationTimeline
 
 /**
- * Has the browser move the bar as `row`, a place for each tab, scrolls
- * sideways: at the scrolling's own frame rate, where a script gets 60 a second
- * in Safari (from 26.4 it does so apart from the page's scripts). Null where
- * it cannot, and the bar is for `drawBar` to move.
+ * Has the browser move the bar, and light the names, as `row`, a place for
+ * each tab, scrolls sideways: at the scrolling's own frame rate, where a
+ * script gets 60 a second in Safari (from 26.4 it does so apart from the
+ * page's scripts). Null where it cannot, and the bar is for `drawBar` to move.
  */
 export function tieBar(bar: Bar, row: HTMLElement): Animation | null {
   const { ScrollTimeline } = window as unknown as { ScrollTimeline?: ScrollTimelineClass }
   if (!ScrollTimeline || bar.labels.length < 2) return null
-  return bar.element.animate(
-    { transform: bar.labels.map((_, place) => barAt(bar, place, place, 0)) },
-    { timeline: new ScrollTimeline({ source: row, axis: 'x' }), fill: 'both' },
-  )
+  const options = { timeline: new ScrollTimeline({ source: row, axis: 'x' }), fill: 'both' } as const
+  bar.ties = bar.names.flatMap(({ on, off }, tab) => [
+    on.animate({ opacity: bar.names.map((_, place) => (place === tab ? 1 : 0)) }, options),
+    off.animate({ opacity: bar.names.map((_, place) => (place === tab ? 0 : 1)) }, options),
+  ])
+  return bar.element.animate({ transform: bar.labels.map((_, place) => barAt(bar, place, place, 0)) }, options)
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { namesGoWithTheRow } from './tab-names.ts'
 
 // All and Mentions go from one to the other as the timelines do: on iPhone and
 // iPad in a row the browser scrolls (`TimelineScroller`), on other phones after
@@ -70,6 +71,12 @@ test.describe('on an iPhone', () => {
 
   const slide = (page: Page, to: number) =>
     page.locator('.timeline-scroller').evaluate((el, to) => el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' }), to)
+
+  test('the names go with the row', async ({ page }) => {
+    await open(page)
+    await expect(page.getByText('item 0.')).toBeVisible()
+    await namesGoWithTheRow(page, 'All', 'Mentions')
+  })
 
   test('the row goes from one tab to the other, and back to where it was left', async ({ page }) => {
     const seen = await open(page)
