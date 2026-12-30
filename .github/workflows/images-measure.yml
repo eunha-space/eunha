@@ -1,4 +1,4 @@
-# Only on this branch: what is drawn as the timelines are swiped.
+# Only on this branch: what is drawn as the timelines are swiped, and the tests about it.
 name: Images measure
 on:
   push:
@@ -12,7 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit]
+        include:
+          - { browser: webkit, run: measure }
+          - { browser: webkit, run: tests }
+          - { browser: chromium, run: tests }
+          - { browser: chromium, run: gestures }
+    name: ${{ matrix.browser }} ${{ matrix.run }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -27,9 +32,18 @@ jobs:
         run: pnpm install --frozen-lockfile
       - working-directory: frontend
         run: |
-          (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /tmp/apt.log 2>&1 &
-          pnpm exec vite build --outDir dist-measure --emptyOutDir --logLevel warn
-          wait
+          if [ ${{ matrix.run }} = measure ]; then
+            (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /tmp/apt.log 2>&1 &
+            pnpm exec vite build --outDir dist-measure --emptyOutDir --logLevel warn
+            wait
+          fi
           pnpm exec playwright install --with-deps ${{ matrix.browser }} > /tmp/pw.log 2>&1
-      - working-directory: frontend
+      - if: matrix.run == 'measure'
+        working-directory: frontend
         run: node measure/swipe.mjs ${{ matrix.browser }} dist-measure
+      - if: matrix.run == 'tests'
+        working-directory: frontend
+        run: pnpm exec playwright test ios-tabs-whole ios-swipe ios-new-posts ios-profile-swipe --repeat-each=3 --project=${{ matrix.browser }} --reporter=line
+      - if: matrix.run == 'gestures'
+        working-directory: frontend
+        run: pnpm exec playwright test mobile-gestures notifications-swipe saved search explore drawer-swipe keyboard-away profile-tabs --repeat-each=1 --project=${{ matrix.browser }} --reporter=line
