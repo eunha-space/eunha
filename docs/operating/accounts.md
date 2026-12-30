@@ -827,8 +827,8 @@ settings offer none of these but “Protect your posts” (see
     counts rolling, a poll's bars growing after a vote, one timeline giving way
     to another, a content warning or **Read more** opening, an image fading in
     over its blurhash, a follow button's label changing, the composer's
-    suggestions sliding in and out, new posts going in at the top of a
-    timeline when asked for, and a first page replacing its placeholder. It
+    suggestions sliding in and out, the member's own new post going in at the
+    top of a timeline, and a first page replacing its placeholder. It
     cuts every one of them short while `reduce_motion` is on, as it also does
     when the system asks for reduced motion; only spinners go on turning. With `high` it darkens secondary text and borders
     (lightens them in the dark theme). It mirrors both into the browser so the

@@ -210,13 +210,21 @@ reader, behind a **Show N new posts** button over the timeline with the faces of
 up to three authors. That goes for the top of the timeline as well as further
 down: only pressing the button, or loading the timeline anew, shows them. A
 timeline with no posts yet draws the first to arrive at once.
-Pressing the button glides the timeline to the top in a quarter of a second,
-as X's does, and the posts come in there once it arrives. So does going to the
-top any other way: clicking the navigation's row for the page already open, or
-pressing `.`, both of which load it anew, and clicking a column's title. From
-further down than a screen and a half it starts that far from the top, so it
-is as quick from a long way down. A reader who asked for less motion is taken
-straight there, and a wheel, touch, click or key on the way stops it.
+Pressing the button puts the posts in above what is on screen, which stays
+where it is, and glides the timeline to the top in a quarter of a second, as
+X's does: they are there before the page reaches them, and nothing changes once
+it has. They go in once what the first of them are drawn with has loaded (see
+[media](../operating/media.md)); until then the page waits where it is, and the
+button turns a spinner if that takes a moment. A reader who has scrolled further
+down meanwhile is left there, with the posts still behind the button, and so are
+posts that arrive after the press.
+
+Going to the top any other way glides too: clicking the navigation's row for the
+page already open, or pressing `.`, both of which load it anew, and clicking a
+column's title. From further down than a screen and a half it starts that far
+from the top, so it is as quick from a long way down. A reader who asked for
+less motion is taken straight there, and a wheel, touch, click or key on the way
+stops it.
 
 On a touch screen, tapping the tab for the page already open moves as iOS's own
 scroll to the top does instead: over the whole way, setting off at full speed

@@ -126,7 +126,8 @@ export function PreviewCard({ card: raw, sensitive }: { card: mastodon.v1.Previe
     setShownBefore(shownByDefault)
     setRevealed(shownByDefault)
   }
-  const [loaded, setLoaded] = useState(() => pictureLoaded(card.image))
+  const [loadedBefore] = useState(() => pictureLoaded(card.image))
+  const [loaded, setLoaded] = useState(loadedBefore)
   const [embedded, setEmbedded] = useState(false)
   const embed = useMemo(() => (card.type === 'video' ? embedSrc(card) : null), [card])
 
@@ -150,7 +151,8 @@ export function PreviewCard({ card: raw, sensitive }: { card: mastodon.v1.Previe
           alt={description}
           title={description || undefined}
           lang={card.language || undefined}
-          loading="lazy"
+          loading={loadedBefore ? 'eager' : 'lazy'}
+          decoding={loadedBefore ? 'sync' : undefined}
           onLoad={() => {
             setLoaded(true)
             notePictureLoaded(image)

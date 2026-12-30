@@ -46,7 +46,9 @@ function ImageItem({ m, onOpen, disabled }: {
         sizes={sizes}
         alt={m.description ?? ''}
         title={m.description ?? undefined}
-        loading="lazy"
+        loading={loadedBefore ? 'eager' : 'lazy'}
+        // Safari would otherwise draw it a moment after what is around it.
+        decoding={loadedBefore ? 'sync' : undefined}
         onLoad={() => {
           setLoaded(true)
           notePictureLoaded(picture)

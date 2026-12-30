@@ -78,6 +78,13 @@ export function useInfiniteFeed<T extends { id: string }>(
   // `reload` fetches the first page again, as reloading the page does.
   const [reloads, setReloads] = useState(0)
   const reload = useCallback(() => setReloads((n) => n + 1), [])
+  const readyRef = useRef<((items: T[], land: () => void) => void) | null>(null)
+  /** The same, but the page is given to `ready` once it is here, to be drawn
+   *  with `land` when that suits. Not called if the page does not come. */
+  const reloadThen = useCallback((ready: (items: T[], land: () => void) => void) => {
+    readyRef.current = ready
+    setReloads((n) => n + 1)
+  }, [])
   const refreshes = refresh + reloads
   const lastRefresh = useRef(refreshes)
   const keptRef = useRef(kept)
@@ -182,9 +189,10 @@ export function useInfiniteFeed<T extends { id: string }>(
     first
       .then((page) => {
         if (cancelled) return
-        nextRef.current = page.next
-        landedRun.current = run
         const land = () => {
+          if (cancelled) return
+          nextRef.current = page.next
+          landedRun.current = run
           setItems(page.items)
           setLoads((n) => n + 1)
           setLanded((n) => n + 1)
@@ -192,12 +200,16 @@ export function useInfiniteFeed<T extends { id: string }>(
         }
         // Drawn between frames while a finger is bringing the feed in, which
         // a page of posts drawn at one go would hold up.
+        const ready = readyRef.current
+        readyRef.current = null
         if (peeking) startTransition(land)
+        else if (ready) ready(page.items, land)
         else land()
         keptRef.current?.write(page.items)
       })
       .catch((e) => {
         if (cancelled) return
+        readyRef.current = null
         setError(errorMessage(e))
         busyRef.current = false
       })
@@ -257,5 +269,5 @@ export function useInfiniteFeed<T extends { id: string }>(
   const peekPage = useCallback((maxId?: string) => fetchRef.current(maxId).then((page) => page.items), [])
 
   // `restored`: brought back as it was left, so it lacks whatever came since.
-  return { items, error, loadingMore, done, loadMore, mutate, reload, loads, peek: peekPage, restored: !!restored }
+  return { items, error, loadingMore, done, loadMore, mutate, reload, reloadThen, loads, peek: peekPage, restored: !!restored }
 }
