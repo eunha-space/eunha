@@ -1,47 +1,90 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const send = async (page: Page, id: string) => {
-  const text = (await page.screenshot({ type: 'png' })).toString('base64')
-  for (let i = 0; i * 3000 < text.length; i++) console.log(`PIC ${id} ${String(i).padStart(4, '0')} ${text.slice(i * 3000, (i + 1) * 3000)}`)
+// Someone without a picture, or whose picture does not load, is drawn as
+// the first letter of their handle, never as a broken image, and a header that
+// does not load is left out. Every request is stubbed.
+const account = (id: string, acct: string, name: string, avatar: string) => ({
+  id, username: acct.split('@')[0], acct, display_name: name, note: '',
+  url: `https://example.invalid/@${acct}`, uri: `https://example.invalid/users/${acct}`,
+  avatar, avatar_static: avatar, header: '', header_static: '',
+  followers_count: 0, following_count: 0, statuses_count: 0,
+  created_at: '2026-01-01T00:00:00.000Z', last_status_at: null, emojis: [], fields: [],
+  locked: false, bot: false, group: false,
+})
+const UNSET = 'https://example.invalid/avatars/original/missing.png'
+const GONE = 'https://example.invalid/media/gone.png'
+const unset = account('2', 'oak', 'Sam', UNSET)
+// Named so that the letter of the name is not that of the handle.
+const gone = account('3', 'willow@other.example', 'Sage', GONE)
+
+async function signIn(page: Page) {
+  const requested: string[] = []
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  await page.route('https://example.invalid/**', (r) => {
+    requested.push(r.request().url())
+    return r.fulfill({ status: 404, body: '' })
+  })
+  await page.route('**/api/v1/accounts/verify_credentials**', (r) => r.fulfill({ json: {
+    ...account('1', 'alice', 'Alice', UNSET), source: { privacy: 'public' },
+  } }))
+  await page.route('**/api/v1/notifications/unread_count**', (r) => r.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: [unset, gone] }))
+  await page.route('**/api/v1/accounts/search**', (r) => r.fulfill({ json: [unset, gone] }))
+  return requested
 }
-type V = [name: string, weight: number, size: string, fg: string, bg: string]
-const quiet = 'color-mix(in oklab, var(--foreground) 9%, var(--background))'
-const ink = 'color-mix(in oklab, var(--foreground) 68%, var(--background))'
-const variants: V[] = [
-  ['A now', 600, '54cqh', 'var(--muted-foreground)', 'var(--muted)'],
-  ['G accent soft', 400, 'max(45cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--accent))', 'var(--accent)'],
-  ['H accent', 400, 'max(45cqh, 9px)', 'var(--muted-foreground)', 'var(--accent)'],
-  ['I accent 500', 500, 'max(42cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--accent))', 'var(--accent)'],
-  ['J muted soft', 400, 'max(45cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--muted))', 'var(--muted)'],
-  ['K accent 50', 400, 'max(50cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--accent))', 'var(--accent)'],
-]
-const looks = [
-  ['eunha', 'Inter', ''],
-  ['naru', '"JetBrains Mono"', '--background:#fff;--foreground:#0a1128;--muted:oklch(0.945 0 0);--muted-foreground:oklch(0.441 0.041 263.2);--border:oklch(0.89 0 0);--primary:#1652d0;--accent:oklch(0.92 0 0);'],
-] as const
-for (const [look, font, vars] of looks) {
-  for (const scheme of ['light', 'dark'] as const) {
-    if (look === 'naru' && scheme === 'dark') continue
-    test(`grid ${look} ${scheme}`, async ({ browser, baseURL }, info) => {
-      const context = await browser.newContext({ baseURL, colorScheme: scheme, viewport: { width: 720, height: 560 }, deviceScaleFactor: 2 })
-      const page = await context.newPage()
-      await page.goto('/')
-      await page.waitForTimeout(500)
-      await page.evaluate(({ variants, font, vars }) => {
-        const cell = (size: number, letter: string, [, weight, text, fg, bg]: (typeof variants)[number], square: boolean) =>
-          `<span style="position:relative;display:inline-flex;flex:none;width:${size}px;height:${size}px;border-radius:${square ? 6 : 999}px;overflow:hidden">
-            <span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;container-type:size;background:${bg};color:${fg}"><span style="font-size:${text};line-height:1;font-weight:${weight}">${letter}</span></span>
-            <span style="position:absolute;inset:0;border-radius:inherit;border:1px solid var(--border);box-sizing:border-box"></span></span>`
-        const host = document.createElement('div')
-        host.style.cssText = `${vars}position:fixed;inset:0;z-index:99999;background:var(--background);color:var(--foreground);padding:10px;font-family:${font},system-ui,sans-serif`
-        host.innerHTML = variants.map((v) => `<div style="display:flex;align-items:center;gap:9px;height:88px"><b style="width:92px;font:12px sans-serif">${v[0]}</b>${
-          ([[80, 'W'], [64, 'N'], [40, 'J'], [40, 'M'], [40, 'Q'], [36, 'S'], [32, 'I'], [24, 'A'], [20, 'G'], [16, 'W'], [16, 'E']] as const).map(([s, l], i) => cell(s, l, v, i === 5 || i === 7)).join('')}</div>`).join('')
-        document.body.append(host)
-      }, { variants, font, vars })
-      await page.evaluate(() => document.fonts.ready)
-      await page.waitForTimeout(700)
-      await send(page, `${info.project.name}-${look}-${scheme}`)
-      expect(true).toBe(true)
-    })
-  }
+
+
+const names: [string, string][] = [['oak', 'Oak'], ['willow@other.example', 'Willow'], ['maple', 'Maple'], ['juniper@trees.example', 'Juniper'], ['quince', 'Quince'], ['9lives@other.example', 'Nine'], ['ivy', 'Ivy'], ['___@other.example', 'Blank']]
+const people = names.map(([a, n], i) => account(String(i + 20), a, n, UNSET))
+const link = (who: typeof unset) => `<a href="${who.url}" class="u-url mention">@${who.username}</a>`
+const mention = ({ id, username, acct, url, display_name, avatar_static }: typeof unset) =>
+  ({ id, username, acct, url, display_name, avatar_static, emojis: [] })
+const post = (id: string, who: typeof unset, content: string) => ({
+  id, account: who, content, created_at: '2026-01-01T00:00:00Z', sensitive: false, spoiler_text: '', visibility: 'public', language: 'en',
+  uri: `${who.uri}/statuses/${id}`, url: `${who.url}/${id}`, replies_count: 0, reblogs_count: 0, favourites_count: 0,
+  edited_at: null, media_attachments: [], mentions: people.map(mention), tags: [], emojis: [], reblog: null, card: null, poll: null,
+})
+for (const scheme of ['light', 'dark'] as const) for (const font of ['Inter', '"JetBrains Mono"']) {
+  test(`letters ${scheme} ${font}`, async ({ browser, baseURL }, info) => {
+    const context = await browser.newContext({ baseURL, colorScheme: scheme, viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, locale: 'en-US' })
+    const page = await context.newPage()
+    // The iPhone's own font is not here; Inter is nearest to it.
+    await page.addInitScript((f) => {
+      const add = () => {
+        const style = document.createElement('style')
+        style.textContent = `:root{--font-sans:${f},sans-serif}html{font-family:${f},sans-serif}`
+        document.documentElement.append(style)
+      }
+      if (document.documentElement) add()
+      else document.addEventListener('readystatechange', add, { once: true })
+    }, font)
+    const shot = async (name: string) => {
+      await page.waitForTimeout(1500)
+      const data = await page.screenshot({ type: 'jpeg', quality: 90 })
+      const text = data.toString('base64')
+      const id = `${info.project.name}-${font === 'Inter' ? 'sf' : 'mono'}-${scheme}-${name}`
+      for (let i = 0; i * 3000 < text.length; i++) console.log(`PIC ${id} ${String(i).padStart(4, '0')} ${text.slice(i * 3000, (i + 1) * 3000)}`)
+    }
+    await signIn(page)
+    const posts = people.slice(0, 6).map((p, i) => post(String(90 - i), p, `<p>hello ${link(people[(i + 1) % 8]!)} and ${link(people[(i + 3) % 8]!)}</p>`))
+    await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: posts }))
+    await page.route('**/api/v1/accounts/1/following**', (r) => r.fulfill({ json: people }))
+    await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: people[1] }))
+    await page.route('**/api/v1/accounts/21/**', (r) => r.fulfill({ json: [] }))
+    await page.goto('/')
+    await expect(page.locator('[data-post] [data-letter]').first()).toBeVisible()
+    await shot('home')
+    await page.goto('/@willow@other.example')
+    await expect(page.locator('[data-profile-picture]')).toBeVisible()
+    await shot('profile')
+    await page.goto('/messages')
+    await page.getByRole('button', { name: 'New', exact: true }).click()
+    await expect(page.getByRole('dialog').getByRole('option').first()).toBeVisible()
+    await shot('message')
+  })
 }
