@@ -683,7 +683,6 @@ async fn create_locked(
         match found {
             Ok(Some(id)) => {
                 tag_ids.push(id);
-                crate::search::elasticsearch::indexing::tags(state, &[id]).await;
                 let _ = sqlx::query!(
                     "INSERT INTO statuses_tags (status_id, tag_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
                     inserted_id,
@@ -691,6 +690,8 @@ async fn create_locked(
                 )
                 .execute(&state.db)
                 .await;
+                // Not before, as the index takes only a hashtag with a post.
+                crate::search::elasticsearch::indexing::tags(state, &[id]).await;
             }
             Ok(None) => {}
             Err(e) => tracing::warn!(tag = name, error = %e, "failed to upsert hashtag"),

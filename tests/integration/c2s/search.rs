@@ -404,6 +404,75 @@ async fn test_search_leaves_out_direct_messages() {
     assert!(body["statuses"].as_array().unwrap().is_empty(), "{body}");
 }
 
+/// Deliberate divergence: no search names a hashtag that only direct messages
+/// have, until a post has it, and again once that is deleted.
+#[tokio::test]
+async fn test_search_names_no_hashtag_of_direct_messages() {
+    let ctx = TestContext::new("search-direct-tag").await;
+    let (alice, bob) = (ctx.alice_token.as_str(), ctx.bob_token.as_str());
+    let names = async |token: Option<&str>, query: &str| -> Vec<String> {
+        let more = if token.is_some() { "&limit=1" } else { "" };
+        let path = format!("/api/v2/search?q={query}&type=hashtags{more}");
+        let body: Value = ctx.api.get(&path, token).await.json().await.unwrap();
+        body["hashtags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let nobody: [&str; 0] = [];
+    for text in ["@bob #numbat7 one", "@bob #numbat7 two"] {
+        ctx.api.post_status(alice, text, "direct").await;
+    }
+    // Following it is nobody else's business either.
+    ctx.api
+        .post_json("/api/v1/tags/numbat7/follow", Some(alice), &json!({}))
+        .await;
+    for token in [None, Some(alice), Some(bob)] {
+        for query in ["numb", "numbat7", "%23numbat7"] {
+            assert_eq!(names(token, query).await, nobody, "{query}");
+        }
+    }
+    let suggested = async || -> Value {
+        ctx.api
+            .get("/api/v1/featured_tags/suggestions", Some(alice))
+            .await
+            .json()
+            .await
+            .unwrap()
+    };
+    assert_eq!(suggested().await, json!([]));
+
+    // It takes no place on a page.
+    ctx.api
+        .post_status(bob, "a #numbat77 in the open", "public")
+        .await;
+    for token in [None, Some(alice)] {
+        assert_eq!(names(token, "numb").await, ["numbat77"]);
+    }
+
+    let mut open = vec![];
+    for text in ["#numbat7 here", "#numbat7 there"] {
+        open.push(ctx.api.post_status(alice, text, "unlisted").await);
+    }
+    assert_eq!(names(Some(bob), "numb").await, ["numbat7"]);
+    assert_eq!(suggested().await[0]["name"], "numbat7");
+    for post in open {
+        let path = format!("/api/v1/statuses/{}", post["id"].as_str().unwrap());
+        let resp = ctx.api.delete(&path, alice).await;
+        assert_eq!(resp.status(), StatusCode::OK);
+    }
+    assert_eq!(names(Some(bob), "numb").await, ["numbat77"]);
+
+    // A moderator may let it in all the same.
+    sqlx::query("UPDATE tags SET listable = true WHERE name = 'numbat7'")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(names(Some(bob), "numb").await, ["numbat7"]);
+}
+
 /// A post from another server limited to some people is in no conversation, so
 /// whoever it mentions still finds it.
 #[tokio::test]

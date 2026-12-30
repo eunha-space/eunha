@@ -134,18 +134,21 @@ struct TagRow {
 }
 
 /// `TagsIndex`, for the rows of `Tag.listable.indexable` among `ids`: no
-/// name longer than `Tag::HASHTAG_LENGTH_LIMIT` (Mastodon 5.0.2).
+/// name longer than `Tag::HASHTAG_LENGTH_LIMIT` (Mastodon 5.0.2), and none
+/// only direct messages have.
 async fn tags(state: &AppState, ids: &[i64]) -> anyhow::Result<Vec<(i64, Value)>> {
-    let rows = sqlx::query_as::<_, TagRow>(
+    let sql = format!(
         "SELECT id, coalesce(display_name, name) AS display_name, \
            reviewed_at IS NOT NULL AS reviewed, \
            coalesce(last_status_at, created_at) AS last_status_at \
          FROM tags WHERE id = ANY($1) AND (listable = TRUE OR listable IS NULL) \
-           AND LENGTH(name) <= 512",
-    )
-    .bind(ids)
-    .fetch_all(&state.db)
-    .await?;
+           AND LENGTH(name) <= 512 AND {}",
+        crate::search::tags::FINDABLE,
+    );
+    let rows = sqlx::query_as::<_, TagRow>(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(ids)
+        .fetch_all(&state.db)
+        .await?;
     let mut docs = Vec::with_capacity(rows.len());
     for t in rows {
         // `tag.history.aggregate(7.days.ago.to_date..0.days.ago.to_date).accounts`.
