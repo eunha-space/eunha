@@ -62,6 +62,8 @@ test('a choice is made from a sheet', async ({ page }) => {
   await options.last().click()
   await saved
   await expect(page.getByRole('listbox')).toHaveCount(0)
+  // Nothing of it is left over the page.
+  await expect(page.locator('.phone-sheet-shade').filter({ visible: true })).toHaveCount(0)
 })
 
 // So does a window, or a question.

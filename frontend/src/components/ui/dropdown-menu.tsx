@@ -11,7 +11,7 @@ import { ChevronRightIcon, CheckIcon } from "lucide-react"
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   const { root, close } = useMenuBack(props)
   return (
-    <SheetClose value={close}>
+    <SheetClose value={root.open ? close : null}>
       <MenuPrimitive.Root data-slot="dropdown-menu" {...props} {...root} />
     </SheetClose>
   )

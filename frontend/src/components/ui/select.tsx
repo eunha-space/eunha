@@ -10,7 +10,7 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 function Select<Value, Multiple extends boolean | undefined = false>(props: SelectPrimitive.Root.Props<Value, Multiple>) {
   const { root, close } = useMenuBack(props)
   return (
-    <SheetClose value={close}>
+    <SheetClose value={root.open ? close : null}>
       <SelectPrimitive.Root {...props} {...root} />
     </SheetClose>
   )

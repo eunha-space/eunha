@@ -4,7 +4,8 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useSeen } from "@/hooks/use-still-page"
 import { sheetUp } from "@/lib/sheets"
 
-/** What closes the menu or the window around a `SheetGrip`, for a pull down. */
+/** What closes the menu or the window around a `SheetGrip`, for a pull down;
+    null while it is not open, as a select's is there before it is opened. */
 export const SheetClose = React.createContext<(() => void) | null>(null)
 
 // A finger that has moved less than this has not chosen a direction yet.
@@ -48,8 +49,9 @@ function Grip() {
 
   React.useLayoutEffect(() => {
     place.current = ref.current!.closest<HTMLElement>(".phone-sheet-place, .phone-sheet-window")
-    return sheetUp()
   }, [])
+  const isOpen = close !== null
+  React.useEffect(() => (isOpen ? sheetUp() : undefined), [isOpen])
   useSeen(place, true)
 
   React.useEffect(() => {

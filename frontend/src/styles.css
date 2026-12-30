@@ -1183,6 +1183,11 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     animation: sheet-shade 200ms ease-out;
   }
 
+  /* A select's is there, not shown, as soon as a finger is on the select. */
+  .phone-sheet-shade[hidden] {
+    display: none;
+  }
+
   .phone-sheet-shade[data-closed] {
     animation: sheet-shade 180ms ease-in reverse forwards;
   }

@@ -9,7 +9,7 @@ import { SheetClose, SheetGrip } from "@/components/ui/sheet-grip"
 function Popover({ back = true, ...props }: PopoverPrimitive.Root.Props & { back?: boolean }) {
   const { root, close } = useMenuBack(props, back)
   return (
-    <SheetClose value={close}>
+    <SheetClose value={root.open ? close : null}>
       <PopoverPrimitive.Root data-slot="popover" {...props} {...root} />
     </SheetClose>
   )
