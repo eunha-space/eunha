@@ -158,6 +158,10 @@ read, and `POST` with `last_read_id` (`write:notifications`) moves it forward.
 An id behind the marker changes nothing, and one past the member's newest
 notification stops there.
 
+The web client moves the marker to the newest notification as it shows the
+page, so it asks where the marker was first, and draws what came after that as
+unread until the page is refreshed, left, or come back to from another tab.
+
 
 Replies passed on
 -----------------

@@ -360,3 +360,54 @@ test('media in notifications is one thumbnail that opens the viewer, and all of 
   await cards.nth(0).getByRole('link', { name: 'Three pictures' }).click()
   await expect(page).toHaveURL(/\/@bob\/9$/)
 })
+
+// Opening the page moves the marker to the newest, so which were unread is
+// told by where the marker was before.
+test('the ones that came since the last visit are marked as unread', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+  })
+  // Two apart by number, not as text.
+  let position = '9'
+  const calls: string[] = []
+  await page.route('**/api/v1/markers**', async r => {
+    calls.push(r.request().method())
+    if (r.request().method() === 'POST') position = r.request().postDataJSON().notifications.last_read_id
+    await r.fulfill({ json: { notifications: { last_read_id: position, version: 1, updated_at: '2026-01-01T00:00:00.000Z' } } })
+  })
+  await page.route('**/api/v1/timelines/**', r => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/invites', r => r.fulfill({ json: [] }))
+  const post = {
+    id: '99', account: bob, content: '<p>Hello there</p>', created_at: '2026-01-01T00:00:00.000Z',
+    sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: '', url: '',
+    replies_count: 0, reblogs_count: 0, favourites_count: 0, edited_at: null,
+    media_attachments: [], mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null,
+  }
+  const at = '2026-01-01T00:00:00.000Z'
+  await page.route('**/api/v1/notifications**', r => r.fulfill({ json: [
+    { id: '11', type: 'mention', created_at: at, account: bob, status: post },
+    { id: '10', type: 'favourite', created_at: at, account: bob, status: { ...post, id: '98' } },
+    { id: '9', type: 'follow', created_at: at, account: bob },
+  ] }))
+  await page.route('**/api/v1/notifications/unread_count**', r => r.fulfill({ json: { count: 0 } }))
+
+  await page.goto('/notifications')
+  await expect(page.getByText('followed you')).toBeVisible()
+  const unread = page.locator('.timeline-stack').getByRole('img', { name: 'Unread', exact: true })
+  await expect(unread).toHaveCount(2)
+  // Asked before it is moved; still marked once it has been.
+  await expect.poll(() => position).toBe('11')
+  expect(calls).toEqual(['GET', 'POST'])
+  await expect(unread).toHaveCount(2)
+
+  // Kept on coming back from a post, gone on the next visit.
+  await page.getByText('liked your post').locator('..').getByRole('link').last().click()
+  await expect(page).not.toHaveURL(/\/notifications$/)
+  await page.goBack()
+  await expect(page.getByText('followed you')).toBeVisible()
+  await expect(unread).toHaveCount(2)
+  await page.locator('aside').getByRole('link', { name: 'Notifications' }).first().click()
+  await expect(unread).toHaveCount(0)
+  await expect(page.getByText('followed you')).toBeVisible()
+})

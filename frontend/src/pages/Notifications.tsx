@@ -22,6 +22,7 @@ import { getMeId } from '../me.ts'
 import { can } from '../admin-api.ts'
 import { useMyPermissions } from '../hooks/use-my-permissions.ts'
 import { preloadFeed, useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
+import { isUnread, UnreadContext, useIsUnread, useReadPosition, type ReadPosition } from '../hooks/use-read-position.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageBody, PageHeader } from '@/components/page-header.tsx'
@@ -170,6 +171,18 @@ function Sentence({ type, kind, accounts }: { type: string; kind?: PostKind; acc
   }
 }
 
+/** The dot of an unread notification, as a chat's in Messages. */
+function UnreadDot() {
+  if (!useIsUnread()) return null
+  return (
+    <span
+      role="img"
+      aria-label={t({ id: 'eunha.messages.unread', defaultMessage: 'Unread' })}
+      className="bg-primary mt-1.5 size-2 shrink-0 rounded-full"
+    />
+  )
+}
+
 // The faces of a notification, newest first, as many as fit a line.
 const FACES = 8
 
@@ -203,6 +216,7 @@ function Header({ notification }: { notification: mastodon.v1.Notification }) {
       <p className="min-w-0 flex-1">
         <Sentence type={type} kind={kind} accounts={[account]} />
       </p>
+      <UnreadDot />
     </div>
   )
 }
@@ -266,6 +280,7 @@ function Row({ group, to, aside, children }: {
         </div>
       </div>
       {aside && <div className="relative z-1 shrink-0">{aside}</div>}
+      <UnreadDot />
       {grouped && (
         <Link
           to={`/notifications/groups/${notification.id}`}
@@ -399,7 +414,8 @@ function SystemNotice({ icon, title, children }: { icon: ReactNode; title: strin
       <CardContent className="space-y-1 px-3 sm:px-4">
         <div className="flex items-center gap-1.5 text-sm font-medium">
           {icon}
-          <span>{title}</span>
+          <span className="flex-1">{title}</span>
+          <UnreadDot />
         </div>
         {children}
       </CardContent>
@@ -543,8 +559,11 @@ function emptyText(only: Only | undefined): string {
 export const preloadNotifications = (token: string) =>
   preloadFeed<mastodon.v1.Notification>(() => getNotifications(token), [token, undefined], 'notifications')
 
-/** The member's notifications: all of them, or `only` those of one tab. */
-export function NotificationsFeed({ only }: { only?: Only }) {
+/**
+ * The member's notifications: all of them, or `only` those of one tab. `read`
+ * is how far they were read before (`useReadPosition`), one for all the tabs.
+ */
+function Feed({ only, read }: { only?: Only; read: { upTo: ReadPosition; asked: boolean } }) {
   const token = getToken()
   const { openCompose } = useComposeModal()
   const feed = useInfiniteFeed<mastodon.v1.Notification>(
@@ -566,22 +585,19 @@ export function NotificationsFeed({ only }: { only?: Only }) {
   // under it.
   const newestId = feed.items?.[0]?.id
   const markedRef = useRef<string | null>(null)
+  const { upTo, asked } = read
   useEffect(() => {
-    if (!token || !newestId || only || peeking) return
-    const mark = () => {
-      // One that comes in while the page is out of sight is read on coming
-      // back to it.
-      if (document.visibilityState !== 'visible') return
-      // Ids are numeric strings of no fixed width, so compare them as numbers:
-      // "9" sorts after "10" as text, which would move the marker backwards.
-      if (markedRef.current && BigInt(newestId) <= BigInt(markedRef.current)) return
-      markedRef.current = newestId
-      markNotificationsRead(token, newestId).catch(() => {})
-    }
-    mark()
-    document.addEventListener('visibilitychange', mark)
-    return () => document.removeEventListener('visibilitychange', mark)
-  }, [token, newestId, only, peeking])
+    // Not before it is known where the marker was. That is asked again on
+    // coming back to the page, so one that comes in while it is out of sight
+    // is read then.
+    if (!token || !newestId || only || peeking || !asked) return
+    if (document.visibilityState !== 'visible') return
+    // Ids are numeric strings of no fixed width, so compare them as numbers:
+    // "9" sorts after "10" as text, which would move the marker backwards.
+    if (markedRef.current && BigInt(newestId) <= BigInt(markedRef.current)) return
+    markedRef.current = newestId
+    markNotificationsRead(token, newestId).catch(() => {})
+  }, [token, newestId, only, peeking, asked])
   const handleReply = useCallback(
     (status: mastodon.v1.Status) => openCompose({ replyTo: status }),
     [openCompose],
@@ -693,15 +709,22 @@ export function NotificationsFeed({ only }: { only?: Only }) {
           )}
           {!!items?.length && (
             <TimelineStack className={settle ? 'motion-settle' : undefined}>
-              {groups.map((group) => (
-                <NotificationItem
-                  key={group.key}
-                  group={group}
-                  token={token}
-                  onResolve={removeNotification}
-                  onReply={handleReply}
-                />
-              ))}
+              {groups.map((group) => {
+                // By its newest: an older one of the group is read if that is.
+                const unread = isUnread(group.notification.id, upTo)
+                return (
+                  <div key={group.key} className={unread ? 'bg-primary/8' : undefined}>
+                    <UnreadContext value={unread}>
+                      <NotificationItem
+                        group={group}
+                        token={token}
+                        onResolve={removeNotification}
+                        onReply={handleReply}
+                      />
+                    </UnreadContext>
+                  </div>
+                )
+              })}
             </TimelineStack>
           )}
           {items?.length === 0 && (
@@ -715,6 +738,11 @@ export function NotificationsFeed({ only }: { only?: Only }) {
           />
     </>
   )
+}
+
+/** All of the member's notifications, by themselves (the advanced layout's column). */
+export function NotificationsFeed() {
+  return <Feed read={useReadPosition(getToken())} />
 }
 
 // In the column's title bar, at its end: where filtered notifications wait,
@@ -732,15 +760,15 @@ const ALL = '/notifications'
 const MENTIONED = '/notifications/mentions'
 const MODERATION = '/notifications/moderation'
 
-const drawFeed = (path: string) => (
-  <NotificationsFeed only={path === MENTIONED ? 'mentions' : path === MODERATION ? 'moderation' : undefined} />
-)
+const feedOf = (path: string) => (path === MENTIONED ? 'mentions' : path === MODERATION ? 'moderation' : undefined)
 
 // One page for all the tabs, so that on iPhone and iPad the row they are swiped
 // along stays the same element as the page goes from one to the other (`Home`).
 export default function Notifications() {
   const token = getToken()
   const { pathname } = useLocation()
+  const read = useReadPosition(token)
+  const drawFeed = (path: string) => <Feed only={feedOf(path)} read={read} />
   const mark = useRef<HTMLDivElement>(null)
   const floor = useCallback(() => tabsFloor(mark.current), [])
   const title = t({ id: 'column.notifications', defaultMessage: 'Notifications' })
@@ -778,7 +806,7 @@ export default function Notifications() {
         </>
       ) : (
         <PageBody>
-          <NotificationsFeed />
+          <Feed read={read} />
         </PageBody>
       )}
     </div>
