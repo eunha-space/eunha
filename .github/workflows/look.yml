@@ -1,0 +1,29 @@
+name: Look
+on:
+  push:
+    branches: [tab-names-look]
+jobs:
+  look:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { browser: [webkit, chromium] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - run: sudo apt-get update -q && sudo apt-get install -yq fonts-noto-cjk
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - working-directory: frontend
+        run: pnpm exec playwright test look --project=${{ matrix.browser }} --reporter=list
+      - if: always()
+        working-directory: frontend
+        run: pnpm exec playwright test ios-swipe notifications-swipe ios-profile-swipe mobile-gestures --project=${{ matrix.browser }} --repeat-each=4
+      - if: failure()
+        working-directory: frontend
+        run: find test-results -name error-context.md | head -10 | while read f; do echo "=== $f"; head -c 4000 "$f"; done
