@@ -280,8 +280,9 @@ URL, updated in place, records the new order, and leaves one it no longer
 lists attached to the status, where the edit history can still show it.
 
 A Mastodon database can hold a NULL among those ids. It is skipped, as
-Mastodon skips it; in a version of the edit history it still takes a
-position, so each description stays with its attachment.
+Mastodon skips it; in a version of the edit history that Mastodon recorded it
+still takes a position, so each description stays with its attachment. A
+version that Eunha makes leaves it out.
 
 An edit counts (`significant_changes?`) when it changes the text, the content
 warning, the attachments or their descriptions or thumbnails, or the poll's

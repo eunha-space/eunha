@@ -15,6 +15,8 @@
 use chrono::NaiveDateTime;
 use sqlx::PgConnection;
 
+use crate::db::MediaIds;
+
 /// `Status#build_snapshot`: what a `StatusEdit` keeps of one version.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
@@ -22,7 +24,9 @@ pub struct Snapshot {
     pub text: String,
     pub spoiler_text: String,
     pub sensitive: bool,
-    /// `ordered_media_attachment_ids&.dup || media_attachments.pluck(:id)`.
+    /// `ordered_media_attachment_ids&.dup || media_attachments.pluck(:id)`,
+    /// without a NULL among them, which `media_descriptions` has no entry for
+    /// and `StatusEdit#ordered_media_attachments` would count as a position.
     pub ordered_media_attachment_ids: Vec<i64>,
     /// `ordered_media_attachments.map(&:description)`.
     pub media_descriptions: Vec<Option<String>>,
@@ -45,11 +49,13 @@ pub async fn has_edits(conn: &mut PgConnection, status_id: i64) -> sqlx::Result<
 /// `Status#build_snapshot` of the post as the database now has it, or `None`
 /// for a post that is not there.
 pub async fn build(conn: &mut PgConnection, status_id: i64) -> sqlx::Result<Option<Snapshot>> {
+    // `media_ids` names its type: *sqlx.toml* gives it to a column, and not to
+    // an expression.
     let row = sqlx::query!(
         r#"SELECT s.account_id, s.text, s.spoiler_text, s.sensitive,
                   COALESCE(s.ordered_media_attachment_ids,
                            ARRAY(SELECT m.id FROM media_attachments m
-                                 WHERE m.status_id = s.id ORDER BY m.id)) AS "media_ids!",
+                                 WHERE m.status_id = s.id ORDER BY m.id)) AS "media_ids!: MediaIds",
                   -- `ordered_media_attachments`: by id when no order is
                   -- recorded, else the recorded order of those still
                   -- attached; at most four.
@@ -74,7 +80,7 @@ pub async fn build(conn: &mut PgConnection, status_id: i64) -> sqlx::Result<Opti
         text: row.text,
         spoiler_text: row.spoiler_text,
         sensitive: row.sensitive,
-        ordered_media_attachment_ids: row.media_ids,
+        ordered_media_attachment_ids: row.media_ids.into(),
         media_descriptions: row.descriptions,
         poll_options: row.poll_options,
         quote_id: row.quote_id,

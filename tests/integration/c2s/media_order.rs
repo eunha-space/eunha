@@ -315,3 +315,81 @@ async fn test_a_null_among_the_ordered_ids_is_skipped() {
         "first then"
     );
 }
+
+/// The version built from a status itself reads past that NULL too: its
+/// history before any edit, which seoul.earth answered with a 500, and the
+/// original an edit keeps. Every description stays with its attachment.
+#[tokio::test]
+async fn test_a_null_among_the_ordered_ids_is_left_out_of_a_new_version() {
+    let ctx = TestContext::new("media-order-null-version").await;
+    let status = ctx
+        .api
+        .post_status(&ctx.alice_token, "never edited", "public")
+        .await;
+    let id = status["id"].as_str().unwrap().to_owned();
+    let status_id = id.parse::<i64>().unwrap();
+    let first = upload(&ctx, "first").await;
+    let second = upload(&ctx, "second").await;
+    sqlx::query("UPDATE media_attachments SET status_id = $1 WHERE id = ANY($2)")
+        .bind(status_id)
+        .bind(vec![first, second])
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE statuses SET ordered_media_attachment_ids = ARRAY[$2, NULL, $3]::bigint[]
+         WHERE id = $1",
+    )
+    .bind(status_id)
+    .bind(second)
+    .bind(first)
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let expected = [
+        (second.to_string(), "second".to_owned()),
+        (first.to_string(), "first".to_owned()),
+    ];
+    let shown = |version: &Value| -> Vec<(String, String)> {
+        version["media_attachments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| {
+                (
+                    m["id"].as_str().unwrap().to_owned(),
+                    m["description"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+
+    let resp = ctx
+        .api
+        .get(&format!("/api/v1/statuses/{id}/history"), None)
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let history: Vec<Value> = resp.json().await.unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(shown(&history[0]), expected);
+
+    let resp = ctx
+        .api
+        .put_json(
+            &format!("/api/v1/statuses/{id}"),
+            Some(&ctx.alice_token),
+            &json!({"status": "edited", "media_ids": [second.to_string(), first.to_string()]}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let history: Vec<Value> = ctx
+        .api
+        .get(&format!("/api/v1/statuses/{id}/history"), None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(history.len(), 2);
+    assert_eq!(shown(&history[0]), expected);
+    assert_eq!(shown(&history[1]), expected);
+}
