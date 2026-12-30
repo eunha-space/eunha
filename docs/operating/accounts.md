@@ -830,9 +830,10 @@ settings offer none of these but “Protect your posts” (see
     suggestions sliding in and out, the member's own new post going in at the
     top of a timeline, and a first page replacing its placeholder. It
     cuts every one of them short while `reduce_motion` is on, as it also does
-    when the system asks for reduced motion; only spinners go on turning. With `high` it darkens secondary text and borders
-    (lightens them in the dark theme). It mirrors both into the browser so the
-    next load draws with them before the preferences arrive.
+    when the system asks for reduced motion; only spinners go on turning. With
+    `high` it darkens secondary text and borders (lightens them in the dark
+    theme). It mirrors both into the browser so the next load draws with them
+    before the preferences arrive.
  -  `notification_emails` turns the mails Eunha sends on or off: the
     notification emails `follow`, `follow_request`, `reblog`, `favourite`,
     `mention` and `quote` (see [Notification emails](#notification-emails)),
