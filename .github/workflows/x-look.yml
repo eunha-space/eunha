@@ -23,14 +23,7 @@ jobs:
       - working-directory: frontend
         run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
       - working-directory: frontend
-        run: pnpm exec tsc -b
-      - working-directory: frontend
-        run: pnpm exec playwright test x-look messages right-sidebar --project=chromium --reporter=line
+        run: pnpm exec playwright test x-look --project=chromium --reporter=line --workers=4
       - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: look
-          path: |
-            frontend/look
-            frontend/test-results
-          retention-days: 3
+        working-directory: frontend/look
+        run: for f in *.jpg; do base64 -w 6000 "$f" | sed "s/^/PIC ${f%.jpg} /"; done

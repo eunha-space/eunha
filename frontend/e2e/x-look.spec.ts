@@ -33,7 +33,7 @@ async function signedIn(page: Page, theme: string) {
   await page.route('**/api/v2/media', (r) => r.fulfill({ json: media(`m${++n}`) }))
   await page.route('**/api/v1/media/**', (r) => r.fulfill({ json: media(r.request().url().split('/').pop()!) }))
 }
-const shot = async (page: Page, name: string) => { await page.waitForTimeout(500); await page.screenshot({ path: `look/${name}.png` }) }
+const shot = async (page: Page, name: string) => { await page.waitForTimeout(500); await page.screenshot({ path: `look/${name}.jpg`, type: 'jpeg', quality: 80 }) }
 const png = (name: string) => ({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(svg) })
 for (const [device, use] of [['phone', { viewport: { width: 393, height: 740 }, hasTouch: true, isMobile: true }], ['desktop', { viewport: { width: 1440, height: 900 } }]] as const) {
   for (const theme of ['light', 'dark']) {
@@ -69,9 +69,9 @@ for (const [device, use] of [['phone', { viewport: { width: 393, height: 740 }, 
       test('search', async ({ page }) => {
         await signedIn(page, theme)
         await page.goto('/search')
-        await page.locator('.page-frame form input').fill('연친소')
+        await page.locator('.page-frame form:not([role=search]) input').fill('연친소')
         await shot(page, `${id}-search`)
-        await page.keyboard.press('Escape'); await page.locator('.page-frame form input').blur()
+        await page.keyboard.press('Escape'); await page.locator('.page-frame form:not([role=search]) input').blur()
         await page.keyboard.press('?')
         await shot(page, `${id}-shortcuts`)
       })
