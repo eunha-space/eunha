@@ -53,8 +53,15 @@ export function useStillPage(on: boolean): void {
 }
 
 /**
- * Tells `ref`'s element, which fills the window, how much of it is out of
- * sight: `--unseen-top`, and `--unseen-bottom`, under an iPhone's keyboard.
+ * Tells `ref`'s element, a window over the page, what is seen of the page:
+ * `--seen-top`, how far down that begins, and `--seen-height`, which an iPhone's
+ * keyboard takes from without the page becoming any shorter.
+ *
+ * They are what the browser says is seen and nothing reckoned from the page's
+ * height. In an app whose web view ends at the keyboard, the page does become
+ * shorter, but only after the keyboard was taken from what is seen, which is
+ * then the same as before, so that nobody is told: a difference between the two
+ * would be the keyboard's height still, taken a second time.
  */
 export function useSeen(ref: RefObject<HTMLElement | null>, on: boolean): void {
   useLayoutEffect(() => {
@@ -63,16 +70,19 @@ export function useSeen(ref: RefObject<HTMLElement | null>, on: boolean): void {
     const tell = () => {
       const el = ref.current
       if (!el) return
-      const top = Math.max(0, view.offsetTop)
-      el.style.setProperty('--unseen-top', `${top}px`)
-      el.style.setProperty('--unseen-bottom', `${Math.max(0, el.offsetHeight - top - view.height)}px`)
+      // Enlarged by two fingers, the window stays as it was: a part of it is seen.
+      const enlarged = view.scale > 1.01
+      el.style.setProperty('--seen-top', `${enlarged ? 0 : Math.max(0, view.offsetTop)}px`)
+      el.style.setProperty('--seen-height', `${view.height * view.scale}px`)
     }
     tell()
     view.addEventListener('resize', tell)
     view.addEventListener('scroll', tell)
+    window.addEventListener('resize', tell)
     return () => {
       view.removeEventListener('resize', tell)
       view.removeEventListener('scroll', tell)
+      window.removeEventListener('resize', tell)
     }
   }, [ref, on])
 }

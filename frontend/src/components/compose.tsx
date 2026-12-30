@@ -52,6 +52,7 @@ import { knowMessage } from '@/lib/open-chats.ts'
 import { addOwnPost } from '@/lib/own-posts.ts'
 import { NameAndHandle } from '@/components/handle.tsx'
 import { SuggestionList } from '@/components/suggestion-list.tsx'
+import { showFocused } from '@/lib/caret.ts'
 
 const MAX_ATTACHMENTS = 4
 
@@ -722,6 +723,25 @@ export function Compose({
     if (!e.defaultPrevented) emojiSuggestions.onKeyDown(e)
   }
 
+  // In the window, what is written on stays in sight above the controls: as the
+  // text grows or the caret moves, and as a keyboard takes from the room.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (scrollerRef.current && document.activeElement === textareaRef.current) showFocused(scrollerRef.current)
+  }, [text, caret])
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    let height = scroller.clientHeight
+    const observer = new ResizeObserver(() => {
+      const before = height
+      height = scroller.clientHeight
+      if (height < before) showFocused(scroller)
+    })
+    observer.observe(scroller)
+    return () => observer.disconnect()
+  }, [])
+
   // One row: the tools on the left, the count and the button on the right. On
   // a phone the tools scroll sideways rather than wrap, which left the count
   // and the button alone on a line of their own.
@@ -840,7 +860,11 @@ export function Compose({
               // still says what it is for. `dark:bg-transparent` is needed too:
               // the shadcn base tints textareas in dark mode.
               className={cn(
-                'min-h-24 max-h-[50vh] field-sizing-content resize-none overflow-y-auto border-0 bg-transparent px-1 shadow-none dark:bg-transparent',
+                'min-h-24 field-sizing-content resize-none overflow-y-auto border-0 bg-transparent px-1 shadow-none dark:bg-transparent',
+                // In the window it is as tall as its text, which scrolls with
+                // the rest: half the screen is more than a keyboard leaves,
+                // and the line written on was then behind the controls.
+                !inWindow && 'max-h-[50vh]',
                 'focus-visible:border-0 focus-visible:ring-0 focus:outline-none',
               )}
               rows={3}
@@ -999,7 +1023,7 @@ export function Compose({
   if (inWindow) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+        <div ref={scrollerRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
           <div className="flex flex-col pt-4 pb-2">{content}</div>
         </div>
         <div className="compose-controls shrink-0 px-4 pb-4" data-testid="compose-controls">{controls}</div>

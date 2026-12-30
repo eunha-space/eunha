@@ -536,61 +536,63 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                 'flex flex-col',
               )}
             >
-              <div
-                className={cn(
-                  'flex shrink-0 items-center gap-3 border-b px-3 py-2',
-                )}
-              >
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0"
-                  aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
-                  onClick={requestClose}
+              <div className="compose-seen">
+                <div
+                  className={cn(
+                    'flex shrink-0 items-center gap-3 border-b px-3 py-2',
+                  )}
                 >
-                  <X />
-                </Button>
-                <h2 id={headingId} className="shrink-0 text-sm font-semibold">
-                  {type === 'reply'
-                    ? t({ id: 'status.reply', defaultMessage: 'Reply' })
-                    : isMessage
-                      ? t({ id: 'compose_form.message.title.new', defaultMessage: 'New message' })
-                      : quoteOf
-                        ? t({ id: 'keyboard_shortcuts.quote', defaultMessage: 'Quote post' })
-                        : t({ id: 'compose.post.title.new', defaultMessage: 'New post' })}
-                </h2>
-                {/* Only while there is nothing here to lose to another. */}
-                {!isMessage && !dirty && (
-                  <Button variant="ghost" size="sm" className="ml-auto shrink-0" onClick={openDrafts}>
-                    {t({ id: 'eunha.drafts.title', defaultMessage: 'Drafts' })}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
+                    onClick={requestClose}
+                  >
+                    <X />
                   </Button>
-                )}
+                  <h2 id={headingId} className="shrink-0 text-sm font-semibold">
+                    {type === 'reply'
+                      ? t({ id: 'status.reply', defaultMessage: 'Reply' })
+                      : isMessage
+                        ? t({ id: 'compose_form.message.title.new', defaultMessage: 'New message' })
+                        : quoteOf
+                          ? t({ id: 'keyboard_shortcuts.quote', defaultMessage: 'Quote post' })
+                          : t({ id: 'compose.post.title.new', defaultMessage: 'New post' })}
+                  </h2>
+                  {/* Only while there is nothing here to lose to another. */}
+                  {!isMessage && !dirty && (
+                    <Button variant="ghost" size="sm" className="ml-auto shrink-0" onClick={openDrafts}>
+                      {t({ id: 'eunha.drafts.title', defaultMessage: 'Drafts' })}
+                    </Button>
+                  )}
+                </div>
+                <Compose
+                  key={`${getActiveAccountId()}:${draftVersion}`}
+                  token={token}
+                  replyTo={replyTo}
+                  quoteOf={quoteOf}
+                  initialText={mention ? `@${mention.acct} ` : text}
+                  onTypeChange={setType}
+                  onDraftChange={setDirty}
+                  onDraftInfo={onDraftInfo}
+                  draftKey={draftKey}
+                  saved={saved}
+                  handle={composer}
+                  // Only the quote goes: what was written stays, as a post
+                  // of its own. With nothing written, neither does the window.
+                  onCancelQuote={() => {
+                    if (dirty || replyTo) setQuoteOf(null)
+                    else close()
+                  }}
+                  onPosted={(status) => {
+                    onPosted?.(status)
+                    close()
+                  }}
+                  onScheduled={close}
+                  inWindow
+                />
               </div>
-              <Compose
-                key={`${getActiveAccountId()}:${draftVersion}`}
-                token={token}
-                replyTo={replyTo}
-                quoteOf={quoteOf}
-                initialText={mention ? `@${mention.acct} ` : text}
-                onTypeChange={setType}
-                onDraftChange={setDirty}
-                onDraftInfo={onDraftInfo}
-                draftKey={draftKey}
-                saved={saved}
-                handle={composer}
-                // Only the quote goes: what was written stays, as a post
-                // of its own. With nothing written, neither does the window.
-                onCancelQuote={() => {
-                  if (dirty || replyTo) setQuoteOf(null)
-                  else close()
-                }}
-                onPosted={(status) => {
-                  onPosted?.(status)
-                  close()
-                }}
-                onScheduled={close}
-                inWindow
-              />
             </section>
             </>,
             document.body,

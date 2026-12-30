@@ -13,6 +13,8 @@ if (view) {
   const tell = () => root.toggleAttribute('data-keyboard', root.clientHeight - view.height * view.scale > LEAST)
   tell()
   view.addEventListener('resize', tell)
+  // The window may come to end at the keyboard only after what is seen of it did.
+  window.addEventListener('resize', tell)
 }
 
 export {}

@@ -488,11 +488,20 @@
     inset: 0;
     /* It lies over the tab bar, so nothing in it keeps clear of one. */
     --tab-bar-height: 0px;
-    /* Within what is seen of it, above an iPhone's keyboard (`useSeen`). */
-    padding-block: var(--unseen-top, 0) var(--unseen-bottom, 0);
-    /* At once: the `duration-*` of how it opens would have the padding, and
-       with it the controls, trail the keyboard. */
+    /* It covers the page, and what is in it (`.compose-seen`) fills what is
+       seen of that, above an iPhone's keyboard (`useSeen`). */
+    min-height: calc(var(--seen-top, 0px) + var(--seen-height, 0px));
+    padding-top: var(--seen-top, 0px);
+    /* At once: the `duration-*` of how it opens would have what is in it, the
+       controls too, trail the keyboard. */
     transition-property: none;
+  }
+
+  .compose-seen {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    height: var(--seen-height, 100%);
   }
 
   /* The foot of that screen, clear of the home indicator, which the keyboard
@@ -527,11 +536,18 @@
       /* The middle of `.column-frame` (see above), less half the width. */
       left: max(calc(max(50% - 21rem, var(--rail-room)) + 21rem - 18rem), 0.75rem);
       right: auto;
-      top: var(--compose-top);
+      /* A tablet's keyboard lies over the page too, as a phone's does on its
+         side, and the window ends above it. */
+      top: calc(var(--seen-top, 0px) + var(--compose-top));
       bottom: auto;
       width: min(36rem, calc(100vw - 1.5rem));
-      max-height: calc(100dvh - var(--compose-top) - 0.75rem);
-      padding-block: 0;
+      min-height: 0;
+      max-height: calc(var(--seen-height, 100dvh) - var(--compose-top) - 0.75rem);
+      padding-top: 0;
+    }
+
+    .compose-seen {
+      display: contents;
     }
 
     /* On a tablet lying down, the keyboard takes more than half of the

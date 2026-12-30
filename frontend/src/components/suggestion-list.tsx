@@ -2,42 +2,12 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from
 
 import { Popover, PopoverContent } from '@/components/ui/popover.tsx'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
+import { scrollerOf, wordBox } from '@/lib/caret.ts'
 import { cn } from '@/lib/utils.ts'
 
 /** Between the line being typed and the list under it on a phone, in pixels:
  *  the account's picture, beside the first line, reaches lower than it. */
 const GAP = 20
-
-/** Where the word being typed, from `start` to the caret, is in the window. */
-function wordBox(field: HTMLTextAreaElement, start: number): DOMRect {
-  const style = getComputedStyle(field)
-  const mirror = document.createElement('div')
-  for (const property of [
-    'box-sizing', 'width', 'padding', 'border', 'font', 'letter-spacing', 'line-height', 'tab-size', 'direction',
-  ]) {
-    mirror.style.setProperty(property, style.getPropertyValue(property))
-  }
-  Object.assign(mirror.style, {
-    position: 'fixed', top: '0', left: '0', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
-  })
-  const caret = field.selectionStart
-  const word = document.createElement('span')
-  word.textContent = field.value.slice(start, caret)
-  mirror.append(field.value.slice(0, start), word)
-  document.body.append(mirror)
-  // At the page's corner, so where it is there is where it is in the field.
-  const at = word.getBoundingClientRect()
-  mirror.remove()
-  const box = field.getBoundingClientRect()
-  return new DOMRect(box.left + at.left, box.top + at.top - field.scrollTop, at.width, at.height)
-}
-
-function scrollerOf(el: Element): Element | null {
-  for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(up).overflowY)) return up
-  }
-  return document.scrollingElement
-}
 
 /**
  * What may complete the word being typed in `fieldRef`. No edge of a window
