@@ -38,9 +38,10 @@ function scrollerOf(el: Element): Element | null {
 /**
  * What may complete the word being typed in `fieldRef`. No edge of a window
  * cuts it off: on a wide screen it is a popup at the word being typed, drawn
- * over the window and past its edges, and on a phone it is part of the composer, listed under
- * its controls. Where the room under them is short, it stays at the foot of
- * what is seen, clear of the line being typed.
+ * over the window and past its edges, and on a phone it is part of the composer,
+ * listed under what is written, above the window's controls. Where the room
+ * there is short, it stays at the foot of what is seen, clear of the line being
+ * typed.
  *
  * It goes last in the box it scrolls with.
  */

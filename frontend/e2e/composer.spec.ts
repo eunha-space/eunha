@@ -651,6 +651,39 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeInViewport({ ratio: 1 })
   })
 
+  // Playwright has no keyboard to raise: the page is told that what is seen of
+  // it has shrunk, as a phone tells it.
+  test('the controls stay above the keyboard, however much is written', async ({ page }) => {
+    await signedIn(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).first().click()
+    const field = page.getByPlaceholder('What would you like to say?')
+    await expect(field).toBeFocused()
+    const seen = await page.evaluate(() => {
+      const height = innerHeight / 2
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: height })
+      visualViewport!.dispatchEvent(new Event('resize'))
+      return height
+    })
+    const controls = page.getByTestId('compose-controls')
+    const wholeAbove = () => controls.evaluate((el, seen) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      return top >= 0 && bottom <= seen + 1
+    }, seen)
+    // Nothing of the window but the controls is between the text and the
+    // keyboard: they are at its foot, not under the text.
+    const atFoot = () => controls.evaluate((el, seen) =>
+      el.contains(document.elementFromPoint(innerWidth / 2, seen - 4)), seen)
+
+    await expect.poll(wholeAbove).toBe(true)
+    await expect.poll(atFoot).toBe(true)
+    await field.fill('a line\n'.repeat(60))
+    await expect.poll(wholeAbove).toBe(true)
+    await expect.poll(atFoot).toBe(true)
+    await expect(controls.getByRole('button', { name: 'Post', exact: true })).toBeVisible()
+    await expect(controls.getByRole('button', { name: 'Add media' })).toBeVisible()
+  })
+
   test('a post that fails says so above the keyboard', async ({ page }) => {
     await signedIn(page)
     await page.route('**/api/v1/statuses', (r) => r.fulfill({ status: 422, json: { error: 'That is too much' } }))

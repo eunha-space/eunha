@@ -565,34 +565,32 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                   </Button>
                 )}
               </div>
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-                <Compose
-                  key={`${getActiveAccountId()}:${draftVersion}`}
-                  token={token}
-                  replyTo={replyTo}
-                  quoteOf={quoteOf}
-                  messageTo={messageTo}
-                  initialText={mention ? `@${mention.acct} ` : text}
-                  onTypeChange={setType}
-                  onDraftChange={setDirty}
-                  onDraftInfo={onDraftInfo}
-                  draftKey={draftKey}
-                  saved={saved}
-                  handle={composer}
-                  // Only the quote goes: what was written stays, as a post
-                  // of its own. With nothing written, neither does the window.
-                  onCancelQuote={() => {
-                    if (dirty || replyTo) setQuoteOf(null)
-                    else close()
-                  }}
-                  onPosted={(status) => {
-                    onPosted?.(status)
-                    close()
-                  }}
-                  onScheduled={close}
-                  framed={false}
-                />
-              </div>
+              <Compose
+                key={`${getActiveAccountId()}:${draftVersion}`}
+                token={token}
+                replyTo={replyTo}
+                quoteOf={quoteOf}
+                messageTo={messageTo}
+                initialText={mention ? `@${mention.acct} ` : text}
+                onTypeChange={setType}
+                onDraftChange={setDirty}
+                onDraftInfo={onDraftInfo}
+                draftKey={draftKey}
+                saved={saved}
+                handle={composer}
+                // Only the quote goes: what was written stays, as a post
+                // of its own. With nothing written, neither does the window.
+                onCancelQuote={() => {
+                  if (dirty || replyTo) setQuoteOf(null)
+                  else close()
+                }}
+                onPosted={(status) => {
+                  onPosted?.(status)
+                  close()
+                }}
+                onScheduled={close}
+                inWindow
+              />
             </section>
             </>,
             document.body,

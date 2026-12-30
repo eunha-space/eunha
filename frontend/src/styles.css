@@ -490,6 +490,22 @@
     --tab-bar-height: 0px;
     /* Within what is seen of it, above an iPhone's keyboard (`useSeen`). */
     padding-block: var(--unseen-top, 0) var(--unseen-bottom, 0);
+    /* At once: the `duration-*` of how it opens would have the padding, and
+       with it the controls, trail the keyboard. */
+    transition-property: none;
+  }
+
+  /* The foot of that screen, clear of the home indicator, which the keyboard
+     covers (lib/keyboard.ts). */
+  @media (max-width: 767px) {
+    .compose-controls {
+      @apply border-t pt-2;
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    }
+
+    :root[data-keyboard] .compose-controls {
+      padding-bottom: 0.5rem;
+    }
   }
 
   .compose-backdrop {

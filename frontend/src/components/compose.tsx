@@ -182,7 +182,8 @@ export function Compose({
   onTypeChange,
   onDraftChange,
   onDraftInfo,
-  framed = true,
+  inWindow = false,
+  framed = !inWindow,
 }: {
   token: string
   replyTo: mastodon.v1.Status | null
@@ -214,6 +215,8 @@ export function Compose({
   // `quoteComposeByStatus` asks before adding one.
   onDraftInfo?: (info: DraftInfo) => void
   framed?: boolean
+  // Fills the composer's window, scrolling within it.
+  inWindow?: boolean
 }) {
   const [opened] = useState(() => (saved ? fromSaved(saved) : null))
   // Changes to a saved draft that this browser still has, not saved over it,
@@ -728,6 +731,56 @@ export function Compose({
     if (!e.defaultPrevented) emojiSuggestions.onKeyDown(e)
   }
 
+  // One row: the tools on the left, the count and the button on the right. On
+  // a phone the tools scroll sideways rather than wrap, which left the count
+  // and the button alone on a line of their own.
+  const controls = (
+    <div className="flex items-center gap-2">
+      <div className="-mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] md:gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}
+          disabled={!!poll || attachments.length + uploads.length >= MAX_ATTACHMENTS}
+          onClick={() => fileRef.current?.click()}
+        >
+          <Paperclip />
+        </Button>
+        <EmojiPicker onPick={insertEmoji} />
+        <Button type="button" variant="ghost" size="icon" aria-label={t({ id: 'poll_button.add_poll', defaultMessage: 'Add a poll' })}
+          disabled={busy || uploading || !!poll || !!quoteOf || attachments.length > 0}
+          onClick={() => setPoll({ options: ['', ''], expiresIn: 86400, multiple: false })}>
+          <ChartBar />
+        </Button>
+        <ComposeSchedule value={scheduledAt} onChange={setScheduledAt} disabled={busy} />
+        <Toggle
+          pressed={warningOpen}
+          onPressedChange={toggleWarning}
+          className="shrink-0"
+          aria-label={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
+          title={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
+        >
+          <TriangleAlert />
+        </Toggle>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <span aria-label={t({ id: 'eunha.compose.post_character_count', defaultMessage: 'Post character count' })} className={cn(
+          'text-muted-foreground text-xs whitespace-nowrap tabular-nums', postLength > maxPostLength && 'text-destructive',
+        )}>
+          {postLength}/{maxPostLength}
+        </span>
+        <Button
+          size="sm"
+          disabled={busy || !submittable}
+          onClick={() => void submit()}
+          title={t({ id: 'eunha.compose.ctrl_enter', defaultMessage: '{label} (⌘/Ctrl + Enter)' }, { label })}
+        >
+          {label}
+        </Button>
+      </div>
+    </div>
+  )
 
   const content = (
     // A column that fills whatever it is given, so the textarea below can take
@@ -913,57 +966,10 @@ export function Compose({
             </button>
           </p>
         )}
-        {/* One row: the tools on the left, the count and the button on the
-            right. On a phone the tools scroll sideways rather than wrap,
-            which left the count and the button alone on a line of their
-            own. */}
-        <div className="flex items-center gap-2">
-          <div className="-mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] md:gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t({ id: 'eunha.compose.add_media', defaultMessage: 'Add media' })}
-              disabled={!!poll || attachments.length + uploads.length >= MAX_ATTACHMENTS}
-              onClick={() => fileRef.current?.click()}
-            >
-              <Paperclip />
-            </Button>
-            <EmojiPicker onPick={insertEmoji} />
-            <Button type="button" variant="ghost" size="icon" aria-label={t({ id: 'poll_button.add_poll', defaultMessage: 'Add a poll' })}
-              disabled={busy || uploading || !!poll || !!quoteOf || attachments.length > 0}
-              onClick={() => setPoll({ options: ['', ''], expiresIn: 86400, multiple: false })}>
-              <ChartBar />
-            </Button>
-            <ComposeSchedule value={scheduledAt} onChange={setScheduledAt} disabled={busy} />
-            <Toggle
-              pressed={warningOpen}
-              onPressedChange={toggleWarning}
-              className="shrink-0"
-              aria-label={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
-              title={t({ id: 'collections.content_warning', defaultMessage: 'Content warning' })}
-            >
-              <TriangleAlert />
-            </Toggle>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span aria-label={t({ id: 'eunha.compose.post_character_count', defaultMessage: 'Post character count' })} className={cn(
-              'text-muted-foreground text-xs whitespace-nowrap tabular-nums', postLength > maxPostLength && 'text-destructive',
-            )}>
-              {postLength}/{maxPostLength}
-            </span>
-            <Button
-              size="sm"
-              disabled={busy || !submittable}
-              onClick={() => void submit()}
-              title={t({ id: 'eunha.compose.ctrl_enter', defaultMessage: '{label} (⌘/Ctrl + Enter)' }, { label })}
-            >
-              {label}
-            </Button>
-          </div>
-        </div>
+        {!inWindow && controls}
 
-        {/* Last, as on a phone they are under the controls: see SuggestionList. */}
+        {/* Last, as on a phone they are at the foot of what scrolls: see
+            SuggestionList. */}
         {mentions.open && (
           <SuggestionList
             fieldRef={textareaRef}
@@ -996,6 +1002,19 @@ export function Compose({
         )}
     </CardContent>
   )
+
+  // The controls stay out of what scrolls: at the foot of the window, which on
+  // a phone is right above the keyboard (`.compose-panel`).
+  if (inWindow) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          <div className="flex flex-col pt-4 pb-2">{content}</div>
+        </div>
+        <div className="compose-controls shrink-0 px-4 pb-4" data-testid="compose-controls">{controls}</div>
+      </div>
+    )
+  }
 
   if (!framed) return <div className="flex flex-col py-4">{content}</div>
 
