@@ -1582,6 +1582,38 @@ html[data-page-change='back']::view-transition-new(root) {
   from { opacity: 0; }
 }
 
+/* What waits for its data in a `Pending`, which has everything else as it will
+   be: each control, and each value (`data-value`), is a placeholder in its own
+   place and of its own size, as `Skeleton` draws one. */
+[data-pending] :is(
+  [data-slot='switch'], [data-slot='checkbox'], [data-slot='radio-group-item'],
+  [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger'],
+  [data-slot='slider'], [data-slot='button'], [data-value]
+) {
+  border-color: transparent;
+  background: var(--muted);
+  box-shadow: none;
+  color: transparent;
+  opacity: 1;
+  animation: pending-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+[data-pending] [data-value] {
+  border-radius: var(--radius-md);
+}
+
+[data-pending] :is([data-slot='input'], [data-slot='textarea'])::placeholder {
+  color: transparent;
+}
+
+[data-pending] :is([data-slot='switch'], [data-slot='checkbox'], [data-slot='radio-group-item'], [data-slot='select-trigger'], [data-slot='slider'], [data-slot='button']) > * {
+  visibility: hidden;
+}
+
+@keyframes pending-pulse {
+  50% { opacity: 0.5; }
+}
+
 /* `NewPostsButton`, as it appears: it comes down from above the top of the
    window, where the posts it stands for are, to where it is held. 100% is
    its own height, and 5rem clears the most it is held down (4rem, under the

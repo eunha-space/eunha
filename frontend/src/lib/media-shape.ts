@@ -7,6 +7,10 @@ const TALLEST = 3 / 4
 const WIDEST = 3
 export const MAX_HEIGHT = 32
 
+/** The shape of a profile's header image, whatever the shape of the picture: it
+ *  is not told, and the page would move down as it came in. */
+export const PROFILE_HEADER = 'aspect-3/1 max-h-80'
+
 export function ownShape(m: mastodon.v1.MediaAttachment): number {
   const size = m.meta?.original ?? m.meta?.small
   const aspect = size?.width && size.height ? size.width / size.height : 16 / 10
