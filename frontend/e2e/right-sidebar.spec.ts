@@ -45,8 +45,10 @@ test('a wide window shows the right sidebar beside the rail\'s feeds', async ({ 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/search\?q=hello%20world$/)
 
-  // Its X empties it, ready to type in again, and goes with what it cleared.
+  // The address changes just before the page does, whose sidebar is another.
   const box = sidebar.getByRole('searchbox', { name: 'Search' })
+  await expect(box).toHaveValue('')
+  // Its X empties it, ready to type in again, and goes with what it cleared.
   await box.fill('hello again')
   await sidebar.getByRole('button', { name: 'Clear' }).click()
   await expect(box).toHaveValue('')
