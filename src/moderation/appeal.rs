@@ -407,7 +407,7 @@ async fn mail_decision(
     strike_created_at: chrono::NaiveDateTime,
 ) {
     let Ok(Some(user)) = sqlx::query!(
-        "SELECT email, time_zone FROM users WHERE account_id = $1",
+        "SELECT email, time_zone, locale FROM users WHERE account_id = $1",
         account_id
     )
     .fetch_optional(&state.db)
@@ -419,11 +419,13 @@ async fn mail_decision(
     let time_zone = user.time_zone;
     let email = state.mailer().await;
     let domain = state.instance.clone();
+    let locale = domain.mail_locale(user.locale.as_deref());
     {
         if let Err(error) = email
             .send_appeal_decided(
                 &to,
                 &domain,
+                locale,
                 approved,
                 appeal_created_at,
                 strike_created_at,

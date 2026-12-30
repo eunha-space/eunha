@@ -35,6 +35,7 @@ fn require_scope(auth: &AuthenticatedUser) -> AppResult<()> {
 struct UserRow {
     id: i64,
     email: String,
+    locale: Option<String>,
     confirmed: bool,
     approved: bool,
     disabled: bool,
@@ -59,7 +60,7 @@ async fn subject(
         .ok_or(AppError::NotFound)?;
     let user = sqlx::query_as!(
         UserRow,
-        r#"SELECT id, email, (confirmed_at IS NOT NULL) AS "confirmed!", approved,
+        r#"SELECT id, email, locale, (confirmed_at IS NOT NULL) AS "confirmed!", approved,
                   disabled
            FROM users WHERE account_id = $1"#,
         account_id
@@ -184,8 +185,9 @@ pub async fn disable_user_two_factor(
         let email = state.mailer().await;
         let to = s.user.email.clone();
         let domain = state.instance.clone();
+        let locale = domain.mail_locale(s.user.locale.as_deref());
         {
-            if let Err(error) = email.send_two_factor_disabled(&to, &domain).await {
+            if let Err(error) = email.send_two_factor_disabled(&to, &domain, locale).await {
                 tracing::warn!(%error, "could not send a two-factor disabled email");
             }
         }

@@ -530,6 +530,7 @@ impl EmailSender {
         to: &str,
         acct: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         action: &str,
         text: &str,
         reason: Option<(&str, &[String])>,
@@ -538,7 +539,19 @@ impl EmailSender {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let instance_domain = instance.local_domain.as_str();
+        let ko = locale.starts_with("ko");
         let subject = match action {
+            "delete_statuses" if ko => format!("{acct} 계정의 게시물이 삭제되었습니다"),
+            "disable" if ko => format!("{acct} 계정이 동결되었습니다"),
+            "mark_statuses_as_sensitive" if ko => {
+                format!("{acct} 계정의 게시물이 민감한 게시물로 표시되었습니다")
+            }
+            "sensitive" if ko => {
+                format!("앞으로 {acct} 계정의 게시물은 민감한 게시물로 표시됩니다")
+            }
+            "silence" if ko => format!("{acct} 계정이 제한되었습니다"),
+            "suspend" if ko => format!("{acct} 계정이 정지되었습니다"),
+            _ if ko => format!("{acct} 계정에 대한 경고"),
             "delete_statuses" => format!("Your posts on {acct} have been removed"),
             "disable" => format!("Your account {acct} has been frozen"),
             "mark_statuses_as_sensitive" => {
@@ -550,6 +563,32 @@ impl EmailSender {
             _ => format!("Warning for {acct}"),
         };
         let explanation = match action {
+            "delete_statuses" if ko => format!(
+                "회원님의 게시물 일부가 커뮤니티 규정을 하나 이상 위반한 것으로 확인되어 \
+                 {instance_domain}의 중재자가 삭제했습니다."
+            ),
+            "disable" if ko => "이제 계정을 사용할 수 없지만, 프로필과 다른 데이터는 그대로 \
+                                남아 있습니다. 데이터 백업을 요청하거나, 계정 설정을 바꾸거나, \
+                                계정을 삭제할 수 있습니다."
+                .to_string(),
+            "mark_statuses_as_sensitive" if ko => format!(
+                "{instance_domain}의 중재자가 회원님의 게시물 일부를 민감한 게시물로 \
+                 표시했습니다. 다른 사람이 미디어를 보려면 먼저 눌러야 합니다. 앞으로 \
+                 게시물을 올릴 때 직접 미디어를 민감함으로 표시할 수도 있습니다."
+            ),
+            "sensitive" if ko => "앞으로 올리는 모든 미디어는 민감함으로 표시되고, 경고를 눌러야 \
+                                  볼 수 있습니다."
+                .to_string(),
+            "silence" if ko => "계정은 계속 사용할 수 있지만 이미 팔로우하고 있는 사람만 이 \
+                                서버에서 회원님의 게시물을 볼 수 있고, 여러 탐색 기능에서 \
+                                제외될 수 있습니다. 다른 사람이 직접 회원님을 찾아 팔로우할 \
+                                수는 있습니다."
+                .to_string(),
+            "suspend" if ko => "이제 계정을 사용할 수 없으며 프로필과 다른 데이터도 볼 수 \
+                                없습니다. 약 30일 뒤 데이터가 완전히 삭제되기 전까지는 \
+                                로그인해 데이터 백업을 요청할 수 있습니다. 정지를 우회하지 \
+                                못하도록 기본 데이터 일부는 보관합니다."
+                .to_string(),
             "delete_statuses" => format!(
                 "Some of your posts have been found to violate one or more community \
                  guidelines and have been subsequently removed by the moderators of \
@@ -588,11 +627,14 @@ impl EmailSender {
         body.push_str(text);
         if let Some((category, rules)) = reason {
             let label = match category {
+                "spam" if ko => "스팸",
+                "violation" if ko => "다음 커뮤니티 규정을 위반하는 콘텐츠",
                 "spam" => "Spam",
                 "violation" => "Content violates the following community guidelines",
                 _ => category,
             };
-            body.push_str(&format!("<p><strong>Reason:</strong> {label}</p>"));
+            let heading = if ko { "사유:" } else { "Reason:" };
+            body.push_str(&format!("<p><strong>{heading}</strong> {label}</p>"));
             if !rules.is_empty() {
                 body.push_str("<ul>");
                 for rule in rules {
@@ -602,17 +644,29 @@ impl EmailSender {
             }
         }
         if !cited_statuses.is_empty() {
-            body.push_str("<p><strong>Posts cited:</strong></p><ul>");
+            let heading = if ko {
+                "인용된 게시물:"
+            } else {
+                "Posts cited:"
+            };
+            body.push_str(&format!("<p><strong>{heading}</strong></p><ul>"));
             for url in cited_statuses {
                 let url = html_escape(url);
                 body.push_str(&format!("<li><a href=\"{url}\">{url}</a></li>"));
             }
             body.push_str("</ul>");
         }
-        body.push_str(&format!(
-            "<p>If you believe this is an error, you can submit an appeal to the staff \
-             of {instance_domain}.</p>"
-        ));
+        body.push_str(&if ko {
+            format!(
+                "<p>잘못된 조치라고 생각하시면 {instance_domain} 운영진에게 이의를 제기할 수 \
+                 있습니다.</p>"
+            )
+        } else {
+            format!(
+                "<p>If you believe this is an error, you can submit an appeal to the staff \
+                 of {instance_domain}.</p>"
+            )
+        });
         self.send(to, &subject, &body).await
     }
 
@@ -900,6 +954,9 @@ impl EmailSender {
     /// is for. It names the site, never the software, which its members need
     /// not have heard of.
     pub async fn send_welcome(&self, to: &str, mail: &WelcomeMail) -> anyhow::Result<()> {
+        let ko = mail.locale.starts_with("ko");
+        // Each text in English and in Korean.
+        let t = |en: &'static str, korean: &'static str| if ko { korean } else { en };
         let domain = &mail.domain;
         let web_domain = &mail.web_domain;
         let site = html_escape(&self.site_name);
@@ -907,26 +964,42 @@ impl EmailSender {
         let checklist = [
             (
                 mail.has_profile,
-                "Personalize your profile",
-                "Boost your interactions by having a comprehensive profile.".to_owned(),
-                Some(("Personalize", web("start/profile"))),
+                t("Personalize your profile", "프로필 꾸미기"),
+                t(
+                    "Boost your interactions by having a comprehensive profile.",
+                    "프로필을 채우면 더 많은 사람과 이야기를 나눌 수 있습니다.",
+                )
+                .to_owned(),
+                Some((t("Personalize", "꾸미기"), web("start/profile"))),
             ),
             (
                 mail.has_follows,
-                "Personalize your home feed",
-                "Follow interesting people to fill your home feed.".to_owned(),
-                Some(("Follow", web("start/follows"))),
+                t("Personalize your home feed", "홈 피드 꾸미기"),
+                t(
+                    "Follow interesting people to fill your home feed.",
+                    "관심 있는 사람을 팔로우해 홈 피드를 채워 보세요.",
+                )
+                .to_owned(),
+                Some((t("Follow", "팔로우"), web("start/follows"))),
             ),
             (
                 mail.has_statuses,
-                "Make your first post",
-                "Say hello to the world with text, photos, videos, or polls.".to_owned(),
-                Some(("Compose", web(""))),
+                t("Make your first post", "첫 게시물 쓰기"),
+                t(
+                    "Say hello to the world with text, photos, videos, or polls.",
+                    "글, 사진, 동영상, 투표로 세상에 인사해 보세요.",
+                )
+                .to_owned(),
+                Some((t("Compose", "글쓰기"), web(""))),
             ),
             (
                 false,
-                "Mastodon apps",
-                format!("Download the official Mastodon apps, which work with {site}."),
+                t("Mastodon apps", "Mastodon 앱"),
+                if ko {
+                    format!("공식 Mastodon 앱을 내려받으세요. {site}에서도 쓸 수 있습니다.")
+                } else {
+                    format!("Download the official Mastodon apps, which work with {site}.")
+                },
                 None,
             ),
         ]
@@ -938,8 +1011,10 @@ impl EmailSender {
                 Some(_) if done => String::new(),
                 Some((text, url)) => format!("<p><a href=\"{url}\">{text}</a></p>"),
                 None => format!(
-                    "<p><a href=\"{APP_STORE_URL_IOS}\">Download on the App Store</a> · \
-                     <a href=\"{APP_STORE_URL_ANDROID}\">Get it on Google Play</a></p>"
+                    "<p><a href=\"{APP_STORE_URL_IOS}\">{}</a> · \
+                     <a href=\"{APP_STORE_URL_ANDROID}\">{}</a></p>",
+                    t("Download on the App Store", "App Store에서 다운로드"),
+                    t("Get it on Google Play", "Google Play에서 다운로드"),
                 ),
             };
             format!("<h3>{mark} {title}</h3><p>{step}</p>{action}")
@@ -950,10 +1025,11 @@ impl EmailSender {
             .iter()
             .map(|(name, acct)| {
                 format!(
-                    "<li><strong>{}</strong> @{} · <a href=\"{}\">Follow</a></li>",
+                    "<li><strong>{}</strong> @{} · <a href=\"{}\">{}</a></li>",
                     html_escape(name),
                     html_escape(acct),
-                    web(&format!("@{acct}"))
+                    web(&format!("@{acct}")),
+                    t("Follow", "팔로우"),
                 )
             })
             .collect::<String>();
@@ -961,7 +1037,9 @@ impl EmailSender {
             .tags
             .iter()
             .map(|(name, people)| {
-                let count = if *people == 1 {
+                let count = if ko {
+                    format!("최근 이틀 동안 {people}명")
+                } else if *people == 1 {
                     "1 person in the past 2 days".to_string()
                 } else {
                     format!("{people} people in the past 2 days")
@@ -973,7 +1051,43 @@ impl EmailSender {
                 )
             })
             .collect::<String>();
-        let features = [
+        let features = if ko {
+            [
+                (
+                    "내 타임라인은 내가 정합니다",
+                    "홈 피드에서 무엇을 보고 싶은지는 본인이 가장 잘 압니다. 시간을 빼앗는 \
+                     알고리즘이나 광고는 없습니다. 계정 하나로 페디버스의 어느 서버에 있는 \
+                     사람이든 팔로우해 게시물을 시간순으로 받아 보고, 인터넷 한편을 조금 더 \
+                     나답게 만들어 보세요."
+                        .to_owned(),
+                ),
+                (
+                    "마음 놓고 독자를 만나세요",
+                    format!(
+                        "{site}에서는 중개자 없이 독자와 직접 만날 수 있습니다. 페디버스의 다른 \
+                         서버에 있는 사람과도 서로 팔로우할 수 있습니다."
+                    ),
+                ),
+                (
+                    "제대로 된 중재",
+                    "페디버스는 결정권을 사용자에게 돌려줍니다. 서버마다 스스로 규칙을 정하고, \
+                     기업의 소셜 미디어처럼 위에서 내려오는 것이 아니라 그 서버에서 직접 \
+                     적용하므로 다양한 사람들의 필요에 유연하게 대응할 수 있습니다. 규칙에 \
+                     동의하는 서버에 가입하거나 직접 서버를 운영해 보세요."
+                        .to_owned(),
+                ),
+                (
+                    "마음껏 표현하세요",
+                    format!(
+                        "{site}에서는 소리, 동영상, 사진 게시물과 대체 텍스트, 투표, 열람 주의, \
+                         움직이는 아바타, 커스텀 에모지, 섬네일 자르기 등 온라인에서 자신을 \
+                         표현하는 데 필요한 여러 기능을 쓸 수 있습니다. 그림이든 음악이든 \
+                         팟캐스트든 {site}에서 선보이세요."
+                    ),
+                ),
+            ]
+        } else {
+            [
             (
                 "Stay in control of your own timeline",
                 "You know best what you want to see on your home feed. No algorithms or ads to \
@@ -1010,29 +1124,61 @@ impl EmailSender {
                 ),
             ),
         ]
+        }
         .into_iter()
         .map(|(title, text)| format!("<h3>{title}</h3><p>{text}</p>"))
         .collect::<String>();
+        let username = html_escape(&mail.username);
+        let title = if ko {
+            format!("{username} 님, 환영합니다!")
+        } else {
+            format!("Welcome aboard, {username}!")
+        };
         let body = format!(
-            "<h1>Welcome aboard, {username}!</h1>\
-             <p>Here are some tips to get you started</p>\
+            "<h1>{title}</h1>\
+             <p>{tips}</p>\
              <p><strong>{domain}</strong></p>\
-             <p><a href=\"{sign_in}\">Sign in</a></p>\
-             <h2>Welcome Checklist</h2>\
-             <p>Let's get you started on this new social frontier:</p>\
+             <p><a href=\"{sign_in_url}\">{sign_in}</a></p>\
+             <h2>{checklist_title}</h2>\
+             <p>{checklist_subtitle}</p>\
              {checklist}\
-             <h2>Who to follow</h2><p>Follow well-known accounts</p><ul>{follows}</ul>\
-             <p><a href=\"{more_follows}\">View more people to follow</a></p>\
-             <h2>Trending hashtags</h2><p>Explore what’s trending since past 2 days</p>\
+             <h2>{follows_title}</h2><p>{follows_subtitle}</p><ul>{follows}</ul>\
+             <p><a href=\"{more_follows_url}\">{more_follows}</a></p>\
+             <h2>{tags_title}</h2><p>{tags_subtitle}</p>\
              <ul>{tags}</ul>\
-             <p><a href=\"{more_tags}\">View more trending hashtags</a></p>\
+             <p><a href=\"{more_tags_url}\">{more_tags}</a></p>\
              {features}",
-            username = html_escape(&mail.username),
-            sign_in = web("account/login"),
-            more_follows = web("explore/suggestions"),
-            more_tags = web("explore/tags"),
+            tips = t(
+                "Here are some tips to get you started",
+                "시작하는 데 도움이 될 몇 가지를 알려 드립니다"
+            ),
+            sign_in_url = web("account/login"),
+            sign_in = t("Sign in", "로그인"),
+            checklist_title = t("Welcome Checklist", "시작 체크리스트"),
+            checklist_subtitle = t(
+                "Let's get you started on this new social frontier:",
+                "하나씩 시작해 보세요."
+            ),
+            follows_title = t("Who to follow", "팔로우할 만한 사람"),
+            follows_subtitle = t(
+                "Follow well-known accounts",
+                "잘 알려진 계정을 팔로우해 보세요"
+            ),
+            more_follows_url = web("explore/suggestions"),
+            more_follows = t("View more people to follow", "팔로우할 사람 더 보기"),
+            tags_title = t("Trending hashtags", "유행하는 해시태그"),
+            tags_subtitle = t(
+                "Explore what’s trending since past 2 days",
+                "최근 이틀 동안 유행한 해시태그를 둘러보세요"
+            ),
+            more_tags_url = web("explore/tags"),
+            more_tags = t("View more trending hashtags", "유행하는 해시태그 더 보기"),
         );
-        let subject = format!("Welcome to {}", self.site_name);
+        let subject = if ko {
+            format!("{}에 오신 것을 환영합니다", self.site_name)
+        } else {
+            format!("Welcome to {}", self.site_name)
+        };
         self.send(to, &subject, &body).await
     }
 
@@ -1175,6 +1321,7 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         date: &str,
         url: &str,
         changelog_html: &str,
@@ -1184,6 +1331,22 @@ impl EmailSender {
         let instance_domain = instance.local_domain.as_str();
         let domain = html_escape(instance_domain);
         let url = html_escape(url);
+        if locale.starts_with("ko") {
+            let body = format!(
+                "<h1>중요한 알림</h1>\
+                 <p>{domain}의 이용 약관이 변경됩니다</p>\
+                 <p>{domain}의 이용 약관이 바뀌어 이 메일을 보내 드립니다. 변경된 약관은 \
+                 <strong>{date}</strong>부터 적용됩니다. \
+                 <a href=\"{url}\" target=\"_blank\">변경된 약관 전문</a>을 읽어 보시기 \
+                 바랍니다.</p>\
+                 <p><strong>주요 변경 내용은 다음과 같습니다.</strong></p>\
+                 {changelog_html}\
+                 <p>{domain}을(를) 계속 이용하시면 변경된 약관에 동의하시는 것으로 봅니다. \
+                 동의하지 않으시면 언제든 계정을 삭제해 이용을 그만두실 수 있습니다.</p>\
+                 <p>{domain} 운영진 드림</p>"
+            );
+            return self.send(to, "이용 약관 변경 안내", &body).await;
+        }
         let body = format!(
             "<h1>Important update</h1>\
              <p>The terms of service of {domain} are changing</p>\
@@ -1208,12 +1371,21 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         text: &str,
     ) -> anyhow::Result<()> {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let instance_domain = instance.local_domain.as_str();
         let domain = html_escape(instance_domain);
+        if locale.starts_with("ko") {
+            let body = format!(
+                "<h1>{domain} 서비스 공지사항</h1>\
+                 <p>{domain} 관리자가 공지사항을 게시했습니다.</p>\
+                 {text}"
+            );
+            return self.send(to, "서비스 공지사항", &body).await;
+        }
         let body = format!(
             "<h1>{domain} service announcement</h1>\
              <p>The administrators of {domain} are making an announcement:</p>\
@@ -1226,10 +1398,12 @@ impl EmailSender {
     /// `UserMailer#appeal_rejected`. The dates are `l(...)` in Mastodon's
     /// `default` format in UTC for the subject and `with_time_zone` in the
     /// user's `time_zone` for the body.
+    #[allow(clippy::too_many_arguments)]
     pub async fn send_appeal_decided(
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         approved: bool,
         appeal_created_at: chrono::NaiveDateTime,
         strike_created_at: chrono::NaiveDateTime,
@@ -1239,10 +1413,33 @@ impl EmailSender {
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
         use crate::i18n::time_zones::format_with_time_zone;
-        let date = appeal_created_at.format("%b %d, %Y, %H:%M");
-        let appeal_date = format_with_time_zone(appeal_created_at.and_utc(), time_zone, "en");
-        let strike_date = format_with_time_zone(strike_created_at.and_utc(), time_zone, "en");
-        let (subject, title, explanation) = if approved {
+        let ko = locale.starts_with("ko");
+        let date = appeal_created_at.format(if ko {
+            "%Y-%m-%d %H:%M"
+        } else {
+            "%b %d, %Y, %H:%M"
+        });
+        let appeal_date = format_with_time_zone(appeal_created_at.and_utc(), time_zone, locale);
+        let strike_date = format_with_time_zone(strike_created_at.and_utc(), time_zone, locale);
+        let (subject, title, explanation) = if ko && approved {
+            (
+                format!("{date}에 제출하신 이의 제기가 받아들여졌습니다"),
+                "이의 제기가 받아들여졌습니다",
+                format!(
+                    "{strike_date}에 계정에 내려진 조치에 대해 {appeal_date}에 제출하신 이의 \
+                     제기가 받아들여졌습니다. 계정이 다시 정상 상태로 돌아왔습니다."
+                ),
+            )
+        } else if ko {
+            (
+                format!("{date}에 제출하신 이의 제기가 거절되었습니다"),
+                "이의 제기가 거절되었습니다",
+                format!(
+                    "{strike_date}에 계정에 내려진 조치에 대해 {appeal_date}에 제출하신 이의 \
+                     제기가 거절되었습니다."
+                ),
+            )
+        } else if approved {
             (
                 format!("Your appeal from {date} has been approved"),
                 "Appeal approved",
@@ -1306,11 +1503,20 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
     ) -> anyhow::Result<()> {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
         let url = format!("https://{web_domain}/settings");
+        if locale.starts_with("ko") {
+            let subject = format!("{}: 2단계 인증이 꺼졌습니다", self.site_name);
+            let body = format!(
+                "<h1>2단계 인증 꺼짐</h1><p>이제 이메일 주소와 비밀번호만으로 로그인할 수 \
+                 있습니다.</p><p><a href=\"{url}\">{url}</a></p>"
+            );
+            return self.send(to, &subject, &body).await;
+        }
         let body = format!(
             "<h1>2FA disabled</h1><p>Login is now possible using only e-mail address and \
              password.</p><p><a href=\"{url}\">{url}</a></p>"
@@ -1326,12 +1532,23 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         backup_id: i64,
     ) -> anyhow::Result<()> {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
         let url = format!("https://{web_domain}/backups/{backup_id}/download");
+        if locale.starts_with("ko") {
+            let body = format!(
+                "<h1>아카이브 내려받기</h1><p>계정 전체 백업을 요청하셨습니다.</p>\
+                 <p>이제 내려받을 수 있습니다!</p>\
+                 <p><a href=\"{url}\">아카이브 내려받기</a></p>"
+            );
+            return self
+                .send(to, "아카이브를 내려받을 수 있습니다", &body)
+                .await;
+        }
         let body = format!(
             "<h1>Archive takeout</h1><p>You requested a full backup of your account.</p>\
              <p>It's now ready for download!</p>\
@@ -1348,14 +1565,73 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         notice: SecurityNotice<'_>,
     ) -> anyhow::Result<()> {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
         let site = &self.site_name;
+        let ko = locale.starts_with("ko");
         let (subject, title, explanation, extra): (String, &str, &str, Option<String>) =
             match notice {
+                SecurityNotice::TwoFactorEnabled if ko => (
+                    format!("{site}: 2단계 인증이 켜졌습니다"),
+                    "2단계 인증 켜짐",
+                    "계정에 2단계 인증이 설정되었습니다.",
+                    Some("로그인할 때 연결한 인증 앱에서 만든 코드가 필요합니다.".into()),
+                ),
+                SecurityNotice::TwoFactorRecoveryCodesChanged if ko => (
+                    format!("{site}: 2단계 인증 복구 코드가 새로 만들어졌습니다"),
+                    "2단계 인증 복구 코드 변경",
+                    "이전 복구 코드는 더 이상 쓸 수 없으며 새 코드가 만들어졌습니다.",
+                    None,
+                ),
+                SecurityNotice::WebauthnEnabled if ko => (
+                    format!("{site}: 보안 키 인증이 켜졌습니다"),
+                    "보안 키 켜짐",
+                    "계정에 보안 키 인증이 설정되었습니다.",
+                    Some("이제 보안 키로 로그인할 수 있습니다.".into()),
+                ),
+                SecurityNotice::WebauthnDisabled if ko => (
+                    format!("{site}: 보안 키 인증이 꺼졌습니다"),
+                    "보안 키 꺼짐",
+                    "계정의 보안 키 인증이 해제되었습니다.",
+                    Some("이제 연결한 인증 앱에서 만든 코드만으로 로그인할 수 있습니다.".into()),
+                ),
+                SecurityNotice::WebauthnCredentialAdded(nickname) if ko => (
+                    format!("{site}: 새 보안 키"),
+                    "새 보안 키가 추가되었습니다",
+                    "다음 보안 키가 계정에 추가되었습니다.",
+                    Some(format!("<strong>{}</strong>", html_escape(nickname))),
+                ),
+                SecurityNotice::WebauthnCredentialDeleted(nickname) if ko => (
+                    format!("{site}: 보안 키가 삭제되었습니다"),
+                    "보안 키가 삭제되었습니다",
+                    "다음 보안 키가 계정에서 삭제되었습니다.",
+                    Some(format!("<strong>{}</strong>", html_escape(nickname))),
+                ),
+                SecurityNotice::EmailChanged(new_email) if ko => (
+                    format!("{site}: 이메일 주소가 변경됩니다"),
+                    "새 이메일 주소",
+                    "계정의 이메일 주소가 다음 주소로 변경됩니다.",
+                    Some(format!(
+                        "<strong>{}</strong></p><p>직접 바꾸신 것이 아니라면 다른 사람이 계정에 \
+                         접근했을 수 있습니다. 바로 비밀번호를 바꾸시고, 로그인할 수 없다면 \
+                         서버 관리자에게 연락하세요.",
+                        html_escape(new_email)
+                    )),
+                ),
+                SecurityNotice::PasswordChange if ko => (
+                    format!("{site}: 비밀번호가 변경되었습니다"),
+                    "비밀번호 변경됨",
+                    "계정의 비밀번호가 변경되었습니다.",
+                    Some(
+                        "직접 바꾸신 것이 아니라면 다른 사람이 계정에 접근했을 수 있습니다. 바로 \
+                         비밀번호를 바꾸시고, 로그인할 수 없다면 서버 관리자에게 연락하세요."
+                            .into(),
+                    ),
+                ),
                 SecurityNotice::TwoFactorEnabled => (
                     format!("{site}: Two-factor authentication enabled"),
                     "2FA enabled",
@@ -1425,9 +1701,14 @@ impl EmailSender {
             };
         let url = format!("https://{web_domain}/settings");
         let extra = extra.map(|e| format!("<p>{e}</p>")).unwrap_or_default();
+        let settings = if ko {
+            "계정 설정"
+        } else {
+            "Account settings"
+        };
         let body = format!(
             "<h1>{title}</h1><p>{explanation}</p>{extra}\
-             <p><a href=\"{url}\">Account settings</a></p>"
+             <p><a href=\"{url}\">{settings}</a></p>"
         );
         self.send(to, &subject, &body).await
     }
@@ -1439,6 +1720,7 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         suspicious: bool,
         remote_ip: &str,
         browser: &str,
@@ -1448,6 +1730,36 @@ impl EmailSender {
         // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
+        let time = crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, locale);
+        if locale.starts_with("ko") {
+            let (subject, title, explanation, details, further) = if suspicious {
+                (
+                    "새로운 IP 주소에서 계정에 로그인했습니다",
+                    "새로운 로그인",
+                    "새로운 IP 주소에서 회원님의 계정에 로그인한 것을 확인했습니다.",
+                    "로그인 정보는 다음과 같습니다.",
+                    "바꾸고 2단계 인증을 켜서 계정을 안전하게 지키세요.",
+                )
+            } else {
+                (
+                    "2단계 인증 실패",
+                    "2단계 인증에 실패했습니다",
+                    "누군가 회원님의 계정에 로그인하려 했지만 2단계 인증을 통과하지 못했습니다.",
+                    "로그인 시도 정보는 다음과 같습니다.",
+                    "바꾸세요. 비밀번호가 유출되었을 수 있습니다.",
+                )
+            };
+            let url = format!("https://{web_domain}/account/password");
+            let body = format!(
+                "<h1>{title}</h1><p>{explanation}</p><p>{details}</p>\
+                 <p><strong>IP:</strong> {}<br><strong>브라우저:</strong> {}<br>\
+                 <strong>날짜:</strong> {time}</p>\
+                 <p>본인이 아니라면 지금 바로 <a href=\"{url}\">비밀번호</a>를 {further}</p>",
+                html_escape(remote_ip),
+                html_escape(browser),
+            );
+            return self.send(to, subject, &body).await;
+        }
         let (subject, title, explanation, details, further) = if suspicious {
             (
                 "Your account has been accessed from a new IP address",
@@ -1470,12 +1782,11 @@ impl EmailSender {
         let body = format!(
             "<h1>{title}</h1><p>{explanation}</p><p>{details}</p>\
              <p><strong>IP:</strong> {}<br><strong>Browser:</strong> {}<br>\
-             <strong>Date:</strong> {}</p>\
+             <strong>Date:</strong> {time}</p>\
              <p>If this wasn't you, we recommend that you \
              <a href=\"{url}\">change your password</a> {further}</p>",
             html_escape(remote_ip),
             html_escape(browser),
-            crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, "en"),
         );
         self.send(to, subject, &body).await
     }
@@ -1486,6 +1797,7 @@ impl EmailSender {
         &self,
         to: &str,
         instance: &crate::config::InstanceConfig,
+        locale: &str,
         code: &str,
         remote_ip: &str,
         browser: &str,
@@ -1496,6 +1808,24 @@ impl EmailSender {
         // links are on `WEB_DOMAIN`.
         let web_domain = instance.web_domain();
         let url = format!("https://{web_domain}/account/password");
+        let time = crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, locale);
+        if locale.starts_with("ko") {
+            let body = format!(
+                "<h1>로그인 시도</h1>\
+                 <p>오랫동안 사용하지 않은 계정에 로그인하려는 시도가 있었습니다. 본인이라면 \
+                 로그인 확인 화면에 아래 보안 코드를 입력하세요.</p>\
+                 <p><strong>{}</strong></p>\
+                 <p>로그인 시도 정보는 다음과 같습니다.</p>\
+                 <p><strong>IP:</strong> {}<br><strong>브라우저:</strong> {}<br>\
+                 <strong>날짜:</strong> {time}</p>\
+                 <p>본인이 아니라면 지금 바로 <a href=\"{url}\">비밀번호</a>를 바꾸고 2단계 \
+                 인증을 켜서 계정을 안전하게 지키세요.</p>",
+                html_escape(code),
+                html_escape(remote_ip),
+                html_escape(browser),
+            );
+            return self.send(to, "로그인 시도를 확인해 주세요", &body).await;
+        }
         let body = format!(
             "<h1>Sign in attempt</h1>\
              <p>We detected an attempt to sign in to your account after a long time of \
@@ -1504,14 +1834,13 @@ impl EmailSender {
              <p><strong>{}</strong></p>\
              <p>Here are details of the attempt:</p>\
              <p><strong>IP:</strong> {}<br><strong>Browser:</strong> {}<br>\
-             <strong>Date:</strong> {}</p>\
+             <strong>Date:</strong> {time}</p>\
              <p>If this wasn't you, we recommend that you \
              <a href=\"{url}\">change your password</a> immediately and enable two-factor \
              authentication to keep your account secure.</p>",
             html_escape(code),
             html_escape(remote_ip),
             html_escape(browser),
-            crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, "en"),
         );
         self.send(to, "Please confirm attempted sign in", &body)
             .await
@@ -1704,6 +2033,8 @@ pub struct PendingAccount {
 /// when it is sent.
 #[derive(Debug, Clone, Default)]
 pub struct WelcomeMail {
+    /// The language it is written in.
+    pub locale: String,
     /// `@instance`: the local domain, the server's name.
     pub domain: String,
     /// The web domain the mail's links are on.
@@ -2235,14 +2566,122 @@ mod smtp_tests {
                 .await
                 .unwrap();
         }
-        sender.send_two_factor_disabled(to, &x).await.unwrap();
-        sender
-            .send_security_notice(to, &x, SecurityNotice::PasswordChange)
-            .await
-            .unwrap();
+        for locale in ["en", "ko"] {
+            sender
+                .send_two_factor_disabled(to, &x, locale)
+                .await
+                .unwrap();
+            sender
+                .send_security_notice(to, &x, locale, SecurityNotice::PasswordChange)
+                .await
+                .unwrap();
+        }
         for mail in sender.sent() {
             assert!(mail.subject.starts_with("나루 소셜: "), "{}", mail.subject);
             assert!(!mail.html.contains("Eunha"), "{}", mail.html);
+        }
+    }
+
+    /// Every mail a member gets about their account is in Korean for one who
+    /// reads Korean, with no English left in it.
+    #[tokio::test]
+    async fn member_mail_is_in_korean_for_korean_members() {
+        let sender = capturing();
+        let x = instance("domain = \"example.com\"");
+        let to = "a@example.com";
+        let now = chrono::DateTime::UNIX_EPOCH;
+        for notice in [
+            SecurityNotice::TwoFactorEnabled,
+            SecurityNotice::TwoFactorRecoveryCodesChanged,
+            SecurityNotice::WebauthnEnabled,
+            SecurityNotice::WebauthnDisabled,
+            SecurityNotice::WebauthnCredentialAdded("키"),
+            SecurityNotice::WebauthnCredentialDeleted("키"),
+            SecurityNotice::PasswordChange,
+            SecurityNotice::EmailChanged("b@example.com"),
+        ] {
+            sender
+                .send_security_notice(to, &x, "ko", notice)
+                .await
+                .unwrap();
+        }
+        sender.send_two_factor_disabled(to, &x, "ko").await.unwrap();
+        sender.send_backup_ready(to, &x, "ko", 7).await.unwrap();
+        sender
+            .send_announcement_published(to, &x, "ko", "<p>안녕하세요</p>")
+            .await
+            .unwrap();
+        sender
+            .send_terms_of_service_changed(to, &x, "ko", "2027년 1월 1일", "https://x.test/", "")
+            .await
+            .unwrap();
+        for yes in [true, false] {
+            sender
+                .send_appeal_decided(to, &x, "ko", yes, now.naive_utc(), now.naive_utc(), None)
+                .await
+                .unwrap();
+            sender
+                .send_sign_in_alert(to, &x, "ko", yes, "192.0.2.1", "", now, None)
+                .await
+                .unwrap();
+        }
+        sender
+            .send_sign_in_token(to, &x, "ko", "123456", "192.0.2.1", "", now, None)
+            .await
+            .unwrap();
+        for action in [
+            "delete_statuses",
+            "disable",
+            "mark_statuses_as_sensitive",
+            "sensitive",
+            "silence",
+            "suspend",
+            "none",
+        ] {
+            sender
+                .send_warning(
+                    to,
+                    "@a@example.com",
+                    &x,
+                    "ko",
+                    action,
+                    "",
+                    Some(("violation", &[])),
+                    &["https://example.com/@a/1".into()],
+                )
+                .await
+                .unwrap();
+        }
+        sender
+            .send_welcome(
+                to,
+                &WelcomeMail {
+                    locale: "ko".into(),
+                    domain: "example.com".into(),
+                    web_domain: "example.com".into(),
+                    username: "a".into(),
+                    has_profile: false,
+                    has_follows: false,
+                    has_statuses: false,
+                    suggestions: vec![("나루".into(), "naru".into())],
+                    tags: vec![("나루".into(), 1)],
+                },
+            )
+            .await
+            .unwrap();
+        let english = [
+            "you", "your", "the", "account", "sign", "follow", "posts", "reason", "date",
+        ];
+        let sent = sender.sent();
+        assert_eq!(sent.len(), 25);
+        for mail in sent {
+            let hangul = |c: char| ('가'..='힣').contains(&c);
+            assert!(mail.subject.contains(hangul), "{}", mail.subject);
+            let words = format!("{} {}", mail.subject, mail.text);
+            let left = words
+                .split_whitespace()
+                .find(|w| english.contains(&w.to_lowercase().trim_end_matches([':', '.', ','])));
+            assert_eq!(left, None, "{words}");
         }
     }
 

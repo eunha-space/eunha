@@ -1,21 +1,10 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email FROM users WHERE account_id = $1",
+  "query": "SELECT u.email, u.locale FROM users u JOIN accounts a ON a.id = u.account_id\n           WHERE u.confirmed_at IS NOT NULL AND a.suspended_at IS NULL\n           ORDER BY u.id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "id"
-          }
-        }
-      },
-      {
-        "ordinal": 1,
         "name": "email",
         "type_info": "Varchar",
         "origin": {
@@ -24,17 +13,26 @@
             "name": "email"
           }
         }
+      },
+      {
+        "ordinal": 1,
+        "name": "locale",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "locale"
+          }
+        }
       }
     ],
     "parameters": {
-      "Left": [
-        "Int8"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
-      false
+      true
     ]
   },
-  "hash": "c4179c4c71e8b0089b64f798ce2fdcd83a526f10de4681a80294b783bc52a615"
+  "hash": "262a3815b5c2c2076168e291c86f4851e991492ad809a675bdd0b454c80759d6"
 }

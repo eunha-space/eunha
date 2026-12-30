@@ -14,7 +14,7 @@ use crate::{
         role::{self, flag},
     },
     site::announcements::mail::{
-        find, mail, AdminAnnouncement, DistributeAnnouncementNotificationWorker, Row,
+        find, mail, AdminAnnouncement, DistributeAnnouncementNotificationWorker, Recipient, Row,
     },
     state::AppState,
 };
@@ -377,8 +377,9 @@ pub async fn test_admin_announcement(
     Path(id): Path<i64>,
 ) -> AppResult<Json<serde_json::Value>> {
     let row = authorize_distribute(&state, &auth, "admin:write", id).await?;
-    let user = sqlx::query_scalar!(
-        "SELECT email FROM users WHERE account_id = $1",
+    let user = sqlx::query_as!(
+        Recipient,
+        "SELECT email, locale FROM users WHERE account_id = $1",
         auth.account_id
     )
     .fetch_one(&state.db)

@@ -51,6 +51,7 @@ impl Default for AccountAction {
 pub(super) struct UserRow {
     pub(super) id: i64,
     pub(super) email: String,
+    pub(super) locale: Option<String>,
 }
 
 /// `Admin::AccountAction#save!`, by `actor_id` on `target`.
@@ -108,7 +109,7 @@ pub async fn save(
     let target_role = role::of_account(&state.db, target.id).await?;
     let user = sqlx::query_as!(
         UserRow,
-        "SELECT id, email FROM users WHERE account_id = $1",
+        "SELECT id, email, locale FROM users WHERE account_id = $1",
         target.id,
     )
     .fetch_optional(&state.db)
@@ -398,12 +399,13 @@ pub(super) async fn notify(
     let email = state.mailer().await;
     let to = user.email.clone();
     let domain = state.instance.clone();
+    let locale = domain.mail_locale(user.locale.as_deref());
     let kind = kind.to_owned();
     let category = category.map(str::to_owned);
     {
         let reason = category.as_deref().map(|c| (c, rules.as_slice()));
         if let Err(error) = email
-            .send_warning(&to, &acct, &domain, &kind, &text, reason, &cited)
+            .send_warning(&to, &acct, &domain, locale, &kind, &text, reason, &cited)
             .await
         {
             tracing::warn!(%error, "could not send a moderation warning email");

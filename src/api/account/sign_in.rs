@@ -251,11 +251,13 @@ async fn prompt_for_sign_in_token(
         let remote_ip = ip.map(|ip| ip.to_string()).unwrap_or_default();
         let browser = crate::auth::browser_detection::describe(user_agent.unwrap_or(""));
         let time_zone = user.time_zone.clone();
+        let locale = domain.mail_locale(user.locale.as_deref()).to_owned();
         crate::tenants::spawn(async move {
             if let Err(error) = email
                 .send_sign_in_token(
                     &to,
                     &domain,
+                    &locale,
                     &code,
                     &remote_ip,
                     &browser,
@@ -633,11 +635,13 @@ async fn on_authentication_success(
         let ip = ip.map(|ip| ip.to_string()).unwrap_or_default();
         let browser = crate::auth::browser_detection::describe(user_agent.unwrap_or(""));
         let time_zone = user.time_zone.clone();
+        let locale = domain.mail_locale(user.locale.as_deref()).to_owned();
         {
             if let Err(error) = email
                 .send_sign_in_alert(
                     &to,
                     &domain,
+                    &locale,
                     true,
                     &ip,
                     &browser,

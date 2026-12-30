@@ -952,15 +952,11 @@ pub async fn send_reset_password_instructions(
     let web_domain = state.instance.web_domain();
     let url = format!("https://{web_domain}/auth/password/edit?reset_password_token={token}");
     let code_url = format!("https://{web_domain}/auth/password/code");
-    // `@resource.locale.presence || I18n.default_locale`.
-    let locale = user
-        .locale
-        .filter(|l| !l.trim().is_empty())
-        .unwrap_or_else(|| state.instance.default_locale().into());
+    let locale = state.instance.mail_locale(user.locale.as_deref());
     if let Err(error) = state
         .mailer()
         .await
-        .send_password_reset(&user.email, &user.username, &code, &url, &code_url, &locale)
+        .send_password_reset(&user.email, &user.username, &code, &url, &code_url, locale)
         .await
     {
         tracing::error!(%error, "failed to send password reset email");
@@ -1113,16 +1109,12 @@ pub async fn send_confirmation_instructions(
         &user.to,
     )
     .await?;
-    // `@resource.locale.presence || I18n.default_locale`.
-    let locale = user
-        .locale
-        .filter(|l| !l.trim().is_empty())
-        .unwrap_or_else(|| state.instance.default_locale().into());
+    let locale = state.instance.mail_locale(user.locale.as_deref());
     let domain = &state.instance;
     let email = state.mailer().await;
     let sent = if user.reconfirming {
         email
-            .send_reconfirmation_instructions(&user.to, domain, &code, &url, &code_url, &locale)
+            .send_reconfirmation_instructions(&user.to, domain, &code, &url, &code_url, locale)
             .await
     } else {
         email
@@ -1133,7 +1125,7 @@ pub async fn send_confirmation_instructions(
                 &code,
                 &url,
                 &code_url,
-                &locale,
+                locale,
             )
             .await
     };
@@ -1721,7 +1713,7 @@ pub async fn send_welcome(state: &crate::state::AppState, user_id: i64) -> Resul
         return Ok(());
     }
     let Some(user) = sqlx::query!(
-        r#"SELECT u.email, a.id AS account_id, a.username, a.memorial,
+        r#"SELECT u.email, u.locale, a.id AS account_id, a.username, a.memorial,
                   (a.display_name <> '' OR a.note <> ''
                    OR COALESCE(a.avatar_file_name, '') <> '') AS "has_profile!",
                   EXISTS (SELECT 1 FROM follows f WHERE f.account_id = a.id) AS "has_follows!",
@@ -1782,6 +1774,10 @@ pub async fn send_welcome(state: &crate::state::AppState, user_id: i64) -> Resul
         tags.push((tag.name, people));
     }
     let mail = crate::email::WelcomeMail {
+        locale: state
+            .instance
+            .mail_locale(user.locale.as_deref())
+            .to_owned(),
         domain: state.instance.local_domain.clone(),
         web_domain: state.instance.web_domain().to_owned(),
         username: user.username,

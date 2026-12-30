@@ -1272,6 +1272,11 @@ as `AdminMailer`'s templates are; every other mail is `multipart/alternative`,
 its text beside its HTML. The text is made from the HTML, and the wording is
 Eunha's own, in English and Korean, rather than Mastodon's translations.
 
+Mail to a member is in the language of their account (`locale`, see
+[preferences](./accounts.md)), or the instance's `default_locale` when they
+have none: Korean for `ko`, and English for every other. What the staff are
+told is in English.
+
 Mail to members names the site, never Eunha. It comes from the site's title
 (**Server name**, `site_title`), which also starts the subject of account and
 security mail, as in “Naru: Password changed”. While the title is blank or not

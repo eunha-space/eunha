@@ -396,8 +396,15 @@ pub async fn flag_for_interstitial(db: &PgPool, tos: &TermsOfService) -> AppResu
     .rows_affected())
 }
 
-/// `UserMailer#terms_of_service_changed` to one user.
-pub async fn send_changed_email(state: &AppState, to: &str, tos: &TermsOfService) {
+/// `UserMailer#terms_of_service_changed` to one user, whose `users.locale` is
+/// `locale`.
+pub async fn send_changed_email(
+    state: &AppState,
+    to: &str,
+    locale: Option<&str>,
+    tos: &TermsOfService,
+) {
+    let locale = state.instance.mail_locale(locale);
     let domain = &state.instance.web_domain();
     let date = tos.usable_effective_date();
     let url = match tos.effective_date {
@@ -411,7 +418,14 @@ pub async fn send_changed_email(state: &AppState, to: &str, tos: &TermsOfService
         .send_terms_of_service_changed(
             to,
             &state.instance,
-            &date.format("%b %d, %Y").to_string(),
+            locale,
+            &date
+                .format(if locale.starts_with("ko") {
+                    "%Y년 %-m월 %-d일"
+                } else {
+                    "%b %d, %Y"
+                })
+                .to_string(),
             &url,
             &changelog,
         )
@@ -460,7 +474,7 @@ impl crate::jobs::Job for DistributeNotificationWorker {
             .await
             .map_err(|e| anyhow::anyhow!("{e:?}"))?
         {
-            send_changed_email(state, &recipient.email, &tos).await;
+            send_changed_email(state, &recipient.email, recipient.locale.as_deref(), &tos).await;
         }
         Ok(())
     }

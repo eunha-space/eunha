@@ -375,7 +375,7 @@ pub async fn save(
     if action.send_email_notification && target.is_local() {
         let user = sqlx::query_as!(
             super::account_action::UserRow,
-            "SELECT id, email FROM users WHERE account_id = $1",
+            "SELECT id, email, locale FROM users WHERE account_id = $1",
             target.id,
         )
         .fetch_optional(&state.db)

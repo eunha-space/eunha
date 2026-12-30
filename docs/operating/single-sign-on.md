@@ -113,6 +113,9 @@ makes it, and linked:
     when the account is made: it is the person's own afterwards, and a later
     sign-in leaves it as they set it. The avatar is not taken from
     `picture`.
+ -  Its language, which its mail is written in, is the one picked on the
+    account pages, or else the one the browser asks for. A later sign-in
+    fills it in for an account that has none, and never changes one it has.
  -  It has no password. It is approved unless a block asks for review,
     whatever the registrations mode, and it is refused when the address is
     taken or the instance is over its user allowance.

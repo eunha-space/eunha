@@ -283,6 +283,7 @@ async fn sign_in_with(
             urlencoding::encode(&query["state"])
         )))
         .header("host", &ctx.api.host)
+        .header("accept-language", "ko-KR,ko;q=0.9,en;q=0.8")
         .header(
             "cookie",
             match callback_session {
@@ -293,6 +294,37 @@ async fn sign_in_with(
         .send()
         .await
         .unwrap()
+}
+
+/// Mail is in `users.locale`, which a sign-up through the provider takes from
+/// the browser, and a sign-in fills in where there is none.
+#[tokio::test]
+async fn test_signing_in_keeps_the_browsers_language() {
+    let provider = spawn_provider().await;
+    let ctx = context("oidc-locale", &provider, true).await;
+    let claims = serde_json::json!({
+        "sub": "0190f3a2-uuid",
+        "preferred_username": "my-site",
+        "email": "me@example.com",
+        "email_verified": true,
+    });
+    for (saved, kept) in [(None, "ko"), (Some(""), "ko"), (Some("en"), "en")] {
+        if let Some(saved) = saved {
+            sqlx::query("UPDATE users SET locale = $1 WHERE email = 'me@example.com'")
+                .bind(saved)
+                .execute(&ctx.db)
+                .await
+                .unwrap();
+        }
+        let response = sign_in(&ctx, &provider, claims.clone()).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let locale: Option<String> =
+            sqlx::query_scalar("SELECT locale FROM users WHERE email = 'me@example.com'")
+                .fetch_one(&ctx.db)
+                .await
+                .unwrap();
+        assert_eq!(locale.as_deref(), Some(kept), "with {saved:?} saved");
+    }
 }
 
 #[tokio::test]

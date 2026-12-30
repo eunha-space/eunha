@@ -479,17 +479,21 @@ pub async fn callback(
         Some(id) if super::signed_in_user(&headers, &state).await == Some(id) => Some(id),
         _ => None,
     };
-    let user_id = match find_for_oidc(&state, &identity, signed_in, ip).await {
-        Ok(user_id) => user_id,
-        Err(failure) => {
-            tracing::info!(
-                ?failure,
-                "a sign-in through the OpenID Connect provider failed"
-            );
-            return fail(failure).await;
-        }
-    };
+    let user_id =
+        match find_for_oidc(&state, &identity, signed_in, ip, browser_locale(&headers)).await {
+            Ok(user_id) => user_id,
+            Err(failure) => {
+                tracing::info!(
+                    ?failure,
+                    "a sign-in through the OpenID Connect provider failed"
+                );
+                return fail(failure).await;
+            }
+        };
 
+    if let Some(locale) = browser_locale(&headers) {
+        record_locale(&state, user_id, locale).await;
+    }
     // `record_login_activity`.
     record_login(&state, user_id, ip, user_agent.as_deref()).await;
     // `after_sign_in_path_for`: where the browser was going, or `root_path`,
@@ -621,6 +625,7 @@ pub async fn find_for_oidc(
     identity: &Identity,
     signed_in: Option<i64>,
     ip: Option<std::net::IpAddr>,
+    locale: Option<&str>,
 ) -> Result<i64, Failure> {
     // `signed_in_resource`: the identity joins the signed-in user's account,
     // unless another account has it, or the signed-in account has one of this
@@ -675,7 +680,7 @@ pub async fn find_for_oidc(
     })?;
 
     let linked = match (linked, signed_in) {
-        (None, None) => return create_for_oidc(state, identity, ip).await,
+        (None, None) => return create_for_oidc(state, identity, ip, locale).await,
         // The identity's account is remote: the signed-in user stays signed
         // in, and is not renamed.
         (None, Some(user_id)) => return Ok(user_id),
@@ -819,6 +824,7 @@ async fn create_for_oidc(
     state: &AppState,
     identity: &Identity,
     ip: Option<std::net::IpAddr>,
+    locale: Option<&str>,
 ) -> Result<i64, Failure> {
     if !state.growth_limits.registrations() {
         return Err(Failure::OverAllowance);
@@ -930,7 +936,7 @@ async fn create_for_oidc(
             approved,
             disabled: false,
             invite_id: None,
-            locale: None,
+            locale,
             app_id: None,
             sign_up_ip: ip,
             invite_request: None,
@@ -983,6 +989,36 @@ async fn create_for_oidc(
         }
     }
     Ok(created.user_id)
+}
+
+/// The language picked on the account pages, or else the one the browser asks
+/// for.
+fn browser_locale(headers: &HeaderMap) -> Option<&'static str> {
+    Locale::chosen(None, headers)
+        .map(Locale::as_str)
+        .or_else(|| {
+            headers
+                .get(header::ACCEPT_LANGUAGE)
+                .and_then(|v| v.to_str().ok())
+                .and_then(crate::i18n::languages::accept_language_locale)
+        })
+}
+
+/// Keeps the browser's language as the user's, unless they have one: an
+/// account made before sign-ups through the provider kept it has none, and its
+/// mail would be in the instance's default language, whatever they read.
+async fn record_locale(state: &AppState, user_id: i64, locale: &str) {
+    if let Err(error) = sqlx::query!(
+        "UPDATE users SET locale = $2, updated_at = now()
+         WHERE id = $1 AND COALESCE(locale, '') = ''",
+        user_id,
+        locale,
+    )
+    .execute(&state.db)
+    .await
+    {
+        tracing::warn!(%error, "could not record a user's language");
+    }
 }
 
 /// `login_activities.create(authentication_method: :omniauth, provider:)`.

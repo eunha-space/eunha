@@ -79,11 +79,18 @@ pub(crate) async fn find(state: &AppState, id: i64) -> AppResult<Row> {
     .ok_or(AppError::NotFound)
 }
 
+/// Whom an announcement is mailed to.
+pub(crate) struct Recipient {
+    pub(crate) email: String,
+    pub(crate) locale: Option<String>,
+}
+
 /// `Announcement#scope_for_notification`: confirmed users whose account is
 /// not suspended.
-pub(crate) async fn recipients(state: &AppState) -> AppResult<Vec<String>> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT u.email FROM users u JOIN accounts a ON a.id = u.account_id
+pub(crate) async fn recipients(state: &AppState) -> AppResult<Vec<Recipient>> {
+    Ok(sqlx::query_as!(
+        Recipient,
+        r#"SELECT u.email, u.locale FROM users u JOIN accounts a ON a.id = u.account_id
            WHERE u.confirmed_at IS NOT NULL AND a.suspended_at IS NULL
            ORDER BY u.id"#
     )
@@ -91,12 +98,13 @@ pub(crate) async fn recipients(state: &AppState) -> AppResult<Vec<String>> {
     .await?)
 }
 
-pub(crate) async fn mail(state: &AppState, to: &str, text: &str) {
+pub(crate) async fn mail(state: &AppState, to: &Recipient, text: &str) {
+    let locale = state.instance.mail_locale(to.locale.as_deref());
     let text = crate::entities::formatting::linkify(state, text).await;
     if let Err(error) = state
         .mailer()
         .await
-        .send_announcement_published(to, &state.instance, &text)
+        .send_announcement_published(&to.email, &state.instance, locale, &text)
         .await
     {
         tracing::warn!(%error, "could not mail an announcement");
@@ -120,11 +128,11 @@ impl crate::jobs::Job for DistributeAnnouncementNotificationWorker {
             Err(AppError::NotFound) => return Ok(()),
             Err(error) => return Err(anyhow::anyhow!("{error:?}")),
         };
-        for email in recipients(state)
+        for recipient in recipients(state)
             .await
             .map_err(|e| anyhow::anyhow!("{e:?}"))?
         {
-            mail(state, &email, &row.text).await;
+            mail(state, &recipient, &row.text).await;
         }
         Ok(())
     }

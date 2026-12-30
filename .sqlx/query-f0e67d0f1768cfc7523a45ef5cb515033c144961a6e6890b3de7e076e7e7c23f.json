@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id, u.email, u.otp_required_for_login, u.otp_secret, u.otp_backup_codes,\n                  u.consumed_timestep, u.updated_at, a.memorial, u.time_zone,\n                  (SELECT count(*) FROM webauthn_credentials w WHERE w.user_id = u.id) AS \"webauthn!\",\n                  COALESCE((SELECT r.require_2fa FROM user_roles r WHERE r.id = COALESCE(u.role_id, -99)),\n                           false) AS \"role_requires!\"\n           FROM users u JOIN accounts a ON a.id = u.account_id\n           WHERE u.id = $1",
+  "query": "SELECT u.id, u.email, u.otp_required_for_login, u.otp_secret, u.otp_backup_codes,\n                  u.consumed_timestep, u.updated_at, a.memorial, u.time_zone, u.locale,\n                  (SELECT count(*) FROM webauthn_credentials w WHERE w.user_id = u.id) AS \"webauthn!\",\n                  COALESCE((SELECT r.require_2fa FROM user_roles r WHERE r.id = COALESCE(u.role_id, -99)),\n                           false) AS \"role_requires!\"\n           FROM users u JOIN accounts a ON a.id = u.account_id\n           WHERE u.id = $1",
   "describe": {
     "columns": [
       {
@@ -104,12 +104,23 @@
       },
       {
         "ordinal": 9,
+        "name": "locale",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
         "name": "webauthn!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "role_requires!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -130,9 +141,10 @@
       false,
       false,
       true,
+      true,
       null,
       null
     ]
   },
-  "hash": "a655f8f14eb7dac254adf16634f4751dc4f6c9f391b93fca7928e3e965bc17cf"
+  "hash": "f0e67d0f1768cfc7523a45ef5cb515033c144961a6e6890b3de7e076e7e7c23f"
 }

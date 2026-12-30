@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.user_id, u.account_id AS \"account_id?\", u.email AS \"email?\",\n                  (u.confirmed_at IS NOT NULL AND u.approved AND NOT u.disabled) AS \"active?\"\n           FROM backups b LEFT JOIN users u ON u.id = b.user_id\n           WHERE b.id = $1",
+  "query": "SELECT b.user_id, u.account_id AS \"account_id?\", u.email AS \"email?\",\n                  u.locale AS \"locale?\",\n                  (u.confirmed_at IS NOT NULL AND u.approved AND NOT u.disabled) AS \"active?\"\n           FROM backups b LEFT JOIN users u ON u.id = b.user_id\n           WHERE b.id = $1",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "locale?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "active?",
         "type_info": "Bool",
         "origin": "Expression"
@@ -52,8 +63,9 @@
       true,
       true,
       true,
+      true,
       null
     ]
   },
-  "hash": "53df4206ffd795317df25e24608eb212799d3d4f80d04a11b1f106f4334b91a3"
+  "hash": "2776b9888948b9a7b5f7d334f5212a91537aac3c23a15be0cab598776129e12a"
 }

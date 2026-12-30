@@ -330,6 +330,7 @@ pub async fn work_once(state: &AppState, worker: &str) -> AppResult<bool> {
 async fn perform(state: &AppState, backup_id: i64) -> AppResult<()> {
     let backup = sqlx::query!(
         r#"SELECT b.user_id, u.account_id AS "account_id?", u.email AS "email?",
+                  u.locale AS "locale?",
                   (u.confirmed_at IS NOT NULL AND u.approved AND NOT u.disabled) AS "active?"
            FROM backups b LEFT JOIN users u ON u.id = b.user_id
            WHERE b.id = $1"#,
@@ -366,8 +367,12 @@ async fn perform(state: &AppState, backup_id: i64) -> AppResult<()> {
         if let Some(email) = backup.email {
             let sender = state.mailer().await;
             let domain = state.instance.clone();
+            let locale = domain.mail_locale(backup.locale.as_deref());
             {
-                if let Err(error) = sender.send_backup_ready(&email, &domain, backup_id).await {
+                if let Err(error) = sender
+                    .send_backup_ready(&email, &domain, locale, backup_id)
+                    .await
+                {
                     tracing::warn!(%error, "could not send an archive-ready email");
                 }
             }

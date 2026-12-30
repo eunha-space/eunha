@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email, (confirmed_at IS NOT NULL) AS \"confirmed!\", approved,\n                  disabled\n           FROM users WHERE account_id = $1",
+  "query": "SELECT id, email, locale FROM users WHERE account_id = $1",
   "describe": {
     "columns": [
       {
@@ -27,29 +27,12 @@
       },
       {
         "ordinal": 2,
-        "name": "confirmed!",
-        "type_info": "Bool",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 3,
-        "name": "approved",
-        "type_info": "Bool",
+        "name": "locale",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "approved"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
-        "name": "disabled",
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "disabled"
+            "name": "locale"
           }
         }
       }
@@ -62,10 +45,8 @@
     "nullable": [
       false,
       false,
-      null,
-      false,
-      false
+      true
     ]
   },
-  "hash": "155699ef9dbad6444af2a1e476a284592f07d5bfdb43dca61578408f0585ae33"
+  "hash": "76556b4d05f3b4b4718d560fa6a26c02541700bf1854e1bb818ad1d153a0ad40"
 }

@@ -980,6 +980,14 @@ impl InstanceConfig {
             .unwrap_or("en")
     }
 
+    /// `@resource.locale.presence || I18n.default_locale`: the language mail
+    /// to a user whose `users.locale` is `locale` is written in.
+    pub fn mail_locale<'a>(&self, locale: Option<&'a str>) -> &'a str {
+        locale
+            .filter(|l| !l.trim().is_empty())
+            .unwrap_or_else(|| self.default_locale())
+    }
+
     /// `Announcement#reactions_allowed`.
     pub fn announcement_reactions_allowed(&self) -> bool {
         !self.disable_announcement_reactions

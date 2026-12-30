@@ -1810,6 +1810,26 @@ since = "4.7.2"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "oidc-keeps-the-browsers-language"
+kind = "behaviour"
+summary = "An account made by single sign-on gets the browser's language"
+mastodon = """
+`User.create_for_auth` leaves `users.locale` empty, so the user's mail is in \
+`I18n.default_locale` until they save a language in their preferences."""
+eunha = """
+Saves the language picked on the account pages, or else the one the browser \
+asks for, when a sign-in through the provider makes an account, and when one \
+signs in to an account that has no language. A language already saved is \
+never changed."""
+why = """
+Nobody going through a sign-on provider is asked for a language here. On an \
+instance whose default is English, a Korean member would get their security \
+mail in English while the site they see is in Korean."""
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "mail-names-the-site"
 kind = "behaviour"
 summary = "Mail is from the site by its title, not from the software"

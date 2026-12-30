@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.email, a.id AS account_id, a.username, a.memorial,\n                  (a.display_name <> '' OR a.note <> ''\n                   OR COALESCE(a.avatar_file_name, '') <> '') AS \"has_profile!\",\n                  EXISTS (SELECT 1 FROM follows f WHERE f.account_id = a.id) AS \"has_follows!\",\n                  EXISTS (SELECT 1 FROM statuses s WHERE s.account_id = a.id) AS \"has_statuses!\"\n           FROM users u JOIN accounts a ON a.id = u.account_id\n           WHERE u.id = $1",
+  "query": "SELECT u.email, u.locale, a.id AS account_id, a.username, a.memorial,\n                  (a.display_name <> '' OR a.note <> ''\n                   OR COALESCE(a.avatar_file_name, '') <> '') AS \"has_profile!\",\n                  EXISTS (SELECT 1 FROM follows f WHERE f.account_id = a.id) AS \"has_follows!\",\n                  EXISTS (SELECT 1 FROM statuses s WHERE s.account_id = a.id) AS \"has_statuses!\"\n           FROM users u JOIN accounts a ON a.id = u.account_id\n           WHERE u.id = $1",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "locale",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "account_id",
         "type_info": "Int8",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "username",
         "type_info": "Varchar",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "memorial",
         "type_info": "Bool",
         "origin": {
@@ -48,19 +59,19 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "has_profile!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "has_follows!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "has_statuses!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -73,6 +84,7 @@
     },
     "nullable": [
       false,
+      true,
       false,
       false,
       false,
@@ -81,5 +93,5 @@
       null
     ]
   },
-  "hash": "808f2ad7c8b5f6f9aad9eee64329992ea68fe968ef1adbe8d1209c61a5a5dceb"
+  "hash": "48bb003525cbc05b93a9b963de4ac0c612cac73ba47f9b56b55e0eedd3c402b6"
 }

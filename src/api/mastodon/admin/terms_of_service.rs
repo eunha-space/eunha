@@ -310,13 +310,13 @@ pub async fn test_admin_terms_of_service(
     Path(id): Path<i64>,
 ) -> AppResult<Json<serde_json::Value>> {
     let t = authorize_distribute(&state, &auth, "admin:write", id).await?;
-    let email = sqlx::query_scalar!(
-        "SELECT email FROM users WHERE account_id = $1",
+    let user = sqlx::query!(
+        "SELECT email, locale FROM users WHERE account_id = $1",
         auth.account_id
     )
     .fetch_one(&state.db)
     .await?;
-    tos::send_changed_email(&state, &email, &t).await;
+    tos::send_changed_email(&state, &user.email, user.locale.as_deref(), &t).await;
     Ok(Json(serde_json::json!({})))
 }
 

@@ -173,6 +173,8 @@ pub struct UserTwoFactor {
     pub memorial: bool,
     /// `users.time_zone`, which the times in its mail are written in.
     pub time_zone: Option<String>,
+    /// `users.locale`, which its mail is written in.
+    pub locale: Option<String>,
 }
 
 impl UserTwoFactor {
@@ -201,7 +203,7 @@ impl UserTwoFactor {
 pub async fn load(db: &PgPool, user_id: i64) -> sqlx::Result<Option<UserTwoFactor>> {
     let row = sqlx::query!(
         r#"SELECT u.id, u.email, u.otp_required_for_login, u.otp_secret, u.otp_backup_codes,
-                  u.consumed_timestep, u.updated_at, a.memorial, u.time_zone,
+                  u.consumed_timestep, u.updated_at, a.memorial, u.time_zone, u.locale,
                   (SELECT count(*) FROM webauthn_credentials w WHERE w.user_id = u.id) AS "webauthn!",
                   COALESCE((SELECT r.require_2fa FROM user_roles r WHERE r.id = COALESCE(u.role_id, -99)),
                            false) AS "role_requires!"
@@ -223,6 +225,7 @@ pub async fn load(db: &PgPool, user_id: i64) -> sqlx::Result<Option<UserTwoFacto
         role_requires: r.role_requires,
         memorial: r.memorial,
         time_zone: r.time_zone,
+        locale: r.locale,
     }))
 }
 
@@ -484,11 +487,16 @@ pub async fn notify_now(state: &AppState, user: &UserTwoFactor, notice: NoticeKi
     }
     let email = state.mailer().await;
     let domain = &state.instance;
+    let locale = domain.mail_locale(user.locale.as_deref());
     let result = match &notice {
-        NoticeKind::TwoFactorDisabled => email.send_two_factor_disabled(&user.email, domain).await,
+        NoticeKind::TwoFactorDisabled => {
+            email
+                .send_two_factor_disabled(&user.email, domain, locale)
+                .await
+        }
         NoticeKind::Security(kind) => {
             email
-                .send_security_notice(&user.email, domain, kind.as_notice())
+                .send_security_notice(&user.email, domain, locale, kind.as_notice())
                 .await
         }
     };
@@ -607,11 +615,13 @@ pub async fn notify_failed_second_factor(
     let ip = ip.map(|ip| ip.to_string()).unwrap_or_default();
     let browser = crate::auth::browser_detection::describe(user_agent.unwrap_or(""));
     let time_zone = user.time_zone.clone();
+    let locale = domain.mail_locale(user.locale.as_deref()).to_owned();
     crate::tenants::spawn(async move {
         if let Err(error) = email
             .send_sign_in_alert(
                 &to,
                 &domain,
+                &locale,
                 false,
                 &ip,
                 &browser,
