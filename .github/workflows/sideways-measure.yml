@@ -1,0 +1,38 @@
+# Only on this branch: writes down what reaches past the side of the screen.
+name: Sideways measure
+on:
+  push:
+    branches: [sideways-measure]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [new]
+        browser: [chromium]
+        shard: [1, 2, 3]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - if: matrix.src == 'old'
+        run: git fetch origin main && git checkout origin/main -- frontend/src
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - working-directory: frontend
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - working-directory: frontend
+        run: pnpm exec playwright test mobile-gestures notifications-swipe drawer-swipe --repeat-each=8 --shard=${{ matrix.shard }}/3 --project=${{ matrix.browser }} --workers=4 --reporter=line
