@@ -197,26 +197,43 @@ chat. See [divergences](./divergences.md).
 A group, a chat with two or more other people, can have a name of up to 50
 characters, which Mastodon has nowhere for. The one it is started with is
 everyone's: what the author of its first message called it when they sent it.
-It is kept in `eunha.chat_names` by who is in the chat, and never changes. A
-chat that started without one never gets one for everyone. Anyone in it can call
-it something else in its header, which only they see
-(`eunha.own_chat_names`); emptying that goes back to the name it was started
-with. So the same people have one group, and choosing them again under
-**Create group** with another name renames it for the member alone.
+It is kept in `eunha.chat_names` by who is in the chat. The same people have one
+group, so choosing them again under **Create group** with another name renames
+it for the member alone.
+
+Anyone in a group can rename it in its header, for everyone in it or, with
+**Rename only for me**, for themself. Renaming it for everyone sends a message
+that says so, so that everyone in the chat, whatever they read it with, sees who
+did it. The newest name stands. What each person last renamed the group to is
+kept (`eunha.chat_renames`), and somebody who blocks one of them has the newest
+name of the others. The name stays when the message is deleted. A name of one's
+own (`eunha.own_chat_names`) goes before everyone's until it is emptied, or its
+owner renames the group for everyone.
 
  -  `GET /api/eunha/v1/chats/name` gives the `name` the member sees for the
     chat with exactly `account_ids[]`, or `null`, whether or not it has a
-    message yet. A chat in `GET /api/eunha/v1/chats` has its `name` too.
+    message yet, and as `own` whether only they see it. A chat in
+    `GET /api/eunha/v1/chats` has its `name` too.
  -  `PUT /api/eunha/v1/chats/name` sets the member's own, for `account_ids[]`
     and `name`; a blank `name` takes it off.
+ -  `chat_name`, a parameter of Eunha's on `POST /api/v1/statuses`, renames the
+    group a direct message is sent to for everyone. The post is refused when
+    its text does not have the name in it, when it is not a direct message to
+    two or more others, and when it is scheduled.
 
-Each direct message in a chat started with a name carries that name in its Note,
-as `chatName` (`https://eunha.social/ns#chatName`). Another Eunha server takes
-it from the first message of the chat it has, and no later one changes it. A
-member's own name is never sent. Mastodon and other software leave `chatName`
-out, so people there see an ordinary direct message with everyone's handles. A
-message that mentions somebody this server has yet to fetch does not name the
-chat.
+Each direct message in a group that has a name for everyone carries it in its
+Note, as `chatName` (`https://eunha.social/ns#chatName`). Another Eunha server
+takes it from the first message of the chat it has. The message that renames the
+group has `chatNamedAt` beside it, the time it was renamed, and later ones are
+taken only from such a message, for its author, and only when its text has the
+name in it. Its author is in the chat, having signed a message to it, which is
+all that renaming it takes. When two people rename it at once, every server ends
+with the later of the two; a time still to come counts as the time it arrived. A
+server that never gets the message keeps the older name. A member's own name is
+never sent. Mastodon and other software leave both out, so people there see
+ordinary direct messages with everyone's handles, the one about the name
+included, and cannot rename the group. A message that mentions somebody this
+server has yet to fetch does not name the chat.
 
 A post that replies to nothing but opens with a mention of someone else, such
 as `@alice hello`, is taken for a reply to that account in the timelines, as

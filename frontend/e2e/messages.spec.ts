@@ -373,8 +373,8 @@ test('Escape closes the new message window', async ({ page }) => {
   await expect(page).toHaveURL(/\/messages$/)
 })
 
-// The name a group is started with is everyone's; one given later is the
-// reader's alone. The field says which.
+// The name a group is started with is everyone's. The field says who will see
+// it.
 test('a group is created with a name, and renamed in its heading', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')
@@ -389,7 +389,7 @@ test('a group is created with a name, and renamed in its heading', async ({ page
       given.push(body)
       name = body.name || null
     }
-    return r.fulfill({ json: { name } })
+    return r.fulfill({ json: { name, own: !!name } })
   })
 
   await page.goto('/messages')
@@ -453,21 +453,62 @@ test('the list calls a group by its name', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Hikers/ })).toBeVisible()
 })
 
-test('a group already written in is renamed for the reader alone', async ({ page }) => {
+// Renaming a group already written in is said in it, by a message, unless it is
+// for the reader alone.
+test('a group already written in is renamed for everyone, or for the reader alone', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')
   const last = { ...status('2', 'see you', 'direct'), mentions: [mention(me), mention(carol)] }
   await page.route('**/api/v1/statuses/2/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: last }))
   await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/eunha/v1/chats/name**', (r) =>
-    r.fulfill({ json: { name: r.request().method() === 'PUT' ? r.request().postDataJSON().name : 'Hikers' } }))
+  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [last] }))
+  let given = { name: 'Hikers', own: false }
+  await page.route('**/api/eunha/v1/chats/name**', (r) => {
+    if (r.request().method() === 'PUT') given = { name: r.request().postDataJSON().name, own: true }
+    return r.fulfill({ json: given })
+  })
+  const posted: Record<string, unknown>[] = []
+  await page.route('**/api/v1/statuses', (r) => {
+    const body = r.request().postDataJSON()
+    posted.push(body)
+    given = { name: body.chat_name, own: false }
+    return r.fulfill({
+      json: {
+        ...status('3', 'Changed the group name to “Climbers”.', 'direct', me),
+        created_at: '2026-01-01T00:01:00.000Z',
+        mentions: [mention(bob), mention(carol)],
+      },
+    })
+  })
+
   await page.goto('/@bob/2')
   await page.getByRole('button', { name: 'Rename group' }).click()
-  await expect(page.getByText('Only you see this name.')).toBeVisible()
-  await page.getByRole('textbox', { name: 'Group name' }).fill('Climbers')
-  await page.getByRole('button', { name: 'Save name' }).click()
+  const field = page.getByRole('textbox', { name: 'Group name' })
+  const save = page.getByRole('button', { name: 'Save name' })
+  await expect(page.getByText('Everyone in the group will see this name, and a message that you changed it.')).toBeVisible()
+  // Everyone's name cannot be taken off.
+  await field.fill('')
+  await expect(save).toBeDisabled()
+  await field.fill('Climbers')
+  await save.click()
   await expect(page.getByRole('heading', { name: /Climbers/ })).toBeVisible()
+  await expect(page.getByText('Changed the group name to “Climbers”.')).toBeVisible()
+  expect(posted).toHaveLength(1)
+  expect(posted[0]).toMatchObject({
+    status: '@bob @carol Changed the group name to “Climbers”.',
+    visibility: 'direct',
+    chat_name: 'Climbers',
+    only_mention: ['3', '4'],
+  })
+
+  await page.getByRole('button', { name: 'Rename group' }).click()
+  await page.getByRole('checkbox', { name: 'Rename only for me' }).click()
+  await expect(page.getByText('Only you see this name.')).toBeVisible()
+  await field.fill('Friends')
+  await save.click()
+  await expect(page.getByRole('heading', { name: /Friends/ })).toBeVisible()
+  expect(posted).toHaveLength(1)
 })
 
 // A message thread reads like a chat window: oldest at the top, newest at the

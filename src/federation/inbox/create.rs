@@ -737,12 +737,19 @@ async fn create_locked(
         .execute(&state.db)
         .await?;
     }
-    // The name a group chat was started with on another eunha server, before
-    // the message is in anyone's chats. With somebody still to be fetched it is
-    // not known whose chat it is; the next message says again.
+    // The name a group chat has on another eunha server, before the message is
+    // in anyone's chats. With somebody still to be fetched it is not known
+    // whose chat it is; the next message says again.
     if visibility == crate::db::models::vis::DIRECT && unresolved_mentions.is_empty() {
-        let people = mentioned_ids.iter().copied().chain([account_id]).collect();
-        crate::statuses::chat_names::receive(&state.db, people, object).await?;
+        crate::statuses::chat_names::receive(
+            &state.db,
+            account_id,
+            &mentioned_ids,
+            object,
+            &text,
+            inserted_id,
+        )
+        .await?;
     }
     // `resolve_unresolved_mentions`.
     for uri in unresolved_mentions {

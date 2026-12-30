@@ -172,7 +172,7 @@ function PeoplePicker({
       setBusy(true)
       const ids = chosen.map((a) => a.id)
       try {
-        chatNames.set([...ids].sort().join(','), await setChatName(token, ids, groupName.trim()))
+        chatNames.set([...ids].sort().join(','), (await setChatName(token, ids, groupName.trim())).name)
       } catch (e) {
         toast.error(errorMessage(e))
         setBusy(false)

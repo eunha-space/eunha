@@ -11,7 +11,7 @@ import { useChatChanges } from '@/lib/chat-changes.ts'
 import { markDeleted, useDeletedPosts } from '@/lib/deleted-posts.ts'
 import { followRefresh } from '@/lib/follow-refresh.ts'
 import { ListFetching } from '@/components/infinite-scroll.tsx'
-import { getAccounts, getChatMessages, getStatus, getStatusContextWithRefresh, markChatRead, type AsyncRefreshHeader } from '../api.ts'
+import { getAccounts, getChatMessages, getStatus, getStatusContextWithRefresh, markChatRead, postStatus, type AsyncRefreshHeader } from '../api.ts'
 import { reactionsOf } from '../eunha-api.ts'
 import { getToken } from '../auth.ts'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -26,6 +26,7 @@ import { useChatHeading } from '@/components/chat-name.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useNewMessage } from '@/components/new-message.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
+import { statusToTextMentions } from '@/components/compose.tsx'
 import { ChatLoading, FeedSkeleton } from '@/components/skeletons.tsx'
 import { accountIdsOf, aheadOf, byId, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
 import { knownPost, knowPost, threads } from '@/lib/known.ts'
@@ -454,7 +455,23 @@ function Thread({ id }: { id: string }) {
         </span>
       ))}
     </AnimateEmoji>,
-    true,
+    token && latest
+      ? async (name) => {
+          // Everyone in the chat reads who renamed it, in whatever they read
+          // it with, so the server takes the name only from a message with it.
+          const said = t({ id: 'eunha.chat_name.changed', defaultMessage: 'Changed the group name to “{name}”.' }, { name })
+          const posted = await postStatus(token, {
+            status: statusToTextMentions(latest, readerId()) + said,
+            visibility: 'direct',
+            inReplyToId: latest.id,
+            quoteApprovalPolicy: 'nobody',
+            onlyMention: others,
+            chatName: name,
+          })
+          setSent((held) => [...held, posted])
+          reloadAndPin()
+        }
+      : undefined,
   )
 
   if (direct && status) {
