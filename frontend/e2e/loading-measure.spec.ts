@@ -168,7 +168,14 @@ const routes: [RegExp, number, Answer | ((url: URL) => Answer)][] = [
   [/\/admin\/action_logs/, FIRST, []],
   [/\/admin\/trends\/tags$/, FIRST, ['trains', 'bread', 'seoul'].map((n) => tag(n, { requires_review: true }))],
   // The rest.
+  [/admin\/announcements$/, FIRST, [1, 2].map((n) => ({ id: String(n), text: 'We are moving house', content: '<p>We are moving house</p>', published: true, published_at: T0, scheduled_at: null, starts_at: null, ends_at: null, all_day: false, notification_sent_at: null, created_at: T0, updated_at: T0 }))],
   [/v1\/announcements$/, SECOND, [announcement]],
+  [/recipients$/, SECOND, [{ id: '3', acct: 'bob' }]],
+  [/push_key$/, SECOND, { key: null }],
+  [/roles\/-99$/, SECOND, { id: '-99', name: '', permissions: '65536', color: '', highlighted: false, collection_limit: 10, position: -1, require_2fa: false, permissions_as_keys: ['invite_users'], everyone: true, users_count: 4, can_update: true, can_destroy: false, created_at: T0, updated_at: T0 }],
+  [/fasp\/providers$/, SECOND, []],
+  [/moderation_subscriptions$/, SECOND, []],
+  [/domain_blocks$/, FIRST, ['bad.example']],
   [/v2\/suggestions$/, SECOND, [carol, dave, eve].map((account) => ({ source: 'staff', sources: ['featured'], account }))],
   [/trends\/tags$/, FIRST, ['trains', 'bread', 'seoul', 'cameras', 'rain'].map((n) => tag(n))],
   [/trends\/links$/, FIRST, [card, { ...card, url: 'https://news.example/b' }].map((c) => ({ ...c, history }))],
@@ -202,6 +209,8 @@ async function start(page: Page, signedIn: boolean) {
     await page.addInitScript(() => {
       localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
       localStorage.setItem('eunha:active-account', '1')
+      localStorage.setItem('eunha:me-id', '1')
+      localStorage.setItem('eunha:me-account', JSON.stringify({ id: '1', acct: 'alice', defaultVisibility: 'public', displayName: 'Alice', avatar: '', avatarStatic: '', emojis: [], permissions: 1, followingCount: 2, followersCount: 120 }))
     })
   }
   await page.addInitScript(() => {
@@ -255,6 +264,27 @@ const PAGES: [string, boolean?][] = [
 ]
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } }
 
+// The skeletons on the page, and once the data is in, what is in their place.
+const mark = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { held: { parent: Element; at: number; h: number; row: number; rows: number }[] }
+  w.held = [...document.querySelectorAll('[role=status][aria-busy=true], [data-pending]')].map((el) => {
+    let list = el
+    while (list.children.length === 1) list = list.children[0]
+    const box = el.getBoundingClientRect()
+    return { parent: el.parentElement!, at: [...el.parentElement!.children].indexOf(el), h: Math.round(box.height), row: Math.round(list.children[0]?.getBoundingClientRect().height ?? 0), rows: list.children.length }
+  })
+})
+const compare = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { held: { parent: Element; at: number; h: number; row: number; rows: number }[] }
+  return (w.held ?? []).map(({ parent, at, h, row, rows }) => {
+    const kids = [...parent.children].slice(at, at + 4)
+    const h1 = (el?: Element) => Math.round(el?.getBoundingClientRect().height ?? 0)
+    let list = kids[0]
+    while (list && list.children.length === 1) list = list.children[0]
+    return `${rows}x${row}=${h} | ${kids.map((k) => `${k.tagName.toLowerCase()}:${h1(k)}`).join(' ')} | in ${[...(list?.children ?? [])].slice(0, 5).map(h1).join(' ')}${parent.isConnected ? '' : ' (gone)'}`
+  })
+})
+
 type Shift = { at: number; value: number; input: boolean; what: string[] }
 async function write(page: Page, name: string, size: string) {
   const { shifts, height } = await page.evaluate(() => ({
@@ -273,7 +303,10 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         const name = slug(path, signedIn)
         await start(page, signedIn)
         await page.goto(path, { waitUntil: 'commit' })
-        await page.waitForTimeout(4800)
+        await page.waitForTimeout(620)
+        await mark(page).catch(() => {})
+        await page.waitForTimeout(4200)
+        console.log(`ROWS ${name} ${size} :: ${(await compare(page).catch(() => ['?'])).join(' ;; ')}`)
         await write(page, name, size)
       })
     }
