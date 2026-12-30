@@ -154,6 +154,17 @@
   }
 }
 
+/* Under the keyboard (lib/keyboard.ts) there is no bar to stay clear of: what
+   is stuck to the foot of the page sits on the keyboard. The bar itself goes,
+   as a page scrolled to its end would show it there. */
+:root[data-keyboard][data-keyboard] {
+  --tab-bar-height: 0px;
+
+  .tab-bar {
+    display: none;
+  }
+}
+
 /* Each palette has a primary and a complement: the second colour that marks a
    state apart from the primary, as lilac does beside mint in the logo (a
    bookmark beside a boost). Mint keeps the defaults above. */

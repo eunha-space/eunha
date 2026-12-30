@@ -660,6 +660,44 @@ test('a message thread is answered from the box at its foot', async ({ page }) =
   expect(sent[1]).toMatchObject({ status: '@bob yes', in_reply_to_id: '1' })
 })
 
+// The tab bar is under a phone's keyboard, and the box is to be right above it,
+// not above where the bar was. Playwright has no keyboard to raise: the page is
+// told that what is seen of it has shrunk, as a phone tells it.
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 393, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('the box keeps no room for the tab bar while the keyboard is up', async ({ page }) => {
+    await signedIn(page)
+    const only = { ...status('1', 'lunch?', 'direct', bob), mentions: [mention(me)] }
+    await page.route('**/api/v1/statuses/1/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
+    await page.route('**/api/v1/statuses/1', (r) => r.fulfill({ json: only }))
+    await page.goto('/@bob/1')
+    await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeVisible()
+    const bar = page.locator('.tab-bar')
+    const room = () => page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:fixed;height:var(--tab-bar-height)'
+      document.body.append(probe)
+      const { height } = probe.getBoundingClientRect()
+      probe.remove()
+      return height
+    })
+    const see = (part: number) => page.evaluate((part) => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight * part })
+      visualViewport!.dispatchEvent(new Event('resize'))
+    }, part)
+
+    await expect(bar).toBeVisible()
+    expect(await room()).toBeGreaterThan(0)
+    await see(0.5)
+    await expect(bar).toBeHidden()
+    expect(await room()).toBe(0)
+    await see(1)
+    await expect(bar).toBeVisible()
+    expect(await room()).toBeGreaterThan(0)
+  })
+})
+
 // `/messages/@acct`, where a profile's Message button leads, is the chat with
 // that person: their conversation when there is one, opened as its thread.
 test('the conversation with an account opens as its thread', async ({ page }) => {
