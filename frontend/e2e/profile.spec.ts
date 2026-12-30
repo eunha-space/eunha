@@ -1138,6 +1138,30 @@ for (const count of [0, 1, 2, 4]) test(`a profile says which ${count} of those y
   for (const { acct } of known) await expect(page.locator(`.page-frame a[href="/@${acct}"]`)).toBeVisible()
 })
 
+// It is the first tab, unless there is nobody in it.
+for (const count of [0, 1]) test(`the tab of the followers you know is ${count ? 'first' : 'last, with nobody in it'}`, async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    localStorage.setItem('eunha:me-id', '1')
+  })
+  const carol = { ...account, id: '10', username: 'carol', acct: 'carol', display_name: 'Carol' }
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }))
+  await page.route('**/api/v1/accounts/relationships**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/familiar_followers**', (route) =>
+    route.fulfill({ json: [{ id: '2', accounts: count ? [carol] : [] }] }))
+  await page.goto('/@bob/followers')
+  await expect(page.getByText('Nobody here yet.')).toBeVisible()
+  const tabs = page.locator('.page-frame nav a[href^="/@bob/follow"]')
+  await expect(tabs.first()).toBeVisible()
+  await expect(tabs).toHaveText(count
+    ? ['Followers you know', 'Followers', 'Following']
+    : ['Followers', 'Following', 'Followers you know'])
+})
+
 test('only a member has followers they know, and not of their own', async ({ page }) => {
   await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))

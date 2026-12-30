@@ -12,6 +12,7 @@ import { EmptyNote } from '@/components/page-notes.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageHeader, PageTabs } from '@/components/page-header.tsx'
+import { useFamiliarFollowers } from '@/components/familiar-followers.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
@@ -33,6 +34,9 @@ const tab =
   'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
 const cls = ({ isActive }: { isActive: boolean }) =>
   cn(tab, isActive && 'border-primary text-foreground')
+
+// How long the tabs wait for whether anyone the reader knows is a follower.
+const ORDER_WAIT_MS = 1000
 
 // The list of an account still being looked up: not known, rather than empty.
 async function* unknownPages<T>(): AsyncIterable<T[]> {
@@ -99,6 +103,26 @@ export default function AccountList() {
 
   // A visitor knows no one, and one's own followers are not looked up this way.
   const knows = !!token && (account ? account.id !== getMeId() : familiar)
+  const known = useFamiliarFollowers(knows && account ? account.id : null, token)
+  // Their tab is first if there are any. The tabs wait a moment to be drawn
+  // until that is known, as it is coming from the profile, and then keep their
+  // places.
+  const [order, setOrder] = useState<{ handle: string; knownFirst: boolean } | null>(null)
+  const ordered = order?.handle === handle
+  if (!ordered && (!token || error || (account && known))) {
+    setOrder({ handle, knownFirst: !!known?.length })
+  }
+  useEffect(() => {
+    if (ordered) return
+    const timer = window.setTimeout(() => setOrder({ handle, knownFirst: false }), ORDER_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [handle, ordered])
+  const knownFirst = ordered && order.knownFirst
+  const knownTab = knows && (
+    <NavLink to={`/@${handle}/followers_you_know`} className={cls}>
+      {t({ id: 'eunha.profile.followers_you_know', defaultMessage: 'Followers you know' })}
+    </NavLink>
+  )
 
   const { relationshipOf, setRelationship, isAsked } = useListRelationships(accounts, token)
 
@@ -109,17 +133,16 @@ export default function AccountList() {
       <TopBar />
       <PageHeader title={<Handle acct={account?.acct ?? handle} />} back={`/@${handle}`} rule={false} />
       <PageTabs>
-        <NavLink to={`/@${handle}/followers`} className={cls}>
-          {t({ id: 'account.followers', defaultMessage: 'Followers' })}
-        </NavLink>
-        <NavLink to={`/@${handle}/following`} className={cls}>
-          {t({ id: 'account.following', defaultMessage: 'Following' })}
-        </NavLink>
-        {knows && (
-          <NavLink to={`/@${handle}/followers_you_know`} className={cls}>
-            {t({ id: 'eunha.profile.followers_you_know', defaultMessage: 'Followers you know' })}
+        <div className={cn('flex gap-1', !ordered && 'invisible')}>
+          {knownFirst && knownTab}
+          <NavLink to={`/@${handle}/followers`} className={cls}>
+            {t({ id: 'account.followers', defaultMessage: 'Followers' })}
           </NavLink>
-        )}
+          <NavLink to={`/@${handle}/following`} className={cls}>
+            {t({ id: 'account.following', defaultMessage: 'Following' })}
+          </NavLink>
+          {!knownFirst && knownTab}
+        </div>
       </PageTabs>
       {error && <p className="text-destructive text-sm">{error}</p>}
       <div className="space-y-1">
