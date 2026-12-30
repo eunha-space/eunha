@@ -16,7 +16,7 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { HomeSuggestions, HomeWelcome, LocalAfterHome, useGoesOnLocally } from '@/components/home-welcome.tsx'
-import { NewHere } from '@/components/new-here.tsx'
+import { NewHere, useNewHere } from '@/components/new-here.tsx'
 import { AdSlot, adSlotAfter, useTimelineAds } from '@/components/ad-card.tsx'
 import { useRightSidebar } from '@/components/right-sidebar.tsx'
 import { scrollerOf } from '@/lib/glide.ts'
@@ -168,7 +168,8 @@ export function StatusFeed({
   // The server's timeline ads, between the posts where its staff set them to go.
   const wide = useRightSidebar()
   const besideSidebar = sidebar ?? wide
-  const ads = useTimelineAds(kind, token, besideSidebar)
+  const ads = useTimelineAds(kind, token, besideSidebar, top)
+  const newcomers = useNewHere(kind === 'local' && newHere && !after ? token : null, top, SUGGESTIONS_AFTER - 1)
   const drawn = useMemo(() => rows && withoutRepeats(rows, above, groupBoosts), [rows, above, groupBoosts])
   // The feed's own copy of a post is the one streamed edits reach, so it is
   // drawn above a reply too, now that its own row may be left out.
@@ -210,13 +211,13 @@ export function StatusFeed({
     const className = posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined
     if (chain.length === 1) {
       return (
-        <div key={key} className={className}>
+        <div key={key} data-row className={className}>
           {card(chain[0])}
         </div>
       )
     }
     return (
-      <div key={key} className={className}>
+      <div key={key} data-row className={className}>
         <ThreadPosts posts={chain} skipped={skipped} card={card} />
       </div>
     )
@@ -237,9 +238,11 @@ export function StatusFeed({
           {drawn!.flatMap((row, i) => {
             const post = drawRow(row)
             const out = [post]
-            if (token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1) {
-              if (kind === 'home') out.push(<HomeSuggestions key="suggestions" token={token} />)
-              if (kind === 'local' && newHere) out.push(<NewHere key="new-here" token={token} />)
+            if (kind === 'home' && token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1) {
+              out.push(<HomeSuggestions key="suggestions" token={token} />)
+            }
+            if (newcomers && token && i === Math.min(newcomers.after, drawn!.length - 1)) {
+              out.push(<NewHere key="new-here" token={token} newcomers={newcomers} />)
             }
             const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
             const placed = slot != null ? ads?.queue[slot] : undefined

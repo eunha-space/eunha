@@ -13,7 +13,7 @@ import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
-import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { AccountListSkeleton, FollowButtonSkeleton } from '@/components/skeletons.tsx'
 import { openedNotifications } from '@/lib/known.ts'
 import { t } from '@/i18n.tsx'
 
@@ -58,7 +58,7 @@ export default function NotificationGroup() {
     'notification-group',
   )
   const accounts = feed.items
-  const { relationshipOf, setRelationship } = useListRelationships(accounts, token)
+  const { relationshipOf, setRelationship, isAsked } = useListRelationships(accounts, token)
   const status = newest && 'status' in newest ? newest.status : undefined
 
   return (
@@ -87,7 +87,7 @@ export default function NotificationGroup() {
                     key={a.id}
                     account={a}
                     action={
-                      relationship && (
+                      isAsked(a.id) ? <FollowButtonSkeleton /> : relationship && (
                         <FollowButton
                           account={a}
                           relationship={relationship}

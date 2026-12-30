@@ -28,16 +28,23 @@ export function useListRelationships(accounts: mastodon.v1.Account[] | null, tok
         if (cancelled) return
         setRelationships((all) => ({ ...all, ...Object.fromEntries(rels.map((r) => [r.id, r])) }))
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setFailed(unknownKey)
+      })
     return () => {
       cancelled = true
     }
   }, [unknownKey, token])
+  // Those that have failed to come are waited for no longer.
+  const [failed, setFailed] = useState('')
   const setRelationship = (r: mastodon.v1.Relationship) => {
     knownRelationships.set(r.id, r)
     setRelationships((all) => ({ ...all, [r.id]: r }))
   }
   const relationshipOf = (id: string) =>
     token && id !== meId ? (relationships[id] ?? knownRelationships.get(id)) : undefined
-  return { relationshipOf, setRelationship }
+  /** Whether the answer about someone in the list is yet to come. */
+  const isAsked = (id: string) =>
+    !!token && id !== meId && !relationshipOf(id) && unknownKey !== failed && unknownKey.split(',').includes(id)
+  return { relationshipOf, setRelationship, isAsked }
 }

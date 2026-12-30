@@ -200,6 +200,9 @@ function planSearch(
   return parts
 }
 
+const running = (parts: { key: string; label: string }[]): Step[] =>
+  parts.map(({ key, label }) => ({ key, label, state: 'running' }))
+
 const isUnauthorized = (e: unknown) =>
   (e instanceof MastoHttpError && e.statusCode === 401) || (e instanceof ApiError && e.status === 401)
 
@@ -222,7 +225,10 @@ export default function Search() {
   const tab: Tab = tabbed && type && offered.includes(type) ? type : 'all'
 
   const [input, setInput] = useState(q)
-  const [steps, setSteps] = useState<Step[]>([])
+  // The steps are there from the start, over what is found.
+  const [steps, setSteps] = useState<Step[]>(() =>
+    query && tab === 'all' ? running(planSearch(query, !!token, () => {})) : [],
+  )
   const [results, setResults] = useState<Results>(noResults)
   // Kept for all the tabs, so that a button stays as they go from one to
   // another.
@@ -282,7 +288,7 @@ export default function Search() {
           update(type === 'accounts' ? 'elsewhere' : 'postsElsewhere', { state: 'failed', error }),
       )
     })
-    setSteps(parts.map(({ key, label }) => ({ key, label, state: 'running' })))
+    setSteps(running(parts))
     for (const part of parts) {
       part
         .run(token ?? undefined)
