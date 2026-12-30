@@ -148,14 +148,19 @@ async fn unread_count(
     Extension(auth): Extension<AuthenticatedUser>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("read:statuses")?;
-    let count: i64 = sqlx::query_scalar(
+    let count = unread_chats(&state, auth.account_id).await?;
+    Ok(Json(serde_json::json!({ "count": count })))
+}
+
+/// How many of the member's chats are unread.
+pub(super) async fn unread_chats(state: &AppState, account_id: i64) -> AppResult<i64> {
+    Ok(sqlx::query_scalar(
         "SELECT count(DISTINCT participant_account_ids) FROM account_conversations
          WHERE account_id = $1 AND unread",
     )
-    .bind(auth.account_id)
+    .bind(account_id)
     .fetch_one(&state.db)
-    .await?;
-    Ok(Json(serde_json::json!({ "count": count })))
+    .await?)
 }
 
 /// `GET /api/eunha/v1/chat_messages`. A message the member may not see any

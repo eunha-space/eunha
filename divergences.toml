@@ -5044,7 +5044,8 @@ Keeps it as the `notifications` marker at `/api/v1/markers`, for a token with \
 eunha = """
 Also serves it at `/api/eunha/v1/notifications/read`: `GET` with \
 `read:notifications`, and `POST` (`last_read_id`) with `write:notifications`, \
-which only moves it forward and never past the newest notification."""
+which only moves it forward and never past the newest notification. Either answers \
+`unread_chats` beside it, how many chats are unread."""
 why = """
 A service that shows a member's notifications elsewhere (the Naru app) should \
 not have to ask to post as them to say which were read."""

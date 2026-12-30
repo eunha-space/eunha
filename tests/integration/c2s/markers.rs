@@ -271,6 +271,35 @@ async fn test_notifications_read_position() {
         newest
     );
 
+    // A direct message is unread until its chat is read, wherever the marker is.
+    let chats = async || {
+        let resp = ctx.api.get(PATH, Some(&reader)).await;
+        resp.json::<Value>().await.unwrap()["unread_chats"].clone()
+    };
+    assert_eq!(chats().await, 0);
+    for text in ["@bob one", "@bob two"] {
+        ctx.api.post_status(&ctx.alice_token, text, "direct").await;
+    }
+    assert_eq!(chats().await, 1);
+    mark("9000000000000000000").await;
+    assert_eq!(chats().await, 1);
+    let list: Vec<Value> = ctx
+        .api
+        .get("/api/eunha/v1/chats", Some(&ctx.bob_token))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let read = format!(
+        "/api/eunha/v1/chats/{}/read",
+        list[0]["id"].as_str().unwrap()
+    );
+    ctx.api.post_form(&read, Some(&ctx.bob_token), &[]).await;
+    assert_eq!(chats().await, 0);
+    // The marker went on to those messages' notifications.
+    let latest = position(ctx.api.get(PATH, Some(&reader)).await).await;
+    let newest = latest.as_str().unwrap();
+
     assert_eq!(
         mark("nonsense").await.status(),
         StatusCode::UNPROCESSABLE_ENTITY

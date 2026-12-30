@@ -3,6 +3,9 @@
 //! `notifications` marker of `/api/v1/markers`, under the notification scopes:
 //! Mastodon's takes `write:statuses`, which also lets a token post.
 //!
+//! With it comes how many chats are unread: a direct message notifies as a
+//! mention, but is read in its chat (`chats`), not by the marker.
+//!
 //! Mastodon: none
 
 use axum::{routing::get, Extension, Json, Router};
@@ -10,7 +13,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::{
-    api::eunha::two_factor::signed_in,
+    api::eunha::{chats::unread_chats, two_factor::signed_in},
     error::{AppError, AppResult},
     extractors::Params,
     middleware::AuthenticatedUser,
@@ -27,8 +30,8 @@ pub async fn show(
     state: AppState,
     auth: Option<Extension<AuthenticatedUser>>,
 ) -> AppResult<Json<Value>> {
-    let (_, user_id) = signed_in(auth, "read:notifications")?;
-    answer(&state, user_id).await
+    let (account_id, user_id) = signed_in(auth, "read:notifications")?;
+    answer(&state, account_id, user_id).await
 }
 
 #[derive(Debug, Deserialize)]
@@ -68,10 +71,10 @@ pub async fn update(
     .bind(id)
     .execute(&state.db)
     .await?;
-    answer(&state, user_id).await
+    answer(&state, account_id, user_id).await
 }
 
-async fn answer(state: &AppState, user_id: i64) -> AppResult<Json<Value>> {
+async fn answer(state: &AppState, account_id: i64, user_id: i64) -> AppResult<Json<Value>> {
     let last_read_id: Option<i64> = sqlx::query_scalar(
         "SELECT last_read_id FROM markers
          WHERE user_id = $1 AND timeline = 'notifications' AND last_read_id > 0",
@@ -79,7 +82,8 @@ async fn answer(state: &AppState, user_id: i64) -> AppResult<Json<Value>> {
     .bind(user_id)
     .fetch_optional(&state.db)
     .await?;
-    Ok(Json(
-        json!({ "last_read_id": last_read_id.map(|id| id.to_string()) }),
-    ))
+    Ok(Json(json!({
+        "last_read_id": last_read_id.map(|id| id.to_string()),
+        "unread_chats": unread_chats(state, account_id).await?,
+    })))
 }

@@ -153,10 +153,12 @@ unread counts.
 How far a member has read is Mastodon's `notifications` marker. A service that
 shows the same notifications somewhere else can keep in step with it through
 `/api/eunha/v1/notifications/read`, without a scope that lets it post: `GET`
-(`read:notifications`) answers `{ "last_read_id": "…" }`, null when none was
-read, and `POST` with `last_read_id` (`write:notifications`) moves it forward.
-An id behind the marker changes nothing, and one past the member's newest
-notification stops there.
+(`read:notifications`) answers `{ "last_read_id": "…", "unread_chats": 2 }`,
+the first null when none was read and the second how many chats of direct
+messages are unread, which the marker says nothing of, and `POST` with
+`last_read_id` (`write:notifications`) moves it forward. An id behind the
+marker changes nothing, and one past the member's newest notification stops
+there.
 
 The web client moves the marker to the newest notification as it shows the
 page, so it asks where the marker was first, and draws what came after that as
