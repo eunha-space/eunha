@@ -1,4 +1,6 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+import { streaming } from './streaming.ts'
 
 // What comes in while a timeline is open: posts that arrive wait behind a
 // button, wherever the reader is, and posts sent while the connection was down
@@ -22,7 +24,6 @@ type Post = ReturnType<typeof post>
 
 // A server holding `posts`, newest first, and its user stream.
 async function serve(page: Page, posts: Post[]) {
-  let sockets: WebSocketRoute[] = []
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))
     localStorage.setItem('eunha:active-account', '9')
@@ -31,27 +32,14 @@ async function serve(page: Page, posts: Post[]) {
     const max = new URL(r.request().url()).searchParams.get('max_id')
     return r.fulfill({ json: posts.filter((p) => !max || Number(p.id) < Number(max)).slice(0, 20) })
   })
-  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
-    ws.onMessage((message) => {
-      const data = JSON.parse(String(message))
-      if (data.type === 'subscribe' && data.stream === 'user') sockets.push(ws)
-    })
-  })
+  const streams = await streaming(page)
   await page.goto('/')
   if (posts.length) await expect(page.locator('[data-post]').first()).toBeVisible()
-  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+  await streams.ready('user')
   return {
-    connected: () => sockets.length,
-    send: (event: string, payload: unknown) => {
-      for (const ws of sockets) {
-        ws.send(JSON.stringify({ stream: ['user'], event, payload: typeof payload === 'string' ? payload : JSON.stringify(payload) }))
-      }
-    },
-    drop: async () => {
-      const old = sockets
-      sockets = []
-      for (const ws of old) await ws.close({ code: 1001 })
-    },
+    ready: () => streams.ready('user'),
+    send: (event: string, payload: unknown) => streams.send('user', event, payload),
+    drop: streams.drop,
   }
 }
 const many = (from: number, count: number) => Array.from({ length: count }, (_, i) => post(from - i))
@@ -193,7 +181,7 @@ test('posts sent while the connection was down are fetched', async ({ page }) =>
   const server = await serve(page, posts)
   posts.unshift(...many(145, 25))
   await server.drop()
-  await expect.poll(server.connected, { timeout: 15_000 }).toBeGreaterThan(0)
+  await server.ready()
   await expect(button(page)).toHaveText(/Show 25 new posts$/, { timeout: 10_000 })
   await button(page).click()
   await expect(text(page, 145)).toBeVisible()

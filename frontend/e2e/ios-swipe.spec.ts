@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { litNames, namesGoWithTheRow } from './tab-names.ts'
 
+import { streaming } from './streaming.ts'
+
 // On iPhone and iPad the timelines are places in a row the browser scrolls
 // (`TimelineScroller`). The other phones' swipe is in mobile-gestures.spec.ts.
 
@@ -182,15 +184,11 @@ test('turning the phone keeps the timeline and its place', async ({ page }) => {
 })
 
 test('new posts are offered over the row, where they stay in sight', async ({ page }) => {
-  await page.routeWebSocket('**/api/v1/streaming**', (socket) => {
-    socket.onMessage((message) => {
-      const { type, stream } = JSON.parse(String(message))
-      if (type !== 'subscribe' || stream !== 'user') return
-      setTimeout(() => socket.send(JSON.stringify({ stream: ['user'], event: 'update', payload: JSON.stringify(post('2000', 'fresh')) })), 1500)
-    })
-  })
+  const streams = await streaming(page)
   await open(page)
   await page.evaluate(() => window.scrollTo(0, 1200))
+  await streams.ready('user')
+  streams.send('user', 'update', post('2000', 'fresh'))
   const button = page.getByRole('button', { name: /Show 1 new post/ })
   await expect(button).toBeInViewport()
   await button.click()

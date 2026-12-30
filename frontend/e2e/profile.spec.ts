@@ -1,4 +1,6 @@
-import { expect, test, type WebSocketRoute } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+
+import { streaming } from './streaming.ts'
 
 // A suspended account is still served by the API — blanked, with
 // `suspended: true` — so the profile page has to say so rather than render an
@@ -275,13 +277,7 @@ test('the follow requests button shows only while requests wait', async ({ page 
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
     localStorage.setItem('eunha:active-account', '1')
   })
-  const sockets: WebSocketRoute[] = []
-  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
-    ws.onMessage((message) => {
-      const data = JSON.parse(String(message))
-      if (data.type === 'subscribe' && data.stream === 'user:notification') sockets.push(ws)
-    })
-  })
+  const streams = await streaming(page)
   let waiting = 0
   const alice = { ...account, id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', locked: true }
   await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: alice }))
@@ -302,15 +298,9 @@ test('the follow requests button shows only while requests wait', async ({ page 
   await expect(edit).toBeVisible()
   await expect(requests).toHaveCount(0)
 
-  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+  await streams.ready('user:notification')
   waiting = 1
-  for (const ws of sockets) {
-    ws.send(JSON.stringify({
-      stream: ['user:notification'],
-      event: 'notification',
-      payload: JSON.stringify({ id: '42', type: 'follow_request', created_at: '2026-01-01T00:00:00.000Z', account }),
-    }))
-  }
+  streams.send('user:notification', 'notification', { id: '42', type: 'follow_request', created_at: '2026-01-01T00:00:00.000Z', account })
   await expect(requests).toBeVisible()
 
   await requests.click()

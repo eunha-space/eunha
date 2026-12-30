@@ -1,4 +1,6 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+import { streaming } from './streaming.ts'
 
 // The server's announcements, as Mastodon's home column shows them: behind a
 // badged button, newest first, with their custom emoji and reactions drawn.
@@ -100,35 +102,13 @@ test('a reaction can be a Unicode emoji from the picker', async ({ page }) => {
   await expect.poll(() => calls).toContain('PUT /api/v1/announcements/2/reactions/🎉')
 })
 
-// The user stream, standing in for the server's: every connection that has
-// subscribed to `user` gets what is sent.
-async function stream(page: Page) {
-  const sockets: WebSocketRoute[] = []
-  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
-    ws.onMessage((message) => {
-      const data = JSON.parse(String(message))
-      if (data.type === 'subscribe' && data.stream === 'user') sockets.push(ws)
-    })
-  })
-  return {
-    connected: () => sockets.length,
-    send: (event: string, payload: unknown) => {
-      for (const ws of sockets) {
-        ws.send(JSON.stringify({
-          stream: ['user'], event,
-          payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
-        }))
-      }
-    },
-  }
-}
-
 test('announcements are published, reacted to and taken down live', async ({ page }) => {
-  const live = await stream(page)
+  const streams = await streaming(page)
+  const live = { send: (event: string, payload: unknown) => streams.send('user', event, payload) }
   await setup(page)
   const toggle = page.getByRole('button', { name: 'Show announcements' })
   await expect(toggle).toContainText('2')
-  await expect.poll(live.connected).toBeGreaterThan(0)
+  await streams.ready('user')
 
   // A new one arrives first in line, unread.
   live.send('announcement', announcement('3', '<p>Fresh from the stream</p>', {

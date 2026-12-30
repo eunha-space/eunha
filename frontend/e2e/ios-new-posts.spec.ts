@@ -1,5 +1,7 @@
 import { deflateSync, crc32 } from 'node:zlib'
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+import { streaming } from './streaming.ts'
 
 // What a reader sees between pressing the button for new posts and reading
 // them, frame by frame, in both engines: the posts are there, whole, before the
@@ -77,10 +79,9 @@ function png(width: number, height: number) {
 }
 const files = { avatar: png(96, 96), small: png(480, 320), large: png(1200, 800), card: png(1200, 630) }
 
-type Stream = 'user' | 'public' | 'hashtag'
+type Stream = 'user' | 'public:local' | 'hashtag'
 
 async function serve(page: Page, posts: Post[], { path = '/', stream = 'user' as Stream, wait = 0 } = {}) {
-  let sockets: WebSocketRoute[] = []
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]))
     localStorage.setItem('eunha:active-account', '9')
@@ -103,26 +104,14 @@ async function serve(page: Page, posts: Post[], { path = '/', stream = 'user' as
     // Kept, as servers have it, so what was loaded ahead is not asked for again.
     return r.fulfill({ contentType: 'image/png', body: files[kind], headers: { 'cache-control': 'max-age=3600' } })
   })
-  await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
-    ws.onMessage((message) => {
-      const data = JSON.parse(String(message))
-      if (data.type === 'subscribe' && String(data.stream).startsWith(stream)) sockets.push(ws)
-    })
-  })
+  const streams = await streaming(page)
   await page.goto(path)
   await expect(page.locator('[data-post]').first()).toBeVisible()
-  await expect.poll(() => sockets.length).toBeGreaterThan(0)
+  await streams.ready(stream)
   return {
-    connected: () => sockets.length,
-    send: (event: string, payload: unknown) => {
-      const names = stream === 'user' ? ['user'] : stream === 'hashtag' ? ['hashtag', 'cats'] : ['public:local']
-      for (const ws of sockets) ws.send(JSON.stringify({ stream: names, event, payload: JSON.stringify(payload) }))
-    },
-    drop: async () => {
-      const old = sockets
-      sockets = []
-      for (const ws of old) await ws.close({ code: 1001 })
-    },
+    send: (event: string, payload: unknown) =>
+      streams.send(stream, event, payload, stream === 'hashtag' ? ['hashtag', 'cats'] : [stream]),
+    drop: streams.drop,
   }
 }
 
@@ -321,7 +310,7 @@ test('a timeline loaded anew is there before the page is', async ({ page }) => {
   await expect(text(page, 120)).toHaveCount(0)
 })
 
-for (const [name, path, stream] of [['the local timeline', '/local', 'public'], ['a hashtag', '/tags/cats', 'hashtag']] as const) {
+for (const [name, path, stream] of [['the local timeline', '/local', 'public:local'], ['a hashtag', '/tags/cats', 'hashtag']] as const) {
   test(`${name} does the same`, async ({ page }) => {
     const server = await serve(page, many(120, 60), { path, stream })
     await goTo(page, 1000)

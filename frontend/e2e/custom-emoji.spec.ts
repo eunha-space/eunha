@@ -196,6 +196,8 @@ test('the composer suggests custom emoji on a colon and inserts the picked one',
   await expect(list.getByRole('option', { selected: true })).toContainText(':blobcat:')
   await field.press('Enter')
   await expect(field).toHaveValue('Hi :blobcat: ')
+  // It is drawn until it has faded out, its emoji among the picker's.
+  await expect(list).toHaveCount(0)
 
   // The picker lists the server's emoji by category and inserts at the caret.
   await page.getByRole('button', { name: 'Insert emoji' }).click()
