@@ -135,8 +135,7 @@ impl AppState {
         let urls = Arc::new(crate::entities::convert::InstanceUrls::new(
             config.instance.local_domain.clone(),
             config.instance.web_domain().to_owned(),
-            storage.missing_avatar_url(),
-            storage.missing_header_url(),
+            storage.public_base_url(),
         ));
         let email = EmailSender::new(config.smtp.as_ref())?;
 

@@ -27,7 +27,7 @@ function Account({ me }: { me: MeAccount }) {
       {...avatar.hover}
     >
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback>{(me.displayName || me.acct).slice(0, 1).toUpperCase()}</AvatarFallback>
+      <AvatarFallback />
     </Avatar>
   )
 }

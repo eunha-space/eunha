@@ -6,6 +6,7 @@ import type { mastodon } from '../masto.ts'
 import { searchAccounts } from '../api.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { NameAndHandle } from '@/components/handle.tsx'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
   Combobox,
@@ -33,7 +34,12 @@ const searchFor = (query: string) => query.trim().replace(/^@/, '')
 
 export function AccountAvatar({ account, className }: { account: mastodon.v1.Account; className: string }) {
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
-  return <img src={avatar.src} alt="" className={className} {...avatar.hover} />
+  return (
+    <Avatar className={className} {...avatar.hover}>
+      <AvatarImage src={avatar.src} alt="" />
+      <AvatarFallback />
+    </Avatar>
+  )
 }
 
 /**

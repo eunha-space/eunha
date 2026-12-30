@@ -92,7 +92,7 @@ function ConversationRow({
       <div className="relative shrink-0">
         <Avatar className="size-10" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
-          <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+          <AvatarFallback />
         </Avatar>
         {conversation.unread && (
           <span

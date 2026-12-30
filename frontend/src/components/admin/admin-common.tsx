@@ -68,11 +68,10 @@ export function AdminAvatar({
   className?: string
 }) {
   const avatar = useAnimatedImage(account?.avatar, account?.avatar_static)
-  const name = account ? account.display_name || account.username : ''
   return (
     <Avatar className={className} {...avatar.hover}>
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+      <AvatarFallback />
     </Avatar>
   )
 }

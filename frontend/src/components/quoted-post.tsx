@@ -478,7 +478,6 @@ export function QuotedPost({
   onRemove?: () => void
 }) {
   const openPage = useOpenPage()
-  const name = status.account.displayName || status.account.username
   const avatar = useAnimatedImage(status.account.avatar, status.account.avatarStatic)
   // A quoted post's content warning folds it as it would a post of its own.
   const [opened, setOpened] = useOpenedWarning(status)
@@ -514,7 +513,7 @@ export function QuotedPost({
       <div className="flex min-w-0 items-start gap-1.5 text-xs">
         <Avatar className="size-4" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
-          <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+          <AvatarFallback />
         </Avatar>
         <NameAndHandle account={status.account} className="gap-x-1.5" nameClassName="text-foreground font-semibold" />
         {linked && (

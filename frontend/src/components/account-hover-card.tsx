@@ -72,7 +72,6 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
   const note = useMemo(() => localizeLinks(bio), [bio])
   const [relationship, setRelationship] = useState<mastodon.v1.Relationship | null>(null)
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
-  const name = account.displayName || account.username
   // Every link on the card opens a page here; this one says where else it
   // goes, by the host that serves the profile, which may not be the
   // handle's domain.
@@ -111,7 +110,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
         <Link to={`/@${account.acct}`} className="shrink-0" {...avatar.hover}>
           <Avatar className="size-12">
             <AvatarImage src={avatar.src} alt="" />
-            <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+            <AvatarFallback />
           </Avatar>
         </Link>
         {token && relationship && (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getCachedInstance, getInstance } from '../api.ts'
@@ -59,8 +59,9 @@ function useInstance() {
 /** What About says, in place of the posts there are not. */
 function ServerIntro({ onShown }: { onShown: (shown: boolean) => void }) {
   const { instance, failed } = useInstance()
-  // The summary over the posts says the same, so it goes while this is here.
-  useEffect(() => {
+  // The summary over the posts says the same, so it goes while this is here,
+  // before the two are seen together.
+  useLayoutEffect(() => {
     onShown(true)
     return () => onShown(false)
   }, [onShown])

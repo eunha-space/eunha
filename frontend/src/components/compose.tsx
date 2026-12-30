@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
 import { findChatWith, getCachedInstance, getPostingPreferences, getRelationship, markChatRead, postStatus, scheduleStatus, updateMediaDescription } from '../api.ts'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Toggle } from '@/components/ui/toggle.tsx'
@@ -60,7 +61,12 @@ const MAX_ATTACHMENTS = 4
 // A suggested account's avatar: still until hovered, unless GIFs auto-play.
 function SuggestionAvatar({ account }: { account: mastodon.v1.Account }) {
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
-  return <img src={avatar.src} alt="" className="size-6 shrink-0 rounded" {...avatar.hover} />
+  return (
+    <Avatar className="size-6 rounded" {...avatar.hover}>
+      <AvatarImage src={avatar.src} alt="" />
+      <AvatarFallback />
+    </Avatar>
+  )
 }
 
 // A suggested emoji, drawn as Mastodon's `AutosuggestEmoji`: the image, then

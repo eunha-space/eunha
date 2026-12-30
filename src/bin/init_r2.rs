@@ -1,10 +1,12 @@
-//! Puts the static assets the server needs into a new R2 bucket.
+//! Puts the default avatar and header into an R2 bucket.
+//!
+//! The server has both itself now (`web::serve`) and gives out its own
+//! addresses. This is for the ones earlier releases gave out, which other apps
+//! and servers may have kept.
 //!
 //! Mastodon: none
 
-/// Initializes an eunha R2 bucket with the static assets the server requires.
-///
-/// Currently uploads:
+/// Uploads the default pictures to an eunha R2 bucket:
 ///   avatars/original/missing.png  — placeholder shown when no avatar is set
 ///   headers/original/missing.png  — placeholder shown when no header is set
 ///
@@ -25,7 +27,7 @@ static AVATAR_MISSING: &[u8] = include_bytes!("../../assets/avatar_missing.png")
 static HEADER_MISSING: &[u8] = include_bytes!("../../assets/header_missing.png");
 
 #[derive(Parser, Debug)]
-#[command(about = "Initialize the Eunha R2 bucket with required static assets")]
+#[command(about = "Put the default avatar and header into the Eunha R2 bucket")]
 struct Args {
     /// Path to the server config TOML file (media_storage section is used).
     #[arg(long)]

@@ -118,12 +118,9 @@ impl Storage {
         )
     }
 
-    pub fn missing_avatar_url(&self) -> String {
-        self.public_url("avatars/original/missing.png")
-    }
-
-    pub fn missing_header_url(&self) -> String {
-        self.public_url("headers/original/missing.png")
+    /// The public URL every key hangs off, without a trailing slash.
+    pub fn public_base_url(&self) -> String {
+        self.public_url("").trim_end_matches('/').to_string()
     }
 
     pub async fn get(&self, key: &str) -> AppResult<Vec<u8>> {

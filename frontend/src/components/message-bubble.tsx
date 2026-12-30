@@ -471,7 +471,7 @@ function SenderAvatar({ account }: { account: mastodon.v1.Account }) {
     <Link to={`/@${account.acct}`} className="shrink-0" {...avatar.hover} aria-label={name}>
       <Avatar className="size-7">
         <AvatarImage src={avatar.src} alt="" />
-        <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+        <AvatarFallback />
       </Avatar>
     </Link>
   )

@@ -24,7 +24,6 @@ export function AccountRow({
   // so clicking them doesn't navigate to the profile.
   action?: ReactNode
 }) {
-  const name = account.displayName || account.username
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   // Its profile starts from it.
   useEffect(() => knowAccount(account), [account])
@@ -36,7 +35,7 @@ export function AccountRow({
       >
         <Avatar className="size-10" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
-          <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+          <AvatarFallback />
         </Avatar>
         <div className="min-w-0">
           <DisplayName account={account} className="block truncate font-medium" />
@@ -63,7 +62,6 @@ export function PersonRow({
   // A line above, from the names on, between this person and the one before.
   line?: boolean
 }) {
-  const name = account.displayName || account.username
   const about = plainText(account.note)
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   // Its profile starts from it.
@@ -72,7 +70,7 @@ export function PersonRow({
     <div className="hover:bg-muted/50 relative flex gap-3 rounded-lg px-2 pointer-coarse:select-none" {...avatar.hover}>
       <Avatar className="mt-3 size-10">
         <AvatarImage src={avatar.src} alt="" />
-        <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+        <AvatarFallback />
       </Avatar>
       <div className={cn('min-w-0 flex-1 py-3', line && 'border-t')}>
         <div className="flex items-start gap-2">

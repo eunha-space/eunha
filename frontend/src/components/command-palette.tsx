@@ -249,7 +249,7 @@ function PaletteBody({ open, onClose }: { open: boolean; onClose: () => void }) 
               >
                 <Avatar className="size-6">
                   <AvatarImage src={account.avatarStatic} alt="" />
-                  <AvatarFallback>{(account.displayName || account.username).slice(0, 1).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback />
                 </Avatar>
                 <NameAndHandle account={account} />
               </CommandItem>
@@ -278,7 +278,7 @@ function PaletteBody({ open, onClose }: { open: boolean; onClose: () => void }) 
               >
                 <Avatar className="size-6">
                   <AvatarImage src={status.account.avatarStatic} alt="" />
-                  <AvatarFallback>{status.account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback />
                 </Avatar>
                 {/* What the post says goes under a handle that leaves it no
                     room to be read beside. */}

@@ -1,5 +1,6 @@
 import { emojifyHtml, type EmojiList } from '@/components/emoji.tsx'
 import { pictureLoaded } from '@/lib/loaded-pictures.ts'
+import { hasCustomAvatar } from '@/lib/profile-images.ts'
 
 // A local post that quotes another carries a `<p class="quote-inline">RE: …`
 // link for clients that cannot show the quote. Mastodon's web client takes it
@@ -140,6 +141,40 @@ export function localizeLinks(
   return changed ? template.innerHTML : html
 }
 
+function mentionAvatar(doc: Document, src: string): Element {
+  if (!hasCustomAvatar(src)) return personIcon(doc)
+  const avatar = doc.createElement('img')
+  avatar.className = 'mention-avatar'
+  avatar.setAttribute('alt', '')
+  avatar.setAttribute('loading', pictureLoaded(src) ? 'eager' : 'lazy')
+  avatar.setAttribute('draggable', 'false')
+  avatar.setAttribute('src', src)
+  return avatar
+}
+
+/** What `AvatarFallback` draws, for a chip: Lucide's `user-round`, filled. */
+function personIcon(doc: Document): Element {
+  const svg = 'http://www.w3.org/2000/svg'
+  const icon = doc.createElementNS(svg, 'svg')
+  icon.setAttribute('class', 'mention-avatar')
+  icon.setAttribute('viewBox', '0 0 24 24')
+  icon.setAttribute('aria-hidden', 'true')
+  const head = doc.createElementNS(svg, 'circle')
+  for (const [name, value] of [['cx', '12'], ['cy', '8'], ['r', '5']] as const) head.setAttribute(name, value)
+  const body = doc.createElementNS(svg, 'path')
+  body.setAttribute('d', 'M20 21a8 8 0 0 0-16 0')
+  icon.append(head, body)
+  return icon
+}
+
+// A chip's picture that does not load gives way to the icon. The chips are
+// markup, with no component to hear of it, and an `error` does not bubble.
+document.addEventListener('error', ({ target }) => {
+  if (target instanceof HTMLImageElement && target.classList.contains('mention-avatar')) {
+    target.replaceWith(personIcon(document))
+  }
+}, { capture: true })
+
 /**
  * Makes `link` the person's picture, short handle and name, as Hackers' Pub
  * shows a mention. The whole handle, which says what server they are on, is
@@ -148,15 +183,9 @@ export function localizeLinks(
 function mentionChip(link: HTMLAnchorElement, mention: LinkedMention) {
   const doc = link.ownerDocument
   const name = mention.displayName?.trim()
-  const avatar = doc.createElement('img')
-  avatar.className = 'mention-avatar'
-  avatar.setAttribute('alt', '')
-  avatar.setAttribute('loading', pictureLoaded(mention.avatarStatic) ? 'eager' : 'lazy')
-  avatar.setAttribute('draggable', 'false')
-  avatar.setAttribute('src', mention.avatarStatic!)
   const handle = doc.createElement('span')
   handle.className = 'mention-handle'
-  handle.append(avatar, `@${mention.username}`)
+  handle.append(mentionAvatar(doc, mention.avatarStatic!), `@${mention.username}`)
   link.replaceChildren(handle)
   if (name) {
     const label = doc.createElement('span')

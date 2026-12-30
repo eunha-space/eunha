@@ -193,9 +193,7 @@ function Faces({ accounts }: { accounts: mastodon.v1.Account[] }) {
         <AccountLink key={account.id} account={account} className="relative z-1 rounded-full">
           <Avatar>
             <AvatarImage src={account.avatarStatic} alt="" />
-            <AvatarFallback>
-              {(account.displayName || account.username).slice(0, 1).toUpperCase()}
-            </AvatarFallback>
+            <AvatarFallback />
           </Avatar>
         </AccountLink>
       ))}

@@ -28,18 +28,13 @@ pub struct InstanceUrls {
 }
 
 impl InstanceUrls {
-    /// `missing_avatar` and `missing_header` are the storage's public URLs for
-    /// the default images; the media base is read off the avatar's.
-    pub fn new(
-        local_domain: String,
-        web_domain: String,
-        missing_avatar: String,
-        missing_header: String,
-    ) -> Self {
-        let media_base = missing_avatar
-            .strip_suffix("/avatars/original/missing.png")
-            .unwrap_or_default()
-            .to_string();
+    /// `media_base` is the storage's public URL. The default avatar and header
+    /// are not in the storage: the server has them itself (`web::serve`), as
+    /// Mastodon has them in its *public/*, so a bucket nobody put them in
+    /// leaves no account with a broken picture.
+    pub fn new(local_domain: String, web_domain: String, media_base: String) -> Self {
+        let missing_avatar = format!("https://{web_domain}/avatars/original/missing.png");
+        let missing_header = format!("https://{web_domain}/headers/original/missing.png");
         Self {
             web_domain,
             local_domain,

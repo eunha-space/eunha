@@ -709,6 +709,10 @@ function ProfilePage() {
   const featured = useFeatured(account, token ?? undefined)
   const avatar = useAnimatedImage(account?.avatar, account?.avatarStatic)
   const [viewing, setViewing] = useState<ImageKind | null>(null)
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null)
+  // The icon that stands for one not set, or that does not load, has nothing
+  // more to show.
+  const avatarOpens = hasCustomAvatar(account?.avatar) && account?.avatar !== failedAvatar
   const avatarButton = useRef<HTMLButtonElement>(null)
   const headerButton = useRef<HTMLButtonElement>(null)
   const headerSrc = useAnimatedHeader(account?.header, account?.headerStatic)
@@ -1268,8 +1272,7 @@ function ProfilePage() {
               data-profile-picture
               className="size-16 shrink-0"
               {...avatar.hover}
-              // The default picture has nothing more to show.
-              {...(hasCustomAvatar(account.avatar) && {
+              {...(avatarOpens && {
                 render: (
                   <button
                     ref={avatarButton}
@@ -1281,12 +1284,10 @@ function ProfilePage() {
                 ),
               })}
             >
-              <AvatarImage src={avatar.src} alt="" />
-              <AvatarFallback>
-                {(account.displayName || account.username).slice(0, 1).toUpperCase()}
-              </AvatarFallback>
+              <AvatarImage src={avatar.src} alt="" onFailed={() => setFailedAvatar(account.avatar)} />
+              <AvatarFallback />
             </Avatar>
-            {hasCustomAvatar(account.avatar) && (
+            {avatarOpens && (
               <ImageViewer
                 images={[{
                   id: account.id,
