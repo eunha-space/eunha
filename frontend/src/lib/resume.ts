@@ -82,6 +82,10 @@ export const PeekContext = createContext<Peek | null>(null)
 /** What the history state of a page taken up from another says of it. */
 export type Arrival = { resume?: string | null; scroll?: number }
 
+/** Whether the page whose history state is `state` took over from a timeline a
+ *  finger brought in. */
+export const takenFromPeek = (state: unknown) => !!(state as Arrival | null)?.resume?.startsWith('peek:')
+
 /**
  * The entry whose posts and position the page at `location` starts from, if
  * any. A timeline left at its top is not taken up: there it is its newest

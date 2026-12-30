@@ -161,6 +161,14 @@ export function useInfiniteFeed<T extends { id: string }>(
     return () => document.removeEventListener('visibilitychange', keep)
   }, [keeps])
 
+  // What the feed it takes over from landed while this page was being drawn, so
+  // that it is not drawn without that for a frame.
+  useLayoutEffect(() => {
+    const now = resumeKey ? savedFeeds.get(resumeKey) : undefined
+    if (now && !restored) setItems(now.items as T[])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // A feed brought in by a finger is taken over by a page drawn before this
   // one is taken away, so it is kept as it goes, once it has loaded.
   useLayoutEffect(() => {

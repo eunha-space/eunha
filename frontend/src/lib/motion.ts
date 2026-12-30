@@ -34,14 +34,19 @@ export function useTurnedOn(on: boolean): number {
  * replied with. Pages of older posts added at the bottom are not among them,
  * and nothing is while the reader is further down, where motion above them
  * would only distract, or while the page is about to move to them (`gliding`).
+ * Nor is anything while `quiet`: a timeline a finger brings in is drawn as a
+ * page is, and what was new to it is there.
  */
 export function useArrivedIds(
   ids: readonly string[] | null,
   top: RefObject<HTMLElement | null>,
   gliding: RefObject<boolean>,
+  quiet: () => boolean,
 ): ReadonlySet<string> {
   const known = useRef<Set<string> | null>(null)
   const [arrived, setArrived] = useState<ReadonlySet<string>>(() => new Set())
+  const isQuiet = useRef(quiet)
+  isQuiet.current = quiet
 
   // Before the browser paints, so a post that arrived never shows once
   // before its motion starts.
@@ -62,7 +67,7 @@ export function useArrivedIds(
     }
     for (const id of ids) seen.add(id)
     const node = top.current
-    if (!fresh.length || gliding.current || !node || node.getBoundingClientRect().top < -40) return
+    if (!fresh.length || gliding.current || isQuiet.current() || !node || node.getBoundingClientRect().top < -40) return
     setArrived((prev) => new Set([...prev, ...fresh]))
   }, [ids, top, gliding])
 

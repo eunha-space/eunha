@@ -110,6 +110,9 @@ async function watch(page: Page) {
       w.frames++
       const feed = document.querySelector('.timeline-scroller, .timeline-pager')!
       if ([...feed.querySelectorAll('[data-slot="skeleton"]')].some(seen)) w.partly.push('placeholders')
+      for (const it of feed.querySelectorAll('[data-row]')) {
+        if (seen(it) && Number(getComputedStyle(it).opacity) < 1) w.partly.push('a faint post')
+      }
       if (pictures) for (const img of feed.querySelectorAll('img')) {
         if (seen(img) && (!img.complete || !img.naturalWidth || Number(getComputedStyle(img).opacity) < 1)) w.partly.push(img.src)
       }
@@ -120,8 +123,10 @@ async function watch(page: Page) {
   return async (path: string) => {
     await expect(page).toHaveURL(new RegExp(`${path}$`))
     await page.waitForTimeout(600)
-    const { partly, frames } = await page.evaluate(() => window as unknown as { partly: string[]; frames: number })
-      .catch(() => ({ partly: ['not read'], frames: 0 }))
+    const { partly, frames } = await page.evaluate(() => {
+      const { partly, frames } = window as unknown as { partly: string[]; frames: number }
+      return { partly, frames }
+    })
     expect(frames).toBeGreaterThan(5)
     return [...new Set(partly)]
   }
@@ -174,10 +179,7 @@ test.describe('on an iPhone', () => {
     const partly = await watch(page)
     await slide(page, 0)
     await expect(page.getByText('home 1002.')).toBeInViewport()
-    await expect(page.getByText('home 1002.')).toBeVisible()
-    // A post that has just come fades in, picture and all.
-    expect((await partly('/')).filter((it) => !it.includes('1002') && !it.includes('1001'))).toEqual([])
-    expect(await page.locator('img[src="/media/photo-home-1002.svg"]').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+    expect(await partly('/')).toEqual([])
   })
 
   test('beside the page nothing plays, and what is hidden is not fetched', async ({ page }) => {
