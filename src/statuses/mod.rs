@@ -3,6 +3,7 @@
 //!
 //! Mastodon: none
 
+pub mod chat_names;
 pub mod cleanup;
 pub mod conversation;
 pub mod direct_conversations;

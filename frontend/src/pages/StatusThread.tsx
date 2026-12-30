@@ -22,7 +22,9 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { audienceKey, excerpt, MessageList, readerId } from '@/components/message-bubble.tsx'
+import { useChatHeading } from '@/components/chat-name.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
+import { useNewMessage } from '@/components/new-message.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { ChatLoading, FeedSkeleton } from '@/components/skeletons.tsx'
 import { accountIdsOf, aheadOf, byId, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
@@ -262,15 +264,16 @@ function Thread({ id }: { id: string }) {
   }, [accountIds, id, token, changes, known])
 
   // A chat is between the people it is with, so with more of them it is another
-  // one, which starts from nothing: a new message, to those here and whoever
-  // the reader adds.
+  // one, which starts from nothing: the new message window, with those here
+  // chosen and room for whoever the reader adds.
+  const openNewMessage = useNewMessage()
   const [startingWider, setStartingWider] = useState(false)
   const startWider = async (ids: string[]) => {
     if (!token || startingWider) return
     setStartingWider(true)
     try {
       const found = await getAccounts(ids, token)
-      openCompose({ messageTo: ids.flatMap((id) => found.find((a) => a.id === id) ?? []) })
+      openNewMessage(ids.flatMap((id) => found.find((a) => a.id === id) ?? []))
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -430,33 +433,39 @@ function Thread({ id }: { id: string }) {
     />
   )
 
+  const others = (chatPeople ?? '').split(',').filter(Boolean)
+  // As the Messages list named them. Without it, the names of those who are
+  // only mentioned come with the messages, and none is shown until then
+  // rather than one that changes.
+  const names: [string, { name: string; emojis: EmojiList }][] = known?.people.length
+    ? known.people.map((a) => [a.id, { name: a.displayName || a.username, emojis: a.emojis }])
+    : status && (ready || others.join() === status.account.id)
+      ? participantNames(messages.length ? messages : [status], readerId())
+      : []
+  const heading = useChatHeading(
+    token,
+    chatPeople,
+    // Every name with its emoji, as the Messages list draws them.
+    <AnimateEmoji as="span">
+      {names.map(([key, { name, emojis }], i) => (
+        <span key={key}>
+          {i > 0 && ', '}
+          <EmojiText text={name} emojis={emojis} />
+        </span>
+      ))}
+    </AnimateEmoji>,
+    true,
+  )
+
   if (direct && status) {
-    const others = audienceKey(status).split(',').filter(Boolean)
-    // As the Messages list named them. Without it, the names of those who are
-    // only mentioned come with the messages, and none is shown until then
-    // rather than one that changes.
-    const names: [string, { name: string; emojis: EmojiList }][] = known?.people.length
-      ? known.people.map((a) => [a.id, { name: a.displayName || a.username, emojis: a.emojis }])
-      : ready || others.join() === status.account.id
-        ? participantNames(messages.length ? messages : [status], readerId())
-        : []
     return (
       <div className={cn('page-frame flex flex-col', token && latest && 'pb-(--tab-bar-height)')}>
         <TopBar compose={false} />
         <PageHeader
-          title={
-            // Every name with its emoji, as the Messages list draws them.
-            <AnimateEmoji as="span">
-              {names.map(([key, { name, emojis }], i) => (
-                <span key={key}>
-                  {i > 0 && ', '}
-                  <EmojiText text={name} emojis={emojis} />
-                </span>
-              ))}
-            </AnimateEmoji>
-          }
+          title={heading.title}
           back="/messages"
         >
+          {heading.action}
           {token && others.length > 0 && (
             <Button
               variant="ghost"

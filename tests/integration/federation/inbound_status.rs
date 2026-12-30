@@ -942,3 +942,101 @@ async fn test_a_remote_post_opening_with_a_hashtag_is_no_reply() {
         assert_eq!(listed, uris[..1], "{path}");
     }
 }
+
+/// The name of a group chat goes with every message in it between eunha
+/// servers, `chatName` and `chatNamedAt`, and the latest one stands. A chat
+/// between two takes none, nor does a post that is not a direct message.
+#[tokio::test]
+async fn test_a_group_chats_name_goes_with_its_messages() {
+    let ctx = TestContext::new("inbound-chat-name").await;
+    let (remy_id, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
+    let people = |names: &[&str]| -> Vec<String> {
+        names
+            .iter()
+            .map(|name| format!("https://{}/users/{name}", ctx.domain))
+            .collect()
+    };
+    let message = |n: u32, to: Vec<String>, name: &str| {
+        let tag: Vec<Value> = to
+            .iter()
+            .map(|href| json!({"type": "Mention", "href": href}))
+            .collect();
+        create(
+            &remy,
+            json!({
+                "id": format!("{remy}/statuses/{n}"),
+                "type": "Note",
+                "attributedTo": remy,
+                "to": to,
+                "tag": tag,
+                "content": "<p>hello</p>",
+                "published": chrono::Utc::now().to_rfc3339(),
+                "chatName": name,
+            }),
+        )
+    };
+    let name = || async {
+        let resp = ctx
+            .api
+            .get(
+                &format!(
+                    "/api/eunha/v1/chats/name?account_ids[]={remy_id}&account_ids[]={}",
+                    ctx.bob_id
+                ),
+                Some(&ctx.alice_token),
+            )
+            .await;
+        resp.json::<Value>().await.unwrap()["name"].clone()
+    };
+    let group = || people(&["alice", "bob"]);
+
+    send(&ctx, &remy, &key, &message(1, group(), "Hikers")).await;
+    assert_eq!(name().await, "Hikers");
+    // A later message does not change it.
+    send(&ctx, &remy, &key, &message(2, group(), "Walkers")).await;
+    assert_eq!(name().await, "Hikers");
+
+    // Alice's own name for it stays here.
+    let resp = ctx
+        .api
+        .put_json(
+            "/api/eunha/v1/chats/name",
+            Some(&ctx.alice_token),
+            &json!({"account_ids": [remy_id.to_string(), ctx.bob_id], "name": "Climbers"}),
+        )
+        .await;
+    assert_eq!(resp.status(), 200);
+    for (text, visibility, expected) in [
+        ("@remy@remote.invalid @bob hi", "direct", json!("Hikers")),
+        ("@remy@remote.invalid hi", "direct", Value::Null),
+        ("@remy@remote.invalid @bob hi", "public", Value::Null),
+    ] {
+        let posted: Value = ctx
+            .api
+            .post_json(
+                "/api/v1/statuses",
+                Some(&ctx.alice_token),
+                &json!({"status": text, "visibility": visibility}),
+            )
+            .await
+            .json()
+            .await
+            .unwrap();
+        let id: i64 = posted["id"].as_str().unwrap().parse().unwrap();
+        let note = eunha::federation::note::build_note(&ctx.state, &ctx.domain, id)
+            .await
+            .unwrap()
+            .unwrap()
+            .into_note();
+        assert_eq!(note["chatName"], expected, "{text}");
+        assert_eq!(note["@context"][1]["chatName"], "eunha:chatName");
+    }
+
+    assert_eq!(name().await, "Climbers");
+    send(&ctx, &remy, &key, &message(3, people(&["alice"]), "Us two")).await;
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM eunha.chat_names")
+        .fetch_one(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(kept, 1);
+}

@@ -23,7 +23,7 @@ Actions
 | ----------- | -------------------------------------------- |
 | **N**       | Opens the composer for a new post            |
 | **⌘ Enter** | Sends the post (**Ctrl Enter** off Apple's)  |
-| **M**       | Opens the composer for a new message         |
+| **M**       | Opens the window a new message starts from   |
 | **⌘ K**     | Opens the search and go-to palette (below)   |
 | **/**       | Goes to search: the sidebar's box, or Search |
 | **.**       | Loads new posts: reloads the page in place   |

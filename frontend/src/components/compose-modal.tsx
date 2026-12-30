@@ -20,6 +20,7 @@ import { getActiveAccountId, getToken } from '../auth.ts'
 import { getStatus } from '../api.ts'
 import { ApiError, type SavedDraft } from '../eunha-api.ts'
 import { Compose, type ComposeHandle, type DraftInfo } from '@/components/compose.tsx'
+import { useNewMessage, useNewMessageOpen } from '@/components/new-message.tsx'
 import { DraftsDialog } from '@/components/drafts-dialog.tsx'
 import {
   AlertDialog,
@@ -42,9 +43,6 @@ import { t } from '@/i18n.tsx'
 type ComposeOptions = {
   replyTo?: mastodon.v1.Status | null
   quoteOf?: mastodon.v1.Status | null
-  // Open as a message, with these people in its To field: those of a chat it
-  // starts from, or nobody yet, as from the Messages page.
-  messageTo?: mastodon.v1.Account[]
   // Open a post that starts with this account's handle: Mastodon's
   // `mentionCompose`, the profile menu's Mention.
   mention?: mastodon.v1.Account
@@ -61,7 +59,6 @@ function draftKeyOf(options?: ComposeOptions): string {
   if (options?.saved) return `saved:${options.saved.id}`
   if (options?.replyTo) return `reply:${options.replyTo.id}`
   if (options?.quoteOf) return `quote:${options.quoteOf.id}`
-  if (options?.messageTo) return `message:${options.messageTo.map((a) => a.id).sort().join(',')}`
   if (options?.mention) return `mention:${options.mention.id}`
   if (options?.text) return `share:${options.text}`
   return 'post'
@@ -93,7 +90,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   const closeTimer = useRef<number | undefined>(undefined)
   const [replyTo, setReplyTo] = useState<mastodon.v1.Status | null>(null)
   const [quoteOf, setQuoteOf] = useState<mastodon.v1.Status | null>(null)
-  const [messageTo, setMessageTo] = useState<mastodon.v1.Account[] | undefined>(undefined)
   const [mention, setMention] = useState<mastodon.v1.Account | null>(null)
   const [text, setText] = useState('')
   // The composer decides its own mode and tells the window, which titles itself
@@ -130,7 +126,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setClosing(false)
     setReplyTo(null)
     setQuoteOf(null)
-    setMessageTo(undefined)
     setMention(null)
     setText('')
     setSaved(null)
@@ -204,7 +199,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
     setDraftKey(draftKeyOf(options))
     setReplyTo(options?.replyTo ?? null)
     setQuoteOf(options?.quoteOf ?? null)
-    setMessageTo(options?.messageTo)
     setMention(options?.mention ?? null)
     setText(options?.text ?? '')
     setSaved(options?.saved ?? null)
@@ -213,10 +207,8 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const start = useCallback((options?: ComposeOptions) => {
-    const people = (accounts?: mastodon.v1.Account[]) => accounts?.map((a) => a.id).join()
     if (drafting) {
       if (replyTo?.id !== options?.replyTo?.id || quoteOf?.id !== options?.quoteOf?.id
-          || people(messageTo) !== people(options?.messageTo)
           || mention?.id !== options?.mention?.id
           || (options?.text && options.text !== text)) {
         toast.info(t({ id: 'eunha.compose_modal.finish_or_close_your_current_draft', defaultMessage: 'Finish or close your current draft to start another.' }))
@@ -224,10 +216,12 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
       return
     }
     begin(options)
-  }, [drafting, replyTo, quoteOf, messageTo, mention, text, begin])
+  }, [drafting, replyTo, quoteOf, mention, text, begin])
 
   // An app's own New post button (docs/operating/app-web-views.md). What else
   // is open over the page closes first; a composer already open stays.
+  const openNewMessage = useNewMessage()
+  const choosing = useNewMessageOpen()
   const startNow = useRef(start)
   startNow.current = start
   useEffect(() => {
@@ -235,22 +229,26 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
       if (!getToken()) return
       event.preventDefault()
       const given = (event as CustomEvent<{ text?: unknown } | null>).detail?.text
-      // On Messages the button is for a new message, as the page's own is, and
-      // on someone's profile for a mention of them.
-      const options = (): ComposeOptions | undefined => {
-        if (typeof given === 'string' && given) return { text: given }
-        const { composes, mention } = composedAt(window.location.pathname)
-        return composes === 'message' ? { messageTo: [] } : mention && { mention }
-      }
+      const words = typeof given === 'string' && given ? given : undefined
+      // Whom a message is to is being chosen, which stays as a post does.
+      if (choosing && !words) return
       // At once, while the app's call is still being handled: an iPhone raises
       // its keyboard only for a focus given then (`focusAt` in compose.tsx).
-      const startAtOnce = () => flushSync(() => startNow.current(options()))
+      const startAtOnce = () =>
+        flushSync(() => {
+          // On Messages the button is for a new message, as the page's own is, and
+          // on someone's profile for a mention of them.
+          const { composes, mention } = composedAt(window.location.pathname)
+          if (words) startNow.current({ text: words })
+          else if (composes === 'message' && !(open && !closing)) openNewMessage()
+          else startNow.current(mention && { mention })
+        })
       if (open && !closing) startAtOnce()
       else closeOverlays(startAtOnce)
     }
     window.addEventListener('eunha:compose', onCompose)
     return () => window.removeEventListener('eunha:compose', onCompose)
-  }, [open, closing])
+  }, [open, closing, choosing, openNewMessage])
 
   const openDrafts = useCallback(() => setDraftsOpen(true), [])
 
@@ -573,7 +571,6 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                 token={token}
                 replyTo={replyTo}
                 quoteOf={quoteOf}
-                messageTo={messageTo}
                 initialText={mention ? `@${mention.acct} ` : text}
                 onTypeChange={setType}
                 onDraftChange={setDirty}

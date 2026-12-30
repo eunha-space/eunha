@@ -46,6 +46,7 @@ import { gatherThreads, withoutMessages } from '../lib/statuses.ts'
 import { kept } from '../lib/kept.ts'
 import { useKeptState } from '../lib/kept-state.ts'
 import { knowAccount, knownAccount, relationships } from '../lib/known.ts'
+import { chatPath } from '../lib/open-chats.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useFollowRequestCount } from '@/hooks/use-follow-request-count.ts'
 import { usePromotion } from '@/hooks/use-promotion.ts'
@@ -1369,7 +1370,7 @@ function ProfilePage() {
                         </ProfileIconAction>
                         <ProfileIconAction
                           label={t({ id: 'account.menu.message', defaultMessage: 'Message' })}
-                          onClick={() => navigate(`/messages/@${account.acct}`, { state: { account } })}
+                          onClick={() => navigate(chatPath([account]), { state: { accounts: [account] } })}
                         >
                           <Mail />
                         </ProfileIconAction>

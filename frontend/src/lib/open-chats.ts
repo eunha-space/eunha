@@ -43,6 +43,9 @@ const known = kept<Known>(200)
 const chats = kept<Kept>(20)
 const coming = new Map<string, Ahead>()
 
+/** The names of group chats, by whom they are with (`audienceKey`). */
+export const chatNames = kept<string | null>(200)
+
 /** A message whose chat may be opened next, and who else is in it, if known. */
 export function knowMessage(message: mastodon.v1.Status, people?: mastodon.v1.Account[]) {
   if (message.visibility !== 'direct') return
@@ -84,3 +87,7 @@ export function aheadOf(people: string, id: string): Ahead | undefined {
   const ahead = coming.get(people)
   return ahead?.id === id ? ahead : undefined
 }
+
+/** The page of the chat with `accounts`, whether or not there is one yet. */
+export const chatPath = (accounts: mastodon.v1.Account[]) =>
+  `/messages/${accounts.map((a) => `@${a.acct}`).join(',')}`

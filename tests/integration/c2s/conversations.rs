@@ -955,6 +955,7 @@ async fn test_chats_need_a_sign_in() {
     for path in [
         "/api/eunha/v1/chats",
         "/api/eunha/v1/chats/unread_count",
+        "/api/eunha/v1/chats/name",
         "/api/eunha/v1/chat_messages",
     ] {
         for token in [None, Some("no-such-token")] {
@@ -1114,4 +1115,144 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
             .len(),
         1
     );
+}
+
+/// `/api/eunha/v1/chats/name`: a group is called the same by everyone in it,
+/// and any of them may change it; nobody else is told, and a chat between two
+/// has no name.
+#[tokio::test]
+async fn test_a_group_chats_first_name_is_everyones_and_a_later_one_its_givers() {
+    let ctx = TestContext::new("conv-chat-name").await;
+    accept_private_mentions(&ctx).await;
+    let (carol_id, carol_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    let (dave_id, dave_token) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "dave", "dave@test.invalid").await;
+    let (alice, bob, carol) = (&ctx.alice_id, &ctx.bob_id, &carol_id.to_string());
+    let rename = |token: String, ids: Value, name: String| {
+        let api = &ctx.api;
+        async move {
+            api.put_json(
+                "/api/eunha/v1/chats/name",
+                Some(&token),
+                &json!({"account_ids": ids, "name": name}),
+            )
+            .await
+        }
+    };
+    let name = |token: String, ids: [String; 2]| {
+        let api = &ctx.api;
+        async move {
+            let path = format!(
+                "/api/eunha/v1/chats/name?account_ids[]={}&account_ids[]={}",
+                ids[0], ids[1]
+            );
+            let resp = api.get(&path, Some(&token)).await;
+            assert_eq!(resp.status(), StatusCode::OK);
+            resp.json::<Value>().await.unwrap()["name"].clone()
+        }
+    };
+
+    // Before there is a message in it.
+    let resp = rename(
+        ctx.alice_token.clone(),
+        json!([bob, carol]),
+        "  Weekend\n hikers ".into(),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.json::<Value>().await.unwrap()["name"],
+        "Weekend hikers"
+    );
+    // Nobody else is told until there is a message.
+    assert_eq!(
+        name(carol_token.clone(), [bob.clone(), alice.clone()]).await,
+        Value::Null
+    );
+
+    let send = |token: String, text: &'static str| {
+        let api = &ctx.api;
+        async move {
+            let resp = api
+                .post_json(
+                    "/api/v1/statuses",
+                    Some(&token),
+                    &json!({"status": text, "visibility": "direct"}),
+                )
+                .await;
+            assert_eq!(resp.status(), StatusCode::OK);
+        }
+    };
+    send(ctx.alice_token.clone(), "@bob @carol hello").await;
+    send(ctx.alice_token.clone(), "@bob just you").await;
+    assert_eq!(
+        name(carol_token.clone(), [bob.clone(), alice.clone()]).await,
+        "Weekend hikers"
+    );
+    // Asking for it as somebody else is asking for another chat.
+    assert_eq!(
+        name(dave_token.clone(), [bob.clone(), carol.clone()]).await,
+        Value::Null
+    );
+
+    // Bob's name for it is his alone, whatever he sends.
+    let resp = rename(
+        ctx.bob_token.clone(),
+        json!([alice, carol]),
+        "Hikers".into(),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    send(ctx.bob_token.clone(), "@alice @carol hi").await;
+    for (token, expected) in [
+        (&ctx.alice_token, "Weekend hikers"),
+        (&ctx.bob_token, "Hikers"),
+    ] {
+        let chats: Vec<Value> = ctx
+            .api
+            .get("/api/eunha/v1/chats", Some(token))
+            .await
+            .json()
+            .await
+            .unwrap();
+        let names: Vec<&Value> = chats.iter().map(|c| &c["name"]).collect();
+        assert_eq!(names, [&json!(expected), &Value::Null]);
+    }
+
+    // Blank, it is what the chat was started with again.
+    let resp = rename(ctx.bob_token.clone(), json!([alice, carol]), " ".into()).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.json::<Value>().await.unwrap()["name"],
+        "Weekend hikers"
+    );
+
+    // A chat that started without a name gets none for everyone.
+    let dave = dave_id.to_string();
+    send(ctx.alice_token.clone(), "@bob @dave hello").await;
+    let resp = rename(ctx.alice_token.clone(), json!([bob, dave]), "Late".into()).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    send(ctx.alice_token.clone(), "@bob @dave again").await;
+    assert_eq!(
+        name(ctx.alice_token.clone(), [bob.clone(), dave.clone()]).await,
+        "Late"
+    );
+    assert_eq!(
+        name(dave_token, [alice.clone(), bob.clone()]).await,
+        Value::Null
+    );
+
+    for (ids, name, status) in [
+        (json!([bob]), "Us", StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            json!([bob, carol]),
+            &*"x".repeat(51),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (json!([bob, "1"]), "Nobody", StatusCode::NOT_FOUND),
+    ] {
+        let resp = rename(ctx.alice_token.clone(), ids, name.to_owned()).await;
+        assert_eq!(resp.status(), status, "{name}");
+    }
 }

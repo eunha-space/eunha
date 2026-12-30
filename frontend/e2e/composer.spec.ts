@@ -98,10 +98,11 @@ async function sentPosts(page: import('@playwright/test').Page) {
   return sent
 }
 
-// The M shortcut opens the composer as a message.
+// What an account whose default is a message opens the composer as.
 const newMessage = async (page: import('@playwright/test').Page) => {
-  await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
-  await page.keyboard.press('m')
+  await signedInAs(page, {}, { privacy: 'direct' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible()
 }
 
@@ -188,7 +189,6 @@ for (const [privacy, says] of [
 // Turning one into a post could publish something written in private.
 test('a message cannot be turned into a post', async ({ page }) => {
   await signedIn(page)
-  await page.goto('/')
   await newMessage(page)
   await expect(page.locator('.compose-panel').getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
 })
@@ -341,10 +341,8 @@ test('the composer on a phone has nothing dimmed behind it', async ({ page }) =>
   await expect(page.locator('.compose-backdrop')).toBeHidden()
 })
 
-// The placeholder changes with the mode, because a message needs to say the
-// thing a Mastodon DM cannot show: there is no To: field, so the recipients
-// are typed into the text like any other mention.
-test('the placeholder tells a message writer where the recipients go', async ({
+// The placeholder changes with the mode.
+test('the placeholder tells a post from a message', async ({
   page,
 }) => {
   await signedIn(page)
@@ -356,7 +354,6 @@ test('the placeholder tells a message writer where the recipients go', async ({
     'What would you like to say?',
   )
 
-  await page.goto('/')
   await newMessage(page)
   await expect(page.locator('.compose-panel textarea')).toHaveAttribute('placeholder', 'Write a message')
 })

@@ -3,12 +3,13 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { findChatWith, lookupAccount, markChatRead } from '../api.ts'
-import { getToken } from '../auth.ts'
+import { getActiveAccountId, getToken } from '../auth.ts'
 import { SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { Handle } from '@/components/handle.tsx'
+import { useChatHeading } from '@/components/chat-name.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { ChatLoading } from '@/components/skeletons.tsx'
 import { knowMessage } from '@/lib/open-chats.ts'
@@ -17,21 +18,25 @@ import { errorMessage } from '@/lib/utils.ts'
 
 /**
  * `/messages/@acct`: the chat with one account, where a profile's Message
- * button leads. One the reader already has with that account alone opens as
+ * button leads, or `/messages/@acct,@acct` with several, where the new message
+ * window does. One the reader already has with exactly those people opens as
  * the Messages list opens it; without one, this is that view with nothing in
  * it yet, and the first message sent moves to the chat it starts.
  */
 export default function MessageWith() {
   const { acct = '' } = useParams()
-  const handle = acct.replace(/^@/, '')
+  const handles = [...new Set(acct.split(',').map((h) => h.trim().replace(/^@/, '')).filter(Boolean))]
+  const people = handles.join()
   const token = getToken()
   const navigate = useNavigate()
-  // The profile hands over the account it shows, so the page need not look
-  // it up again.
-  const handed = (useLocation().state as { account?: mastodon.v1.Account } | null)?.account
-  const [account, setAccount] = useState<mastodon.v1.Account | null>(
-    handed && handed.acct === handle ? handed : null,
-  )
+  // Whoever leads here hands over the accounts it shows, so the page need not
+  // look them up again.
+  const handed = (useLocation().state as { accounts?: mastodon.v1.Account[] } | null)?.accounts
+  const [found, setFound] = useState<{ people: string; accounts: mastodon.v1.Account[] } | null>(null)
+  const accounts =
+    handed && handed.map((a) => a.acct).join() === people
+      ? handed
+      : found?.people === people ? found.accounts : null
   const [fresh, setFresh] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -40,12 +45,11 @@ export default function MessageWith() {
     let active = true
     setError(null)
     setFresh(false)
-    const found = account?.acct === handle ? Promise.resolve(account) : lookupAccount(handle, token)
-    found
-      .then(async (acc) => {
+    Promise.resolve(accounts ?? Promise.all(handles.map((h) => lookupAccount(h, token))))
+      .then(async (accounts) => {
         if (!active) return
-        setAccount(acc)
-        const chat = await findChatWith(token, [acc.id])
+        setFound({ people, accounts })
+        const chat = await findChatWith(token, accounts.map((a) => a.id))
         if (!active) return
         const last = chat?.lastStatus
         if (chat && last) {
@@ -62,16 +66,37 @@ export default function MessageWith() {
     return () => {
       active = false
     }
-    // The account is looked up again only when the address changes.
+    // The accounts are looked up again only when the address changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handle, token, navigate])
+  }, [people, token, navigate])
 
-  const name = account ? account.displayName || account.username : `@${handle}`
+  const name = accounts
+    ? accounts.map((a) => a.displayName || a.username).join(', ')
+    : handles.map((h) => `@${h}`).join(', ')
+
+  const ids = accounts?.map((a) => a.id).filter((id) => id !== getActiveAccountId())
+  const heading = useChatHeading(
+    token,
+    ids ? [...new Set(ids)].sort().join(',') : null,
+    handles.map((h, i) => (
+      <span key={h}>
+        {i > 0 && ', '}
+        {accounts ? <DisplayName account={accounts[i]} /> : <Handle acct={h} />}
+      </span>
+    )),
+    // One with a message in it is opened at that instead.
+    false,
+  )
 
   return (
     <div className="page-frame flex flex-col pb-(--tab-bar-height)">
       <TopBar compose={false} />
-      <PageHeader title={account ? <DisplayName account={account} /> : <Handle acct={handle} />} back="/messages" />
+      <PageHeader
+        title={heading.title}
+        back="/messages"
+      >
+        {heading.action}
+      </PageHeader>
       {!token ? (
         <PageBody>
           <SignInNote>
@@ -82,7 +107,7 @@ export default function MessageWith() {
         <PageBody>
           <p className="text-destructive text-sm">{error}</p>
         </PageBody>
-      ) : !fresh || !account ? (
+      ) : !fresh || !accounts ? (
         <ChatLoading />
       ) : (
         <>
@@ -96,9 +121,9 @@ export default function MessageWith() {
           <div className="bg-background sticky bottom-(--tab-bar-height) z-20 mt-auto pt-3 pb-3">
             <MessageComposer
               token={token}
-              to={account}
+              to={accounts}
               onPosted={(posted) => {
-                knowMessage(posted, [account])
+                knowMessage(posted, accounts)
                 navigate(`/@${posted.account.acct}/${posted.id}`, { replace: true })
               }}
             />

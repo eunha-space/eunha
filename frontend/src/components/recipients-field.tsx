@@ -26,40 +26,22 @@ import { t } from '@/i18n.tsx'
 // looks once, as the text changes, when the matches are yet to be fetched.
 // Base UI has `'always'` in the root its Autocomplete and Combobox share, but
 // types it for Autocomplete alone.
-const HIGHLIGHT_FIRST = 'always' as unknown as boolean
+export const HIGHLIGHT_FIRST = 'always' as unknown as boolean
 
 /** What is typed, less the `@` a handle may be written with. */
 const searchFor = (query: string) => query.trim().replace(/^@/, '')
 
-function AccountAvatar({ account, className }: { account: mastodon.v1.Account; className: string }) {
+export function AccountAvatar({ account, className }: { account: mastodon.v1.Account; className: string }) {
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   return <img src={avatar.src} alt="" className={className} {...avatar.hover} />
 }
 
 /**
- * Whom a new message goes to: people found by name or handle, each kept as a
- * chip. `query` is what is typed and not yet chosen, which the composer holds
- * so that it does not send a message without someone the writer meant to add.
+ * The people `query` finds, by name or handle, less those already in
+ * `recipients`, as the composer's To field and the new message window list
+ * them. `q` is what is searched for, `''` for nothing.
  */
-export function RecipientsField({
-  token,
-  recipients,
-  onRecipientsChange,
-  query,
-  onQueryChange,
-  inputRef,
-  disabled,
-}: {
-  token: string
-  recipients: mastodon.v1.Account[]
-  onRecipientsChange: (accounts: mastodon.v1.Account[]) => void
-  query: string
-  onQueryChange: (query: string) => void
-  inputRef?: Ref<HTMLInputElement>
-  disabled?: boolean
-}) {
-  const anchor = useComboboxAnchor()
-  const [open, setOpen] = useState(false)
+export function useRecipientSearch(token: string, query: string, recipients: mastodon.v1.Account[]) {
   const [found, setFound] = useState<{ q: string; accounts: mastodon.v1.Account[] }>({ q: '', accounts: [] })
   const q = searchFor(query)
 
@@ -89,6 +71,63 @@ export function RecipientsField({
       !recipients.some((r) => r.id === a.id) &&
       (!searching || a.acct.toLowerCase().includes(typed) || a.displayName.toLowerCase().includes(typed)),
   )
+
+  return { q, searching, suggestions }
+}
+
+/** The people chosen, each with a button that takes them out again. */
+export function RecipientChips({ recipients }: { recipients: mastodon.v1.Account[] }) {
+  return (
+    <>
+      {recipients.map((a) => (
+        <ComboboxChip
+          key={a.id}
+          showRemove={false}
+          title={handle(a.acct)}
+          className="bg-background h-6 max-w-full pr-0"
+        >
+          <AccountAvatar account={a} className="size-4 shrink-0 rounded-sm" />
+          <DisplayName account={a} className="truncate" />
+          <ComboboxPrimitive.ChipRemove
+            render={<Button variant="ghost" size="icon-xs" />}
+            aria-label={t(
+              { id: 'eunha.recipients.remove', defaultMessage: 'Remove {name}' },
+              { name: a.displayName || a.username },
+            )}
+          >
+            <X />
+          </ComboboxPrimitive.ChipRemove>
+        </ComboboxChip>
+      ))}
+    </>
+  )
+}
+
+/**
+ * Whom a new message goes to: people found by name or handle, each kept as a
+ * chip. `query` is what is typed and not yet chosen, which the composer holds
+ * so that it does not send a message without someone the writer meant to add.
+ */
+export function RecipientsField({
+  token,
+  recipients,
+  onRecipientsChange,
+  query,
+  onQueryChange,
+  inputRef,
+  disabled,
+}: {
+  token: string
+  recipients: mastodon.v1.Account[]
+  onRecipientsChange: (accounts: mastodon.v1.Account[]) => void
+  query: string
+  onQueryChange: (query: string) => void
+  inputRef?: Ref<HTMLInputElement>
+  disabled?: boolean
+}) {
+  const anchor = useComboboxAnchor()
+  const [open, setOpen] = useState(false)
+  const { q, searching, suggestions } = useRecipientSearch(token, query, recipients)
 
   return (
     <Combobox
@@ -123,26 +162,7 @@ export function RecipientsField({
         ref={anchor}
         className="min-w-0 flex-1 border-0 px-1 focus-within:ring-0 dark:bg-transparent"
       >
-        {recipients.map((a) => (
-          <ComboboxChip
-            key={a.id}
-            showRemove={false}
-            title={handle(a.acct)}
-            className="bg-background h-6 max-w-full pr-0"
-          >
-            <AccountAvatar account={a} className="size-4 shrink-0 rounded-sm" />
-            <DisplayName account={a} className="truncate" />
-            <ComboboxPrimitive.ChipRemove
-              render={<Button variant="ghost" size="icon-xs" />}
-              aria-label={t(
-                { id: 'eunha.recipients.remove', defaultMessage: 'Remove {name}' },
-                { name: a.displayName || a.username },
-              )}
-            >
-              <X />
-            </ComboboxPrimitive.ChipRemove>
-          </ComboboxChip>
-        ))}
+        <RecipientChips recipients={recipients} />
         <ComboboxChipsInput
           ref={inputRef}
           aria-label={t({ id: 'eunha.recipients.label', defaultMessage: 'Recipients' })}

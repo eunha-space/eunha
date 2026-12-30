@@ -4665,7 +4665,7 @@ eunha = """
 `POST /api/v1/statuses` and `PUT /api/v1/statuses/:id` take `only_mention[]`, \
 the ids of the accounts to mention; anyone else the text names is plain text. \
 The web client's message box sends whom the chat is with, and a new message \
-has a To field, where Mastodon's composer takes the recipients from the text. \
+starts by choosing them, where Mastodon's composer takes the recipients from the text. \
 Without it, as from \
 other apps, mentions are Mastodon's."""
 why = """
@@ -4711,6 +4711,24 @@ is Mastodon's, for other apps."""
 why = """
 Writing to somebody again is going on with a chat, not starting another, and \
 an app that starts a thread with each message should not split it."""
+evidence = "tests/integration/c2s/conversations.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "group-chat-names"
+kind = "addition"
+summary = "A group chat can have a name"
+mastodon = "A direct message to several people is shown by who they are, and has no name."
+eunha = """
+What the author of a group chat's first message called it, with \
+`PUT /api/eunha/v1/chats/name`, is its name for everyone in it. The direct messages \
+sent in it carry it as `chatName`, by which other Eunha servers know it; other \
+software leaves it out. Anyone in the chat can rename it for themself alone, \
+which nobody else is told."""
+why = """
+A group is easier to find and to tell from another by a name than by a list of \
+people. A chat has no owner to say who may rename it for the rest, so nobody can."""
 evidence = "tests/integration/c2s/conversations.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"

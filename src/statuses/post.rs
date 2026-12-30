@@ -659,6 +659,12 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     // The "bell" — `FeedInsertWorker#notify?` — is the fan-out's
     // (`crate::feed::distribute`).
 
+    // The first message of a group chat gives everyone the name its author
+    // gave it: before it is in anyone's chats, or goes to other servers.
+    if visibility == "direct" {
+        crate::statuses::chat_names::share_first(&state.db, account.id, status.id).await?;
+    }
+
     // Fan-out to follower feeds and list feeds in background (non-blocking)
     crate::feed::distribute_later(&state, status.id).await;
 

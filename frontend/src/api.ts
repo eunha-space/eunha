@@ -913,16 +913,19 @@ async function cursorPage<T>(
   return { items: camelize(await res.json()) as T[], next: next?.[1] ?? null }
 }
 
+/** A chat in the list, with the name its people gave it, if it is a group's. */
+export type Chat = mastodon.v1.Conversation & { name: string | null }
+
 /**
  * The reader's chats, newest first, a page at a time. A chat is every direct
  * message between the same people, whichever threads they are in:
  * `/api/eunha/v1/chats`, where Mastodon's conversations are one for each
  * thread. Its `id` is that of its newest conversation.
  */
-export async function* getChats(token: string): AsyncGenerator<mastodon.v1.Conversation[]> {
+export async function* getChats(token: string): AsyncGenerator<Chat[]> {
   let maxId: string | null = null
   do {
-    const page: { items: mastodon.v1.Conversation[]; next: string | null } =
+    const page: { items: Chat[]; next: string | null } =
       await cursorPage('/api/eunha/v1/chats', token, { maxId: maxId ?? undefined })
     if (page.items.length === 0) return
     yield page.items
@@ -934,10 +937,33 @@ export async function* getChats(token: string): AsyncGenerator<mastodon.v1.Conve
 export async function findChatWith(
   token: string,
   accountIds: string[],
-): Promise<mastodon.v1.Conversation | null> {
-  const { items } = await cursorPage<mastodon.v1.Conversation>('/api/eunha/v1/chats', token, { accountIds, limit: 1 })
+): Promise<Chat | null> {
+  const { items } = await cursorPage<Chat>('/api/eunha/v1/chats', token, { accountIds, limit: 1 })
   return items[0] ?? null
 }
+
+/** The longest name a group chat takes. */
+export const CHAT_NAME_LENGTH = 50
+
+async function chatName(token: string, accountIds: string[], init?: RequestInit): Promise<string | null> {
+  const params = new URLSearchParams(accountIds.map((id) => ['account_ids[]', id]))
+  const res = await fetch(`${window.location.origin}/api/eunha/v1/chats/name${init ? '' : `?${params}`}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+  })
+  if (!res.ok) throw await responseError(res)
+  return ((await res.json()) as { name: string | null }).name
+}
+
+/** What the reader calls the group chat with `accountIds`, if anything. */
+export const getChatName = (token: string, accountIds: string[]) => chatName(token, accountIds)
+
+/**
+ * Names that chat for the reader, and for everyone in it if they go on to send
+ * its first message; `''` goes back to the name it was started with.
+ */
+export const setChatName = (token: string, accountIds: string[], name: string) =>
+  chatName(token, accountIds, { method: 'PUT', body: JSON.stringify({ account_ids: accountIds, name }) })
 
 /**
  * The messages of the chat with exactly `accountIds`, who may include the

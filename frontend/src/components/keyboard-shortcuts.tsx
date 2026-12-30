@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { getToken } from '../auth.ts'
 import { getMeAccount } from '../me.ts'
 import { useComposeModal } from '@/components/compose-modal.tsx'
+import { useNewMessage } from '@/components/new-message.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import {
   Dialog,
@@ -105,6 +106,7 @@ const GO_TO: Record<string, (acct: string) => string> = {
 export function KeyboardShortcuts() {
   const navigate = useNavigate()
   const { openCompose, openDrafts } = useComposeModal()
+  const openNewMessage = useNewMessage()
   const [help, setHelp] = useState(false)
   const [goToUser, setGoToUser] = useState(false)
   const chord = useRef(0)
@@ -152,7 +154,7 @@ export function KeyboardShortcuts() {
         if (member) {
           switch (key) {
             case 'n': openCompose(); return true
-            case 'm': openCompose({ messageTo: [] }); return true
+            case 'm': openNewMessage(); return true
             case 'i': navigate('/messages'); return true
             case '/': {
               const box = Array.from(document.querySelectorAll<HTMLInputElement>('.right-sidebar input[type="search"]'))
@@ -173,7 +175,7 @@ export function KeyboardShortcuts() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navigate, openCompose, openDrafts])
+  }, [navigate, openCompose, openDrafts, openNewMessage])
 
   return (
     <>

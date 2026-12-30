@@ -43,6 +43,9 @@ pub fn note_context() -> Value {
             "_misskey_quote": "https://misskey-hub.net/ns#_misskey_quote",
             // FEP-c0e0's list of a post's reactions, which is eunha's.
             "emojiReactions": { "@id": "http://fedibird.com/ns#emojiReactions", "@type": "@id" },
+            // What a group chat was started as (`crate::statuses::chat_names`).
+            "eunha": "https://eunha.social/ns#",
+            "chatName": "eunha:chatName",
             "quoteAuthorization": {
                 "@id": "https://w3id.org/fep/044f#quoteAuthorization",
                 "@type": "@id"
@@ -576,6 +579,13 @@ pub async fn build_note(
     // post's `replies`, `likes` and `shares`, which eunha serves.
     for (key, value) in serializer_extras(state, domain, status_id).await? {
         note[key] = value;
+    }
+    // The name a group chat was started with, for other eunha servers. Only
+    // those in the chat are sent or served one.
+    if s.visibility == vis::DIRECT {
+        if let Some(name) = crate::statuses::chat_names::of_status(&state.db, status_id).await? {
+            note[crate::statuses::chat_names::NAME_TERM] = json!(name);
+        }
     }
     // Who they are, where anyone may ask (`listed-interactions`).
     if crate::api::ap::status_collections::names_interactions(state, s.visibility) {

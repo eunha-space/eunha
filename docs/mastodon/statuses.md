@@ -156,12 +156,13 @@ accounts a post may mention: the handle of anyone else in its text stays plain
 text, and they are neither notified nor sent it. Without the parameter, as from
 other apps, everyone named is mentioned. See [divergences](./divergences.md).
 
-A new message in the web client has a To field, where people are found by name
-or handle; several make a group. A whole handle that no account here has is
-looked up on its own server. The message goes to those chosen, with their
-handles in front of the text as `only_mention[]` names them, and opens as
-their chat. When they already have one, the message goes on with it, as an
-answer to its newest message.
+A new message in the web client starts from a window of its own, which asks
+only whom it is to. People are found by name or handle, and those the member has
+chats with or follows are listed before anything is typed. A whole handle that
+no account here has is looked up on its own server. **Next** opens the chat with
+everyone chosen, at `/messages/@bob,@carol`: the one they already have, or an
+empty one that the first message starts. **Create group**, in the same window,
+takes two people or more and, if the member likes, a name.
 
 The message box in a chat sends it with whom the chat is with, when writing
 and when editing. The box starts each message with their handles, which other
@@ -182,7 +183,7 @@ uses Eunha's own endpoints, which gather them by whom they are with
     read, or take off the list, every conversation of the chat.
 
 Different people make a different chat, always. Nobody can be added to one: the
-button in a chat's header opens a new message with its people in the To field,
+button in a chat's header opens the new message window with its people chosen,
 for the writer to add others. Sent to them all, it answers nothing, so it
 starts a conversation in other apps too, and has none of the messages from
 before.
@@ -191,6 +192,30 @@ The two lists take `limit` and `max_id`, and page by the `Link` header. A reply
 that takes a thread of messages to other people is in the chat with those
 people. Posts in the thread that are not direct messages are shown above the
 chat. See [divergences](./divergences.md).
+
+A group, a chat with two or more other people, can have a name of up to 50
+characters, which Mastodon has nowhere for. The one it is started with is
+everyone's: what the author of its first message called it when they sent it.
+It is kept in `eunha.chat_names` by who is in the chat, and never changes. A
+chat that started without one never gets one for everyone. Anyone in it can call
+it something else in its header, which only they see
+(`eunha.own_chat_names`); emptying that goes back to the name it was started
+with. So the same people have one group, and choosing them again under
+**Create group** with another name renames it for the member alone.
+
+ -  `GET /api/eunha/v1/chats/name` gives the `name` the member sees for the
+    chat with exactly `account_ids[]`, or `null`, whether or not it has a
+    message yet. A chat in `GET /api/eunha/v1/chats` has its `name` too.
+ -  `PUT /api/eunha/v1/chats/name` sets the member's own, for `account_ids[]`
+    and `name`; a blank `name` takes it off.
+
+Each direct message in a chat started with a name carries that name in its Note,
+as `chatName` (`https://eunha.social/ns#chatName`). Another Eunha server takes
+it from the first message of the chat it has, and no later one changes it. A
+member's own name is never sent. Mastodon and other software leave `chatName`
+out, so people there see an ordinary direct message with everyone's handles. A
+message that mentions somebody this server has yet to fetch does not name the
+chat.
 
 A post that replies to nothing but opens with a mention of someone else, such
 as `@alice hello`, is taken for a reply to that account in the timelines, as

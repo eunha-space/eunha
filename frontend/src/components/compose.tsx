@@ -169,7 +169,6 @@ export function Compose({
   token,
   replyTo,
   quoteOf,
-  messageTo,
   initialText = '',
   draftKey,
   saved,
@@ -188,9 +187,6 @@ export function Compose({
   token: string
   replyTo: mastodon.v1.Status | null
   quoteOf?: mastodon.v1.Status | null
-  // Opens the composer as a message: direct visibility, with these people
-  // already in the To field, or nobody yet. `undefined` means "not a message".
-  messageTo?: mastodon.v1.Account[]
   // What the composer opens with, for a link that shares something here.
   initialText?: string
   // What this browser keeps the draft under until it is sent, so that a page
@@ -248,19 +244,19 @@ export function Compose({
   const [defaultVisibility, setDefaultVisibility] = useState(() => getMeAccount()?.defaultVisibility)
   // A draft never goes wider than it was written for, nor wider than the
   // account goes now.
-  const visibility: mastodon.v1.StatusVisibility = messageTo !== undefined
-    ? 'direct'
-    : morePrivate(
-        restored?.visibility,
-        morePrivate(quoteFloor, morePrivate(replyFloor(replyTo), defaultVisibility ?? 'public')),
-      )
+  const visibility: mastodon.v1.StatusVisibility = morePrivate(
+    restored?.visibility,
+    morePrivate(quoteFloor, morePrivate(replyFloor(replyTo), defaultVisibility ?? 'public')),
+  )
+  // What an account whose default is direct writes, or a draft that was. A new
+  // message is otherwise started from its own window (`NewMessageProvider`).
   // A reply stays a reply, though it answers a message.
   const isMessage = !replyTo && visibility === 'direct'
   // Whom a message goes to, chosen in its To field, and what is typed there
   // and not yet chosen. The server reads whom to send to from the text, so
   // their handles go in front of it, as in a chat; anyone named in the text
   // itself is only written about.
-  const [recipients, setRecipients] = useState<mastodon.v1.Account[]>(restored?.recipients ?? messageTo ?? [])
+  const [recipients, setRecipients] = useState<mastodon.v1.Account[]>(restored?.recipients ?? [])
   const [recipientQuery, setRecipientQuery] = useState('')
   const recipientsRef = useRef<HTMLInputElement>(null)
   const address = isMessage ? recipients.map((a) => `@${a.acct} `).join('') : ''
@@ -370,11 +366,6 @@ export function Compose({
   // does not, as the keyboard would come up over the page.
   useLayoutEffect(() => {
     if (replyTo) return
-    // A message starts with whom it is to.
-    if (messageTo !== undefined) {
-      recipientsRef.current?.focus({ preventScroll: true })
-      return
-    }
     if (!startText && framed && window.matchMedia?.('(pointer: coarse)').matches) return
     focusAt(startText.length)
     // Once, when the composer opens.
@@ -427,9 +418,9 @@ export function Compose({
     const seed = replyTo
       ? statusToTextMentions(replyTo, getMeId())
       : initialText
-    const addressed = isMessage && (!!recipientQuery.trim() || recipients.map((a) => a.id).join() !== (messageTo ?? []).map((a) => a.id).join())
+    const addressed = isMessage && (!!recipientQuery.trim() || recipients.length > 0)
     onDraftChange?.(addressed || text !== seed || warning !== seedWarning || !!poll || attachments.length > 0 || uploading || busy)
-  }, [onDraftChange, saved, edited, text, warning, poll, attachments.length, uploading, busy, replyTo, messageTo, isMessage, recipients, recipientQuery, initialText, seedWarning])
+  }, [onDraftChange, saved, edited, text, warning, poll, attachments.length, uploading, busy, replyTo, isMessage, recipients, recipientQuery, initialText, seedWarning])
 
   // The draft as this browser keeps it. Only what was typed: an empty draft
   // with a warning turned on, or somebody in its To field, is quicker to make

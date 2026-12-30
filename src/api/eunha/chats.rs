@@ -12,7 +12,11 @@
 //!  -  `POST /api/eunha/v1/chats/:id/read` and `DELETE /api/eunha/v1/chats/:id`:
 //!     every conversation of the chat that conversation is in;
 //!  -  `GET /api/eunha/v1/chat_messages`: the messages of the chat with
-//!     exactly `account_ids[]`, newest first.
+//!     exactly `account_ids[]`, newest first;
+//!  -  `GET` and `PUT /api/eunha/v1/chats/name`: what the member calls the
+//!     group chat with exactly `account_ids[]`
+//!     (`crate::statuses::chat_names`), whether or not there is a message in
+//!     it yet. A chat in the list has it as `name`.
 //!
 //! The member may be among `account_ids[]`, and makes no difference to it: a
 //! chat with nobody else is their notes to themself.
@@ -26,16 +30,18 @@ use axum::{
     routing::{get, post},
     Extension, Json, Router,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     api::mastodon::{link_headers, link_headers_continuing},
+    entities::types::Conversation,
     entities::{feature_approval::hydrate_statuses, status_lists::build_status_list_with_filters},
     error::{AppError, AppResult},
     extractors::{FlexId, FlexIds, Params, RubyInt},
     middleware::AuthenticatedUser,
     state::AppState,
     statuses::{
+        chat_names,
         direct_conversations::{push_to_streaming, render_conversations, ConvRow},
         visibility::permitted_statuses,
     },
@@ -45,6 +51,7 @@ pub fn routes() -> Router {
     Router::new()
         .route("/api/eunha/v1/chats", get(index))
         .route("/api/eunha/v1/chats/unread_count", get(unread_count))
+        .route("/api/eunha/v1/chats/name", get(name).put(rename))
         .route("/api/eunha/v1/chats/{id}", axum::routing::delete(remove))
         .route("/api/eunha/v1/chats/{id}/read", post(read))
         .route("/api/eunha/v1/chat_messages", get(messages))
@@ -75,6 +82,14 @@ fn participants(ids: &FlexIds, viewer: i64) -> Vec<i64> {
     ids.sort_unstable();
     ids.dedup();
     ids
+}
+
+/// A chat as the list has it: a `Conversation`, and what the member calls it.
+#[derive(Serialize)]
+struct Chat {
+    #[serde(flatten)]
+    conversation: Conversation,
+    name: Option<String>,
 }
 
 /// `GET /api/eunha/v1/chats`
@@ -110,7 +125,17 @@ async fn index(
     )
     .fetch_all(&state.db)
     .await?;
-    let chats = render_conversations(&state, auth.account_id, &rows).await?;
+    let people: Vec<Vec<i64>> = rows
+        .iter()
+        .map(|row| everyone(&row.participant_account_ids, auth.account_id))
+        .collect();
+    let names = chat_names::names(&state.db, auth.account_id, &people).await?;
+    let chats: Vec<Chat> = render_conversations(&state, auth.account_id, &rows)
+        .await?
+        .into_iter()
+        .zip(names)
+        .map(|(conversation, name)| Chat { conversation, name })
+        .collect();
     let cursor = |row: Option<&ConvRow>| row.and_then(|r| r.last_status_id).map(|i| i.to_string());
     let bounds = cursor(rows.first()).zip(cursor(rows.last()));
     let bounds = bounds.as_ref().map(|(n, o)| (n.as_str(), o.as_str()));
@@ -175,6 +200,93 @@ async fn messages(
     let more = ids.len() as i64 == limit;
     let links = link_headers_continuing(&headers, &uri, bounds, more);
     Ok((links, Json(statuses)))
+}
+
+/// Everyone in `viewer`'s chat with `participants`, as its name is kept by.
+fn everyone(participants: &[i64], viewer: i64) -> Vec<i64> {
+    chat_names::key(participants.iter().copied().chain([viewer]).collect())
+}
+
+#[derive(Debug, Deserialize)]
+struct NameParams {
+    account_ids: Option<FlexIds>,
+    name: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ChatName {
+    name: Option<String>,
+}
+
+/// `GET /api/eunha/v1/chats/name`
+async fn name(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Params(params): Params<NameParams>,
+) -> AppResult<Json<ChatName>> {
+    auth.require_scope("read:statuses")?;
+    let ids = params.account_ids.unwrap_or(FlexIds(vec![]));
+    let chat = everyone(&ids.0, auth.account_id);
+    let name = chat_names::names(&state.db, auth.account_id, &[chat])
+        .await?
+        .pop()
+        .flatten();
+    Ok(Json(ChatName { name }))
+}
+
+/// `PUT /api/eunha/v1/chats/name`: for the member alone, unless they go on to
+/// send the chat's first message, which gives it to everyone. A blank `name`
+/// goes back to the one the chat was started with.
+async fn rename(
+    state: AppState,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Params(params): Params<NameParams>,
+) -> AppResult<Json<ChatName>> {
+    auth.require_scope("write:conversations")?;
+    let ids = params.account_ids.unwrap_or(FlexIds(vec![]));
+    let chat = everyone(&ids.0, auth.account_id);
+    if chat.len() < 3 {
+        return Err(AppError::Unprocessable(
+            "Only a chat with two or more other people has a name".into(),
+        ));
+    }
+    // As many as a message may mention, and its author.
+    if chat.len() > crate::federation::MAX_MENTIONS + 1 {
+        return Err(AppError::Unprocessable("Too many people".into()));
+    }
+    let name = chat_names::clean(params.name.as_deref().unwrap_or_default());
+    if name.chars().count() > chat_names::MAX_LENGTH {
+        return Err(AppError::Unprocessable(format!(
+            "Name is too long (maximum is {} characters)",
+            chat_names::MAX_LENGTH
+        )));
+    }
+    let known: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE id = ANY($1)")
+        .bind(&chat)
+        .fetch_one(&state.db)
+        .await?;
+    if known != chat.len() as i64 {
+        return Err(AppError::NotFound);
+    }
+    chat_names::rename(&state.db, auth.account_id, &chat, &name).await?;
+    // The member's other windows show it at once.
+    let row: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM account_conversations
+         WHERE account_id = $1 AND participant_account_ids = array_remove($2, $1)
+         ORDER BY last_status_id DESC NULLS LAST LIMIT 1",
+    )
+    .bind(auth.account_id)
+    .bind(&chat)
+    .fetch_optional(&state.db)
+    .await?;
+    if let Some(row) = row {
+        push_to_streaming(&state, row).await;
+    }
+    let name = chat_names::names(&state.db, auth.account_id, &[chat])
+        .await?
+        .pop()
+        .flatten();
+    Ok(Json(ChatName { name }))
 }
 
 /// Whom the member's conversation `id` is with.

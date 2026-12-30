@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { ChevronRight, Inbox, Plus, Trash2 } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
-import { deleteChat, getChats, markChatRead } from '../api.ts'
+import { deleteChat, getChats, markChatRead, type Chat } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { useMessageRequestCount } from '../hooks/use-message-request-count.ts'
 import { preloadList, useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
@@ -14,12 +14,12 @@ import { TopBar } from '@/components/top-bar.tsx'
 import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
-import { useComposeModal } from '@/components/compose-modal.tsx'
+import { useNewMessage } from '@/components/new-message.tsx'
 import { useConfirm } from '@/components/confirm.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
-import { fetchAhead, knowMessage } from '@/lib/open-chats.ts'
+import { chatNames, fetchAhead, knowMessage } from '@/lib/open-chats.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
 import { audienceKey, excerpt } from '@/components/message-bubble.tsx'
@@ -37,7 +37,7 @@ function ConversationRow({
   onRead,
   onRemoved,
 }: {
-  conversation: mastodon.v1.Conversation
+  conversation: Chat
   token: string
   onRead: (id: string) => void
   onRemoved: (id: string) => void
@@ -48,14 +48,17 @@ function ConversationRow({
   const accounts = conversation.accounts
   const lead = accounts[0]
   const avatar = useAnimatedImage(lead?.avatar, lead?.avatarStatic)
-  const name = participants(accounts)
+  const name = conversation.name ?? participants(accounts)
   // Without a last status there is no thread to open and nothing to preview,
   // so the row is a dead end — the server can return one after its only post
   // was deleted.
   const href = last ? `/@${last.account.acct}/${last.id}` : null
 
   const open = () => {
-    if (last) knowMessage(last, accounts)
+    if (last) {
+      knowMessage(last, accounts)
+      chatNames.set(audienceKey(last), conversation.name)
+    }
     if (conversation.unread) {
       // At once, so that the list has it as read on coming back to it.
       onRead(conversation.id)
@@ -106,7 +109,7 @@ function ConversationRow({
             as="span"
             className={cn('truncate text-sm', conversation.unread && 'font-semibold')}
           >
-            {accounts.length === 0
+            {conversation.name || accounts.length === 0
               ? name
               : accounts.map((a, i) => (
                   <span key={a.id}>
@@ -159,20 +162,19 @@ function ConversationRow({
   )
 }
 
-// In the column's title bar, at its end, for someone signed in. Opening with
-// `messageTo: []` starts an unaddressed message, whose To field comes first.
+// In the column's title bar, at its end, for someone signed in.
 export function NewMessageButton() {
-  const { openCompose } = useComposeModal()
+  const openNewMessage = useNewMessage()
   if (!getToken()) return null
   return (
-    <Button size="xs" onClick={() => openCompose({ messageTo: [] })}>
+    <Button size="xs" onClick={() => openNewMessage()}>
       <Plus /> {t({ id: 'messages.new', defaultMessage: 'New' })}
     </Button>
   )
 }
 
 // Whom a chat is with, which is what makes it the same chat.
-const peopleIn = (c: mastodon.v1.Conversation) => c.accounts.map((a) => a.id).sort().join(',')
+const peopleIn = (c: Chat) => c.accounts.map((a) => a.id).sort().join(',')
 
 // Messages from people the reader does not follow and has not written to are
 // held as requests, so the list says that they are there.
@@ -204,7 +206,7 @@ export const preloadMessages = (token: string) =>
 
 export function MessagesFeed() {
   const token = getToken()
-  const feed = useInfinitePaginator<mastodon.v1.Conversation>(
+  const feed = useInfinitePaginator<Chat>(
     () => getChats(token ?? ''),
     [token],
     'messages',
@@ -223,7 +225,7 @@ export function MessagesFeed() {
       getChats(token)
         .next()
         .then(({ value }) => {
-          const newest: mastodon.v1.Conversation[] = value ?? []
+          const newest: Chat[] = value ?? []
           const people = new Set(newest.map(peopleIn))
           const ids = new Set(newest.map((c) => c.id))
           mutate((items) => [...newest, ...items.filter((c) => !people.has(peopleIn(c)) && !ids.has(c.id))])

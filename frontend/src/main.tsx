@@ -32,6 +32,7 @@ import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
 import { NotificationsStream } from './components/notifications-stream.tsx'
 import { MessagesStream } from './components/messages-stream.tsx'
+import { NewMessageProvider } from './components/new-message.tsx'
 import { fetchLater, lazyPage } from '@/lib/lazy-page.ts'
 import { openForHost } from '@/lib/host.ts'
 import { animatePageChanges } from '@/lib/page-change.ts'
@@ -210,7 +211,8 @@ const routes = [
   { path: '/favourites', element: <Saved /> },
   { path: '/scheduled', element: <ScheduledStatuses /> },
   { path: '/messages', element: <Messages /> },
-  // The conversation with one account, `@acct` as a profile's own path has it.
+  // The conversation with one account, `@acct` as a profile's own path has it,
+  // or with several, separated by commas.
   { path: '/messages/:acct', element: <MessageWith /> },
   { path: '/explore', element: <Explore /> },
   { path: '/explore/posts', element: <Explore /> },
@@ -320,26 +322,28 @@ const routes = [
 function Root() {
   return (
     <ConfirmProvider>
-      <ComposeModalProvider>
-        <InteractionDialogProvider>
-          <SiteBackground />
-          <NavigationScroll />
-          <HostState />
-          <NotificationsStream />
-          <MessagesStream />
-          <KeyboardShortcuts />
-          <CommandPaletteKey />
-          <TermsOfServiceInterstitial />
-          {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css)
-              and, for one shown at the top, of the status bar. */}
-          <Toaster
-            mobileOffset={{
-              top: 'calc(env(safe-area-inset-top) + 16px)',
-              bottom: 'calc(var(--tab-bar-height) + 16px)',
-            }}
-          />
-        </InteractionDialogProvider>
-      </ComposeModalProvider>
+      <NewMessageProvider>
+        <ComposeModalProvider>
+          <InteractionDialogProvider>
+            <SiteBackground />
+            <NavigationScroll />
+            <HostState />
+            <NotificationsStream />
+            <MessagesStream />
+            <KeyboardShortcuts />
+            <CommandPaletteKey />
+            <TermsOfServiceInterstitial />
+            {/* On a phone, clear of the tab bar (`--tab-bar-height`, styles.css)
+                and, for one shown at the top, of the status bar. */}
+            <Toaster
+              mobileOffset={{
+                top: 'calc(env(safe-area-inset-top) + 16px)',
+                bottom: 'calc(var(--tab-bar-height) + 16px)',
+              }}
+            />
+          </InteractionDialogProvider>
+        </ComposeModalProvider>
+      </NewMessageProvider>
     </ConfirmProvider>
   )
 }

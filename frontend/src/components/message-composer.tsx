@@ -29,7 +29,7 @@ const MAX_ATTACHMENTS = 4
  * not send it to them: the chat stays between the people it is with. It is
  * always a direct message, and it answers `replyTo`: the newest message,
  * unless the reader picked another with a bubble's Reply. With `to` in its place, there is nothing to answer
- * yet: the message starts a conversation with that account.
+ * yet: the message starts a conversation with those accounts.
  *
  * What a post can carry beyond words and media — a content warning, a poll,
  * a schedule, a different audience — is left to the full composer.
@@ -44,7 +44,7 @@ export function MessageComposer({
 }: {
   token: string
   replyTo?: mastodon.v1.Status
-  to?: mastodon.v1.Account
+  to?: mastodon.v1.Account[]
   // Set when the reader chose to answer a message other than the newest; the
   // box then says which, with a way back.
   quoting?: string
@@ -54,7 +54,7 @@ export function MessageComposer({
   // Whom the chat is with, which is what its unsent message is kept under
   // until the reader comes back to it.
   const draftKey = chatDraftKey(
-    (replyTo ? [replyTo.account.id, ...replyTo.mentions.map((m) => m.id)] : to ? [to.id] : [])
+    (replyTo ? [replyTo.account.id, ...replyTo.mentions.map((m) => m.id)] : (to ?? []).map((a) => a.id))
       .filter((id) => id !== getActiveAccountId()),
   )
   const [draftOf, setDraftOf] = useState(draftKey)
@@ -93,17 +93,18 @@ export function MessageComposer({
     if (quoting) textareaRef.current?.focus()
   }, [quoting, replyTo?.id])
 
+  const toIds = to?.map((a) => a.id).join()
   // Starting a conversation is why the reader came, so the cursor waits here.
   useEffect(() => {
-    if (to) textareaRef.current?.focus()
-  }, [to?.id])
+    if (toIds) textareaRef.current?.focus()
+  }, [toIds])
 
   const mentions = replyTo
     ? statusToTextMentions(replyTo, getMeId())
-    : to ? `@${to.acct} ` : ''
+    : (to ?? []).map((a) => `@${a.acct} `).join('')
   const recipients = replyTo
     ? [replyTo.account.id, ...replyTo.mentions.map((m) => m.id)].filter((id) => id !== getMeId())
-    : to ? [to.id] : []
+    : (to ?? []).map((a) => a.id)
   const limits = getCachedInstance()?.configuration?.statuses
   const maxLength = limits?.maxCharacters ?? 500
   const length = countPostCharacters(mentions + text, '', limits?.charactersReservedPerUrl)
