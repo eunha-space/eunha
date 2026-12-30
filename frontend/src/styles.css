@@ -371,13 +371,15 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* A word longer than its line, such as somebody's name, goes on on the
+       next: past the side of a phone it lets a finger drag the page there. */
+    overflow-wrap: break-word;
   }
   /* The interface in Korean breaks its lines between words, not between any
      two syllables. What people wrote is broken by its own language instead
      (`koreanBreaks` in lib/korean.ts). */
   html:lang(ko) {
     word-break: keep-all;
-    overflow-wrap: break-word;
   }
 }
 
