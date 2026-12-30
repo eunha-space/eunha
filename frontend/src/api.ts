@@ -9,11 +9,32 @@ import { setAccountHidden, setRepostsHidden } from '@/lib/hidden-accounts.ts'
 import { ApiError, responseError } from './eunha-api.ts'
 import type { BackgroundOptions } from './lib/site-background.ts'
 
-let cachedInstance: mastodon.v2.Instance | null = null
+const INSTANCE_KEY = 'eunha:instance'
 
-// Keep branding available synchronously when navigation remounts the sidebar.
+// The instance as this browser last had it, for the pages to be drawn as they
+// will be from the start: its name and icon, the timelines' tabs, the ways in.
+// Every page asks for it anew all the same.
+let cachedInstance = readInstance()
+let loadedInstance: mastodon.v2.Instance | null = null
+
+function readInstance(): mastodon.v2.Instance | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(INSTANCE_KEY) ?? 'null') as mastodon.v2.Instance | null
+    return kept?.registrations && kept.configuration ? kept : null
+  } catch {
+    return null
+  }
+}
+
+/** The instance as last known, maybe from an earlier visit: for what is drawn,
+ *  which changes with the answer. */
 export function getCachedInstance(): mastodon.v2.Instance | null {
   return cachedInstance
+}
+
+/** The instance as this page has loaded it, for what is decided once. */
+export function getLoadedInstance(): mastodon.v2.Instance | null {
+  return loadedInstance
 }
 
 // Asked for by every page's navigation; see lib/shared-request.ts.
@@ -25,7 +46,14 @@ export async function getInstance(fresh = false): Promise<mastodon.v2.Instance> 
     () => restClient().v2.instance.fetch(),
     fresh,
   )
-  cachedInstance = instance
+  if (instance !== loadedInstance) {
+    loadedInstance = cachedInstance = instance
+    try {
+      localStorage.setItem(INSTANCE_KEY, JSON.stringify(instance))
+    } catch {
+      // Storage is full or refused: the next visit waits for the answer.
+    }
+  }
   return instance
 }
 

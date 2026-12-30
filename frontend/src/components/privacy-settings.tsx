@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -10,18 +10,21 @@ import { EmojiHtml } from '@/components/emoji.tsx'
 import { ProtectedSettings } from '@/components/protected-settings.tsx'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
+import { useSectionData } from '@/hooks/use-section-data.ts'
 import { t } from '@/i18n.tsx'
 
 /**
  * "Protect your posts", the one choice eunha offers of Mastodon's privacy
  * settings page (`Settings::PrivacyController`): an account is open, or it is
- * protected.
+ * protected. `children` are the rest of the page, over the section only some
+ * servers have, which comes in last and so moves nothing.
  */
-export function PrivacyPage({ token }: { token: string }) {
+export function PrivacyPage({ token, children }: { token: string; children: ReactNode }) {
   const [protects, setProtects] = useState<boolean>()
   return (
     <>
       <ProtectedSettings token={token} onKnown={setProtects} />
+      {children}
       {protects === false && <RelaySettings token={token} />}
     </>
   )
@@ -33,13 +36,8 @@ export function PrivacyPage({ token }: { token: string }) {
  * posts on to others, so each is asked about and none starts on.
  */
 function RelaySettings({ token }: { token: string }) {
-  const [relays, setRelays] = useState<OptInRelay[]>([])
-
-  useEffect(() => {
-    getRelayPreferences(token)
-      .then(setRelays)
-      .catch(() => {})
-  }, [token])
+  const { value, setValue: setRelays } = useSectionData<OptInRelay[]>('relays', () => getRelayPreferences(token))
+  const relays = value ?? []
 
   const saveRelay = async (relay: OptInRelay, on: boolean) => {
     const ids = relays

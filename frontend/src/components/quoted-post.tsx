@@ -15,6 +15,7 @@ import { relationships } from '@/lib/known.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
 import { useOpenedWarning } from '@/lib/opened-warnings.ts'
 import { cn } from '@/lib/utils.ts'
+import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { PostContent, TEXT_LIMIT } from '@/components/post-content.tsx'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { hasThumbnail, MediaAttachments } from '@/components/media-attachments.tsx'
@@ -264,8 +265,7 @@ export function QuotedStatus({
 function NestedQuote({ quote, token }: { quote: Quote; token?: string }) {
   const quoted = useQuotedStatus(quote, token)
   const [revealed, setRevealed] = useKeptState(quoted ? `quote:${quoted.id}` : null, false)
-  // Nothing to name yet while its post is fetched.
-  if (quoted === undefined) return null
+  if (quoted === undefined) return <NamedLater />
   // One by someone the reader blocked or muted says so, as the quote would.
   const hiddenMessage = quoted && hiddenByReader(quote, quoted.account)
   if (hiddenMessage && !revealed) {
@@ -281,11 +281,21 @@ function NestedQuote({ quote, token }: { quote: Quote; token?: string }) {
   )
 }
 
+// The line that names a quote's own quote, while its post is fetched.
+function NamedLater() {
+  return (
+    <div aria-hidden className="mt-1 flex h-4 items-center">
+      <Skeleton className="h-2.5 w-32" />
+    </div>
+  )
+}
+
 // The compact quote's own quote: Mastodon's `QuotedStatusLink`, "Post from
 // {author}", linking to it, and nothing at all while it is not there to name.
 function NestedQuoteLink({ quote, token, linked }: { quote: Quote; token?: string; linked: boolean }) {
   const quoted = useQuotedStatus(quote, token)
-  if (quote.state !== 'accepted' || !quoted) return null
+  if (quote.state !== 'accepted' || quoted === null) return null
+  if (!quoted) return <NamedLater />
   const label = (
     <>
       <strong className="font-semibold">

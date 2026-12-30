@@ -18,7 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
-import { AccountListSkeleton } from '@/components/skeletons.tsx'
+import { FollowButtonSkeleton, PeopleSkeleton } from '@/components/skeletons.tsx'
 import { useMyPermissions } from '@/hooks/use-my-permissions.ts'
 import { t } from '@/i18n.tsx'
 import { kept } from '@/lib/kept.ts'
@@ -112,6 +112,8 @@ export function FollowSuggestions({
   // Whether they are suggestions, which can be dismissed, or the directory's.
   const [suggested, setSuggested] = useState(before?.suggested ?? true)
   const [relationships, setRelationships] = useState<Record<string, mastodon.v1.Relationship>>(before?.relationships ?? {})
+  // Whether the relationships are in, or have failed to come.
+  const [asked, setAsked] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [followed, setFollowed] = useState(false)
   const [followingAll, setFollowingAll] = useState(false)
@@ -134,11 +136,13 @@ export function FollowSuggestions({
         } catch {
           // No follow buttons, then; the people still show.
         }
+        if (!cancelled) setAsked(true)
         return
       }
       const { people, relationships: found } = await strangersHere(token)
       if (cancelled) return
       setSuggested(false)
+      setAsked(true)
       setRelationships(Object.fromEntries(found.map((r) => [r.id, r])))
       setItems(people.map((account) => ({ account }) as mastodon.v1.Suggestion))
     }
@@ -162,10 +166,16 @@ export function FollowSuggestions({
     dismissSuggestion(id, token).catch(() => {})
   }
 
-  // A short list beside something else says nothing while it loads or fails.
+  // A short list beside something else says nothing when it fails.
   const aside = limit !== undefined && !onShowPosts
   if (error) return aside ? null : <p className="text-destructive px-2 text-sm">{error}</p>
-  if (items === null) return aside ? null : <AccountListSkeleton />
+  if (items === null) {
+    return (
+      <div className={className}>
+        <PeopleSkeleton count={aside ? limit : 4} heading={heading} />
+      </div>
+    )
+  }
   const people = items.filter((s) => !changes.get(s.account.id))
   if (!people.length) return empty
   const dismissLabel = t({ id: 'follow_suggestions.dismiss', defaultMessage: "Don't show again" })
@@ -272,6 +282,7 @@ export function FollowSuggestions({
                       <X aria-hidden />
                     </Button>
                   )}
+                  {!relationship && !asked && <FollowButtonSkeleton />}
                   {relationship && (
                     <FollowButton
                       account={account}

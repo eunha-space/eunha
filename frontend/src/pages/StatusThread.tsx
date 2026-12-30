@@ -26,7 +26,7 @@ import { useChatHeading } from '@/components/chat-name.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useNewMessage } from '@/components/new-message.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
-import { ChatLoading, FeedSkeleton } from '@/components/skeletons.tsx'
+import { ChatLoading, ThreadSkeleton } from '@/components/skeletons.tsx'
 import { accountIdsOf, aheadOf, byId, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
 import { knownPost, knowPost, threads } from '@/lib/known.ts'
 import { replyRuns } from '@/lib/statuses.ts'
@@ -558,7 +558,7 @@ function Thread({ id }: { id: string }) {
         </PageBody>
       )}
 
-      {!drawn && !error && <FeedSkeleton count={2} />}
+      {!drawn && !error && <ThreadSkeleton />}
       {drawn && (
         <TimelineStack>
           {/* The posts above lead into the focused one, each joined to the

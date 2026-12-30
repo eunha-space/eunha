@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { useInstanceName } from '../hooks/use-instance-name.ts'
@@ -6,8 +5,6 @@ import {
   getPreferences,
   getTimeZones,
   updatePreferences,
-  type Preferences,
-  type TimeZoneChoice,
 } from '../security-api.ts'
 import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
@@ -19,7 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select.tsx'
-import { SectionSkeleton } from '@/components/skeletons.tsx'
+import { Pending } from '@/components/skeletons.tsx'
+import { useSectionData } from '@/hooks/use-section-data.ts'
 import { fitParticles } from '@/lib/particles.ts'
 import { t } from '@/i18n.tsx'
 import type { MessageDescriptor } from 'react-intl'
@@ -49,20 +47,9 @@ const NOTIFICATION_EMAILS: [string, MessageDescriptor][] = [
  */
 export function MailPreferences({ token }: { token: string }) {
   const name = useInstanceName()
-  const [prefs, setPrefs] = useState<Preferences | null>(null)
-  const [zones, setZones] = useState<TimeZoneChoice[]>([])
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    getPreferences(token)
-      .then(setPrefs)
-      .catch(() => setFailed(true))
-    getTimeZones(token)
-      .then(setZones)
-      .catch(() => setFailed(true))
-  }, [token])
-
-  if (!prefs || zones.length === 0) return failed ? null : <SectionSkeleton rows={3} />
+  const { value: prefs, setValue: setPrefs, ...preferences } = useSectionData('preferences', () => getPreferences(token))
+  const { value: zones, ...choices } = useSectionData('time-zones', () => getTimeZones(token))
+  if (preferences.missing || choices.missing) return null
 
   const save = async (changes: Parameters<typeof updatePreferences>[1]) => {
     try {
@@ -75,66 +62,68 @@ export function MailPreferences({ token }: { token: string }) {
   // The form selects `current_user.time_zone || Time.zone.tzinfo.name`; a
   // zone stored by its Rails name rather than its IANA one is shown under the
   // entry carrying that name.
-  const stored = prefs.time_zone ?? 'Etc/UTC'
+  const stored = prefs?.time_zone ?? 'Etc/UTC'
   const selected =
-    zones.find((z) => z.value === stored)?.value ??
-    zones.find((z) => z.label.endsWith(` ${stored}`))?.value ??
+    zones?.find((z) => z.value === stored)?.value ??
+    zones?.find((z) => z.label.endsWith(` ${stored}`))?.value ??
     'Etc/UTC'
-  const items = Object.fromEntries(zones.map((z) => [z.value, z.label]))
+  const items = Object.fromEntries((zones ?? []).map((z) => [z.value, z.label]))
 
   return (
-    <section className="space-y-3 rounded-lg border p-4">
-      <h2 className="font-semibold">{t({ id: 'mastodon.settings.notifications', defaultMessage: 'Email notifications' })}</h2>
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{t({ id: 'eunha.mail_preferences.email_me_when', defaultMessage: 'Email me when' })}</h3>
-        {NOTIFICATION_EMAILS.map(([key, label]) => (
-          <Label key={key} className="text-sm font-normal">
+    <Pending when={!prefs || !zones} held={preferences.waiting || choices.waiting}>
+      <section className="space-y-3 rounded-lg border p-4">
+        <h2 className="font-semibold">{t({ id: 'mastodon.settings.notifications', defaultMessage: 'Email notifications' })}</h2>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">{t({ id: 'eunha.mail_preferences.email_me_when', defaultMessage: 'Email me when' })}</h3>
+          {NOTIFICATION_EMAILS.map(([key, label]) => (
+            <Label key={key} className="text-sm font-normal">
+              <Switch
+                checked={prefs?.notification_emails[key] === true}
+                onCheckedChange={(on) => void save({ notification_emails: { [key]: on } })}
+              />
+              {t(label)}
+            </Label>
+          ))}
+        </div>
+        <div className="space-y-0.5">
+          <Label className="text-sm font-normal">
             <Switch
-              checked={prefs.notification_emails[key] === true}
-              onCheckedChange={(on) => void save({ notification_emails: { [key]: on } })}
+              checked={prefs?.always_send_emails ?? false}
+              onCheckedChange={(on) => void save({ always_send_emails: on })}
             />
-            {t(label)}
+            {t({ id: 'mastodon.simple_form.labels.defaults.setting_always_send_emails', defaultMessage: 'Always send e-mail notifications' })}
           </Label>
-        ))}
-      </div>
-      <div className="space-y-0.5">
-        <Label className="text-sm font-normal">
-          <Switch
-            checked={prefs.always_send_emails}
-            onCheckedChange={(on) => void save({ always_send_emails: on })}
-          />
-          {t({ id: 'mastodon.simple_form.labels.defaults.setting_always_send_emails', defaultMessage: 'Always send e-mail notifications' })}
-        </Label>
-        <p className="text-muted-foreground pl-10 text-xs">
-          {fitParticles(t({ id: 'eunha.mail_preferences.always_send_hint', defaultMessage: 'Normally, e-mail notifications are not sent while you are actively using {name}.' }, { name: name ?? location.hostname }))}
-        </p>
-      </div>
-      <h3 className="text-sm font-semibold">{t({ id: 'mastodon.simple_form.labels.user.time_zone', defaultMessage: 'Time zone' })}</h3>
-      <div className="space-y-1">
-        <Label htmlFor="time-zone" className="text-sm font-normal">
-          {t({ id: 'eunha.mail_preferences.times_in_the_emails_you_receive', defaultMessage: 'Times in the emails you receive are written in this zone.' })}
-        </Label>
-        <Select
-          items={items}
-          value={selected}
-          onValueChange={(v) => {
-            if (typeof v === 'string') void save({ time_zone: v })
-          }}
-        >
-          <SelectTrigger id="time-zone" className="w-full" aria-label={t({ id: 'mastodon.simple_form.labels.user.time_zone', defaultMessage: 'Time zone' })}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {zones.map((z) => (
-                <SelectItem key={z.label} value={z.value}>
-                  {z.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
-    </section>
+          <p className="text-muted-foreground pl-10 text-xs">
+            {fitParticles(t({ id: 'eunha.mail_preferences.always_send_hint', defaultMessage: 'Normally, e-mail notifications are not sent while you are actively using {name}.' }, { name: name ?? location.hostname }))}
+          </p>
+        </div>
+        <h3 className="text-sm font-semibold">{t({ id: 'mastodon.simple_form.labels.user.time_zone', defaultMessage: 'Time zone' })}</h3>
+        <div className="space-y-1">
+          <Label htmlFor="time-zone" className="text-sm font-normal">
+            {t({ id: 'eunha.mail_preferences.times_in_the_emails_you_receive', defaultMessage: 'Times in the emails you receive are written in this zone.' })}
+          </Label>
+          <Select
+            items={items}
+            value={selected}
+            onValueChange={(v) => {
+              if (typeof v === 'string') void save({ time_zone: v })
+            }}
+          >
+            <SelectTrigger id="time-zone" className="w-full" aria-label={t({ id: 'mastodon.simple_form.labels.user.time_zone', defaultMessage: 'Time zone' })}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {zones?.map((z) => (
+                  <SelectItem key={z.label} value={z.value}>
+                    {z.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+      </section>
+    </Pending>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Ban, Filter, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
@@ -17,6 +17,7 @@ import { clearMe, getMeAccount } from '../me.ts'
 import { SettingsLayout } from '@/components/settings-layout.tsx'
 import { EmailSettings } from '@/components/email-settings.tsx'
 import { MailPreferences } from '@/components/mail-preferences.tsx'
+import { useSectionData } from '@/hooks/use-section-data.ts'
 import { PrivacyPage } from '@/components/privacy-settings.tsx'
 import { StatusesCleanupSettings } from '@/components/statuses-cleanup-settings.tsx'
 import { SessionsSettings } from '@/components/sessions-settings.tsx'
@@ -170,14 +171,8 @@ function DeleteAccount({ token }: { token: string }) {
  * the feature is enabled to an account whose role may use it.
  */
 function EmailSubscriptions({ token }: { token: string }) {
-  const [own, setOwn] = useState<OwnEmailSubscriptions | null>(null)
+  const { value: own, setValue: setOwn } = useSectionData<OwnEmailSubscriptions>('email-subscriptions', () => getOwnEmailSubscriptions(token))
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    getOwnEmailSubscriptions(token)
-      .then(setOwn)
-      .catch(() => {})
-  }, [token])
 
   if (!own?.available) return null
 
@@ -305,9 +300,7 @@ export default function Settings({ page }: { page: SettingsPage }) {
             )
           case 'privacy':
             return (
-              <>
-                <PrivacyPage token={token} />
-                <EmailSubscriptions token={token} />
+              <PrivacyPage token={token}>
                 <LinkSection
                   title={t({ id: 'eunha.settings.blocked_and_muted', defaultMessage: 'Blocked and muted' })}
                   description={t({ id: 'eunha.settings.review_the_accounts_you_have_blocked', defaultMessage: 'Review the accounts you have blocked or muted, and undo either.' })}
@@ -322,7 +315,8 @@ export default function Settings({ page }: { page: SettingsPage }) {
                   icon={<Filter />}
                   action={t({ id: 'eunha.settings.manage_filters', defaultMessage: 'Manage filters' })}
                 />
-              </>
+                <EmailSubscriptions token={token} />
+              </PrivacyPage>
             )
           case 'appearance':
             return (
