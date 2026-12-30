@@ -158,6 +158,16 @@ a button beside it or the text of a field. A box to search or filter with is a
 that empties it.
 
 
+Search boxes
+------------
+
+Every box to search or filter with goes in a `SearchForm`
+(*frontend/src/components/search-input.tsx*), so that Enter puts a phone's
+keyboard away, off what was found. A page of results does not focus its box as
+it opens on a phone, which would raise the keyboard again. A box where Enter
+picks from a list or adds to one, and typing goes on, is not in one.
+
+
 Web client translations
 -----------------------
 

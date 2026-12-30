@@ -5,6 +5,8 @@ test('search submits the query into the URL', async ({ page }) => {
   await page.getByPlaceholder('Search posts, people, and hashtags').fill('hello')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/search\?q=hello$/)
+  // With a keyboard of its own there is none to put away (ios-search.spec.ts).
+  await expect(page.getByPlaceholder('Search posts, people, and hashtags')).toBeFocused()
 })
 
 const account = (id: string, acct: string) => ({

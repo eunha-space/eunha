@@ -20,7 +20,7 @@ import { loadUnicodeEmojis, searchEmojis, type AnyEmoji, type UnicodeEmoji } fro
 import { frequentEmojiKeys, recordEmojiUse } from '@/lib/frequent-emoji.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { SearchInput } from '@/components/search-input.tsx'
+import { SearchForm, SearchInput } from '@/components/search-input.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.tsx'
 import { GridSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -295,13 +295,15 @@ export function EmojiPicker({
             ))}
           </nav>
         )}
-        <SearchInput
-          value={query}
-          onValueChange={setQuery}
-          placeholder={t({ id: 'emoji_button.search', defaultMessage: 'Search...' })}
-          aria-label={t({ id: 'eunha.emoji_picker.search_emoji', defaultMessage: 'Search emoji' })}
-          className="h-8"
-        />
+        <SearchForm>
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder={t({ id: 'emoji_button.search', defaultMessage: 'Search...' })}
+            aria-label={t({ id: 'eunha.emoji_picker.search_emoji', defaultMessage: 'Search emoji' })}
+            className="h-8"
+          />
+        </SearchForm>
         <div ref={listRef} className="max-h-64 space-y-2 overflow-y-auto">
           {sections.map((s, index) =>
             index >= drawnCount ? (

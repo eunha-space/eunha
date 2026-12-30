@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MastoHttpError } from 'masto'
 import { toast } from 'sonner'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -31,9 +31,10 @@ import {
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
-import { SearchInput } from '@/components/search-input.tsx'
+import { SearchForm, SearchInput } from '@/components/search-input.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { isIos } from '@/lib/install.ts'
+import { keyboardIsOnScreen } from '@/lib/keyboard.ts'
 import { cn } from '@/lib/utils.ts'
 import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
@@ -308,8 +309,7 @@ export default function Search() {
     }
   }, [query, token, searching])
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
+  const submit = () => {
     setParams(input.trim() ? { q: input.trim() } : {})
   }
 
@@ -415,15 +415,16 @@ export default function Search() {
       <TopBar />
       {/* The tabs have the line, under the box. */}
       <PageHeader title={t({ id: 'navigation_bar.search', defaultMessage: 'Search' })} rule={false} />
-      <form onSubmit={submit} className={tabbed ? 'mb-1' : 'mb-4'}>
+      <SearchForm onSearch={submit} className={tabbed ? 'mb-1' : 'mb-4'}>
         <SearchInput
           type="text"
           value={input}
           onValueChange={setInput}
           placeholder={t({ id: 'eunha.search.search_posts_people_and_hashtags', defaultMessage: 'Search posts, people, and hashtags' })}
-          autoFocus
+          // Not over results, which the keyboard it raises would cover.
+          autoFocus={!query || !keyboardIsOnScreen()}
         />
-      </form>
+      </SearchForm>
 
       {/* Before anything is searched for, people to follow: on a phone Search
           has Explore's place in the tab bar while Explore is empty, and nothing

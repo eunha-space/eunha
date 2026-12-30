@@ -12,6 +12,7 @@ import { getToken } from '../../auth.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout } from '@/components/admin/admin-layout.tsx'
 import { ConfirmButton } from '@/components/admin/admin-common.tsx'
+import { SearchForm } from '@/components/search-input.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Label } from '@/components/ui/label.tsx'
@@ -192,13 +193,15 @@ export default function CustomEmojis() {
         </Button>
       </form>
 
-      <Input
-        aria-label={t({ id: 'eunha.admin.custom_emojis.filter_emoji', defaultMessage: 'Filter emoji' })}
-        placeholder={t({ id: 'eunha.admin.custom_emojis.filter_by_shortcode_or_category', defaultMessage: 'Filter by shortcode or category' })}
-        className="mb-3"
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-      />
+      <SearchForm className="mb-3">
+        <Input
+          aria-label={t({ id: 'eunha.admin.custom_emojis.filter_emoji', defaultMessage: 'Filter emoji' })}
+          placeholder={t({ id: 'eunha.admin.custom_emojis.filter_by_shortcode_or_category', defaultMessage: 'Filter by shortcode or category' })}
+          enterKeyHint="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+      </SearchForm>
       <AdminError error={error} />
       {emojis === null && !error && <RowsSkeleton action />}
       <div className={shown?.length ? 'divide-y rounded-lg border' : ''}>

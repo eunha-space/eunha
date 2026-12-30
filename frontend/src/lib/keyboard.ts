@@ -17,4 +17,6 @@ if (view) {
   window.addEventListener('resize', tell)
 }
 
-export {}
+/** Whether what is typed comes from a keyboard on the screen, which lies over
+ *  the page for as long as a field has the focus. */
+export const keyboardIsOnScreen = () => window.matchMedia('(pointer: coarse)').matches

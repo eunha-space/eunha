@@ -1,12 +1,37 @@
-import { useRef, type ComponentPropsWithoutRef } from 'react'
+import { useRef, type ComponentPropsWithoutRef, type FormEvent } from 'react'
 
 import { Input } from '@/components/ui/input.tsx'
 import { XButton } from '@/components/ui/x-button.tsx'
+import { keyboardIsOnScreen } from '@/lib/keyboard.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
-/** A box to search or filter with, and in it, once something is typed, the X
- *  that empties it, in place of the browser's own. */
+/**
+ * Around every box to search or filter with. Enter searches, and on a phone
+ * puts the keyboard away, off what was found. A box that filters as it is typed
+ * in has no `onSearch`: there Enter does only that.
+ *
+ * Not around one where Enter picks from a list or adds to one and typing goes
+ * on, such as a new message's recipients.
+ */
+export function SearchForm({
+  onSearch,
+  ...props
+}: Omit<ComponentPropsWithoutRef<'form'>, 'onSubmit' | 'role'> & { onSearch?: () => void }) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    // In a popover, not also the form that has it open.
+    event.stopPropagation()
+    const field = document.activeElement
+    if (keyboardIsOnScreen() && field instanceof HTMLElement && event.currentTarget.contains(field)) field.blur()
+    onSearch?.()
+  }
+  return <form role="search" onSubmit={submit} {...props} />
+}
+
+/** A box to search or filter with, which goes in a `SearchForm`, and in it,
+ *  once something is typed, the X that empties it, in place of the browser's
+ *  own. */
 export function SearchInput({
   value,
   onValueChange,
@@ -23,6 +48,7 @@ export function SearchInput({
       <Input
         ref={field}
         type="search"
+        enterKeyHint="search"
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn('own-clear', value && 'pr-9', className)}

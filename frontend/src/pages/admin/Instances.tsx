@@ -17,6 +17,7 @@ import { cn, errorMessage } from '@/lib/utils.ts'
 import { AdminError, AdminLayout, useLimitedFederation } from '@/components/admin/admin-layout.tsx'
 import { ChoiceSelect, LimitedFederationNote } from '@/components/admin/admin-common.tsx'
 import { AdminCell, AdminNameCell, AdminTable } from '@/components/admin/admin-table.tsx'
+import { SearchForm } from '@/components/search-input.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
@@ -215,10 +216,11 @@ export default function Instances() {
             className="w-36"
           />
         </div>
-        <div className="min-w-40 flex-1 space-y-1">
+        <SearchForm className="min-w-40 flex-1 space-y-1">
           <Label htmlFor="by-domain">{t({ id: 'mastodon.admin.instances.by_domain', defaultMessage: 'Domain' })}</Label>
           <Input
             id="by-domain"
+            enterKeyHint="search"
             value={byDomain}
             placeholder="example.com"
             onChange={(e) => {
@@ -226,7 +228,7 @@ export default function Instances() {
               setPage(1)
             }}
           />
-        </div>
+        </SearchForm>
       </div>
       <AdminError error={error} />
       {items === null && !error && <TableSkeleton rows={8} columns={3} />}

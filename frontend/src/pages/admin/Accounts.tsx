@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { listAccounts, publicAccount, type AccountFilters, type AdminAccount } from '../../admin-api.ts'
@@ -13,6 +13,7 @@ import {
 import { AdminCell, AdminTable } from '@/components/admin/admin-table.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
+import { SearchForm } from '@/components/search-input.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
@@ -136,8 +137,7 @@ export default function Accounts() {
     setParams(next)
   }
 
-  const search = (e: FormEvent) => {
-    e.preventDefault()
+  const search = () => {
     const next = new URLSearchParams(params)
     for (const f of TEXT_FILTERS) {
       const v = draft[f.key]?.trim()
@@ -155,10 +155,11 @@ export default function Accounts() {
           <ChoiceSelect label={t({ id: 'mastodon.admin.email_subscriptions.accounts.status', defaultMessage: 'Status' })} value={status} items={STATUSES} onChange={(v) => set('status', v)} />
           <ChoiceSelect label={t({ id: 'mastodon.admin.accounts.role', defaultMessage: 'Role' })} value={role} items={ROLES} onChange={(v) => set('permissions', v)} />
         </div>
-        <form onSubmit={search} className="grid gap-2 sm:grid-cols-3">
+        <SearchForm onSearch={search} className="grid gap-2 sm:grid-cols-3">
           {TEXT_FILTERS.filter((f) => !f.remoteOnly || origin === 'remote').map((f) => (
             <Input
               key={f.key}
+              enterKeyHint="search"
               aria-label={f.label}
               placeholder={f.label}
               value={draft[f.key] ?? ''}
@@ -178,7 +179,7 @@ export default function Accounts() {
               </Button>
             )}
           </div>
-        </form>
+        </SearchForm>
       </div>
       <AdminError error={feed.error} />
       {feed.items === null && !feed.error && (

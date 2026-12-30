@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 
 import { lookupAccount } from '../api.ts'
@@ -11,7 +11,7 @@ import { RemoteHint } from '@/components/remote-hint.tsx'
 import { PostSearch } from '@/components/search-results.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { SearchInput } from '@/components/search-input.tsx'
+import { SearchForm, SearchInput } from '@/components/search-input.tsx'
 import { knownAccount } from '@/lib/known.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -42,8 +42,7 @@ export default function ProfileSearch() {
     }
   }, [handle, token])
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
+  const submit = () => {
     const q = input.trim()
     // The first search takes the empty page's place, so that Back from it is
     // the profile.
@@ -64,9 +63,8 @@ export default function ProfileSearch() {
       <PageBody>
         {token ? (
           <>
-            <form role="search" onSubmit={submit} className="mb-3">
+            <SearchForm onSearch={submit} className="mb-3">
               <SearchInput
-                enterKeyHint="search"
                 value={input}
                 onValueChange={setInput}
                 placeholder={label}
@@ -74,7 +72,7 @@ export default function ProfileSearch() {
                 // Not over results come back to, which it would scroll away from.
                 autoFocus={!query}
               />
-            </form>
+            </SearchForm>
             {error && <p className="text-destructive text-sm">{error}</p>}
             {/* The server finds only some of the posts of someone who has not
                 opted in, which would otherwise look like a search that fails. */}

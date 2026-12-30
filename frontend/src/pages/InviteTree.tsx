@@ -9,6 +9,7 @@ import { SignInNote } from '@/components/page-notes.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageBody, PageHeader } from '@/components/page-header.tsx'
+import { SearchForm } from '@/components/search-input.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { Button } from '@/components/ui/button.tsx'
@@ -318,10 +319,10 @@ function InviteTreePage() {
               <Button size="sm" variant="outline" disabled={!me || !parents.has(me)} onClick={findMe}>{t({ id: 'eunha.invite_tree.find_me', defaultMessage: 'Find me' })}</Button>
               <Button size="sm" variant="ghost" disabled={searching} onClick={() => { setExpanded(new Set()); update({ member: null }) }}>{t({ id: 'eunha.invite_tree.collapse_all', defaultMessage: 'Collapse all' })}</Button>
             </div>
-            <div className="mb-3 space-y-1">
+            <SearchForm className="mb-3 space-y-1">
               <Label htmlFor="tree-search">{t({ id: 'eunha.invite_tree.search_members', defaultMessage: 'Search members' })}</Label>
-              <Input id="tree-search" value={query} onChange={e => update({ q: e.target.value || null, member: null }, true)} placeholder={effectiveView === 'mine' ? t({ id: 'eunha.invite_tree.search_your_branch', defaultMessage: 'Search your branch' }) : t({ id: 'eunha.invite_tree.search_everyone', defaultMessage: 'Search everyone' })} />
-            </div>
+              <Input id="tree-search" enterKeyHint="search" value={query} onChange={e => update({ q: e.target.value || null, member: null }, true)} placeholder={effectiveView === 'mine' ? t({ id: 'eunha.invite_tree.search_your_branch', defaultMessage: 'Search your branch' }) : t({ id: 'eunha.invite_tree.search_everyone', defaultMessage: 'Search everyone' })} />
+            </SearchForm>
             {tree.members.length === 0 ? <p className="text-muted-foreground text-sm">{t({ id: 'lists.no_members_yet', defaultMessage: 'No members yet.' })}</p>
               : roots.length === 0 ? <p role="status" className="text-muted-foreground text-sm">{t({ id: 'eunha.invite_tree.no_matching_members_in_this_view', defaultMessage: 'No matching members in this view.' })}</p>
               : <ul role="tree" aria-label={t({ id: 'eunha.invite_tree.invite_lineage', defaultMessage: 'Invite lineage' })} aria-busy={loading} className="space-y-1" onKeyDown={onKeyDown}>{roots.map(node => <TreeNode key={node.id} node={node} level={1}
