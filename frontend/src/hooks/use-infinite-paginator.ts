@@ -24,6 +24,16 @@ import { errorMessage } from '@/lib/utils.ts'
 const recentLists = new Map<string, unknown[]>()
 const RECENT_ITEMS = 40
 
+/** Puts the first page of a list not shown yet where its first visit starts
+ *  from. The arguments are those the list gives `useInfinitePaginator`. */
+export async function preloadList<T>(open: () => AsyncIterable<T[]>, deps: DependencyList, restorationId: string) {
+  const key = JSON.stringify([getToken(), restorationId, deps])
+  if (recentLists.has(key)) return
+  const { value, done } = await open()[Symbol.asyncIterator]().next()
+  // Shown and left meanwhile, it has kept its own.
+  if (!recentLists.has(key)) recentLists.set(key, done ? [] : value)
+}
+
 export function useInfinitePaginator<T>(
   open: () => AsyncIterable<T[]>,
   deps: DependencyList,

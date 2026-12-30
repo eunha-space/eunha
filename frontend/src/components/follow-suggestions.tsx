@@ -53,6 +53,28 @@ const last = kept<{
   relationships: Record<string, mastodon.v1.Relationship>
 }>(5)
 
+/** Fetches the list before it is first drawn. */
+export async function preloadSuggestions(token: string) {
+  if (last.get('')) return
+  const suggestions = await getSuggestions(token)
+  const { items, found } = suggestions.length
+    ? {
+        items: suggestions,
+        found: await getRelationships(suggestions.map((s) => s.account.id), token).catch(() => []),
+      }
+    : await strangersHere(token).then(({ people, relationships }) => ({
+        items: people.map((account) => ({ account }) as mastodon.v1.Suggestion),
+        found: relationships,
+      }))
+  // Drawn meanwhile, it has kept its own.
+  if (last.get('')) return
+  last.set('', {
+    items,
+    suggested: suggestions.length > 0,
+    relationships: Object.fromEntries(found.map((r) => [r.id, r])),
+  })
+}
+
 // People to follow, for a member: Mastodon's Explore → People. On an instance
 // too small for anything to trend this is the tab with something in it, since
 // suggestions come from who is followed and active here rather than from a

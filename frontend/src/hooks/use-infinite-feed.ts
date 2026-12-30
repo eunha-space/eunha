@@ -36,6 +36,20 @@ const broughtIn = new Map<string, Promise<Page<{ id: string }>>>()
 const recentFeeds = new Map<string, { id: string }[]>()
 const RECENT_ITEMS = 40
 
+/** Puts the first page of a feed not shown yet where its first visit starts
+ *  from. The arguments are those the feed gives `useInfiniteFeed`. */
+export async function preloadFeed<T extends { id: string }>(
+  fetchPage: () => Promise<T[] | CursorPage<T>>,
+  deps: DependencyList,
+  restorationId: string,
+) {
+  const key = JSON.stringify([getToken(), restorationId, deps])
+  if (recentFeeds.has(key)) return
+  const { items } = toPage<T>(await fetchPage())
+  // Shown and left meanwhile, it has kept its own.
+  if (!recentFeeds.has(key)) recentFeeds.set(key, items)
+}
+
 /**
  * Cursor-paginated feed backed by Mastodon's `max_id` pagination. `fetchPage`
  * returns one page; passing the last item's id, or the `next` the page before

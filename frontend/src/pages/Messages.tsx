@@ -7,7 +7,7 @@ import type { mastodon } from '../masto.ts'
 import { deleteChat, getChats, markChatRead } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { useMessageRequestCount } from '../hooks/use-message-request-count.ts'
-import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { preloadList, useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { useAnimatedImage } from '../hooks/use-animated-image.ts'
 import { EmptyNote, FeedError, SignInNote } from '@/components/page-notes.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
@@ -197,6 +197,10 @@ function MessageRequestsLink({ token }: { token: string }) {
     </Link>
   )
 }
+
+/** Fetches the newest chats before the page is opened. */
+export const preloadMessages = (token: string) =>
+  preloadList<mastodon.v1.Conversation>(() => getChats(token), [token], 'messages')
 
 export function MessagesFeed() {
   const token = getToken()

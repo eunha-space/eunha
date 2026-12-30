@@ -21,7 +21,7 @@ import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
 import { can } from '../admin-api.ts'
 import { useMyPermissions } from '../hooks/use-my-permissions.ts'
-import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
+import { preloadFeed, useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { PageBody, PageHeader } from '@/components/page-header.tsx'
@@ -537,6 +537,11 @@ function emptyText(only: Only | undefined): string {
       return t({ id: 'eunha.notifications.no_notifications_yet', defaultMessage: 'No notifications yet.' })
   }
 }
+
+/** Fetches what the page opens on before it is opened. They are read, and the
+ *  badge clears, only as they are drawn. */
+export const preloadNotifications = (token: string) =>
+  preloadFeed<mastodon.v1.Notification>(() => getNotifications(token), [token, undefined], 'notifications')
 
 /** The member's notifications: all of them, or `only` those of one tab. */
 export function NotificationsFeed({ only }: { only?: Only }) {

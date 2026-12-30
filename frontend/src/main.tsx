@@ -27,6 +27,7 @@ import { toast } from 'sonner'
 import { Toaster } from './components/ui/sonner.tsx'
 import { getToken, resumeSession, takeSignedOutAccount } from './auth.ts'
 import { loadMe } from './me.ts'
+import { preloadTabs } from './preload-tabs.ts'
 import { loadReadingPreferences } from './reading-preferences.ts'
 import { NavigationScroll } from './components/navigation-scroll.tsx'
 import { NotificationsStream } from './components/notifications-stream.tsx'
@@ -348,6 +349,7 @@ const router = createBrowserRouter([{ element: <Root />, children: routes }])
 openForHost(routes, router)
 animatePageChanges(router)
 fetchLater(occasionalPages)
+if (token) preloadTabs(token)
 
 // Signed in on the account pages but not here (after single sign-on, say):
 // the web app signs itself in, leaving this page for a moment.

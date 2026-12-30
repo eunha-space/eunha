@@ -15,7 +15,7 @@ import {
 } from '../api.ts'
 import { getToken } from '../auth.ts'
 import { getMeId } from '../me.ts'
-import { useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
+import { preloadList, useInfinitePaginator } from '../hooks/use-infinite-paginator.ts'
 import { TopBar } from '@/components/top-bar.tsx'
 import { SearchField } from '@/components/search-field.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
@@ -23,7 +23,7 @@ import { InfiniteScroll } from '@/components/infinite-scroll.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { cn } from '@/lib/utils.ts'
 import { AccountRow } from '@/components/account-row.tsx'
-import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
+import { FollowSuggestions, preloadSuggestions } from '@/components/follow-suggestions.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { AccountListSkeleton, FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -288,6 +288,36 @@ function paneAt(pathname: string, token: string | null, directory: boolean): str
   return directory ? DIRECTORY : POSTS
 }
 
+// What each pane that is a list fetches, and what tells it from the others.
+const trendingPosts = (token: string | null) =>
+  ({ open: () => getTrendingStatuses(token ?? undefined), deps: [token, 'statuses'] })
+const trendingTags = (token: string | null) =>
+  ({ open: () => getTrendingTags(token ?? undefined), deps: [token, 'tags'] })
+const trendingLinks = (token: string | null) =>
+  ({ open: () => getTrendingLinks(token ?? undefined), deps: [token, 'links'] })
+const directoryPeople = (token: string | null) =>
+  ({ open: () => directoryPages(token), deps: ['directory', token] })
+
+/** Fetches the tab a bare `/explore` opens on, and what is in it, before it is opened. */
+export async function preloadExplore(token: string) {
+  const to = landing.get('') ?? (await landingTab(token))
+  if (!landing.get('')) landing.set('', to)
+  const preload = <T,>({ open, deps }: { open: () => AsyncIterable<T[]>; deps: unknown[] }) =>
+    preloadList(open, deps, 'explore')
+  switch (paneAt(to, token, directoryHasPeople(true))) {
+    case SUGGESTIONS:
+      return preloadSuggestions(token)
+    case DIRECTORY:
+      return preload(directoryPeople(token))
+    case TAGS:
+      return preload(trendingTags(token))
+    case LINKS:
+      return preload(trendingLinks(token))
+    default:
+      return preload(trendingPosts(token))
+  }
+}
+
 // What a pane holds, off the line of the tabs or the chips above it, which
 // leave no room of their own: posts meet that line, as they carry their own
 // padding, and so are not in one.
@@ -321,8 +351,7 @@ function ExplorePane({ pane }: { pane: string }) {
     return (
       <UnderTabs chips={token && <PeopleChips on="directory" />}>
         <Pane<mastodon.v1.Account>
-          open={() => directoryPages(token)}
-          deps={['directory', token]}
+          {...directoryPeople(token)}
           empty={t({ id: 'eunha.explore.no_one_in_the_directory_yet', defaultMessage: 'No one is in the directory yet.' })}
           skeleton={<AccountListSkeleton />}
         >
@@ -335,8 +364,7 @@ function ExplorePane({ pane }: { pane: string }) {
     return (
       <UnderTabs>
         <Pane<mastodon.v1.Tag>
-          open={() => getTrendingTags(token ?? undefined)}
-          deps={[token, 'tags']}
+          {...trendingTags(token)}
           empty={t({ id: 'eunha.explore.no_hashtags_are_trending_yet', defaultMessage: 'No hashtags are trending yet.' })}
           skeleton={<TagsSkeleton />}
         >
@@ -355,8 +383,7 @@ function ExplorePane({ pane }: { pane: string }) {
     return (
       <UnderTabs>
         <Pane<mastodon.v1.TrendLink>
-          open={() => getTrendingLinks(token ?? undefined)}
-          deps={[token, 'links']}
+          {...trendingLinks(token)}
           empty={t({ id: 'eunha.explore.no_links_are_trending_yet', defaultMessage: 'No links are trending yet.' })}
           skeleton={<RowsSkeleton />}
         >
@@ -376,8 +403,7 @@ function ExplorePane({ pane }: { pane: string }) {
   // muted.
   return (
     <Pane<mastodon.v1.Status>
-      open={() => getTrendingStatuses(token ?? undefined)}
-      deps={[token, 'statuses']}
+      {...trendingPosts(token)}
       empty={t({ id: 'eunha.explore.no_posts_are_trending_yet', defaultMessage: 'No posts are trending yet.' })}
       skeleton={<FeedSkeleton />}
     >

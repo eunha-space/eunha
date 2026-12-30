@@ -138,6 +138,13 @@ A page is in the tab it was opened from, unless it is another's own, such as
 `/search`, which is in the tab of `/explore`. Loading the web client anew
 forgets all of it.
 
+What `/explore`, `/notifications` and `/messages` open on is fetched once the
+page the web view starts on is there, so that each is drawn at once the first
+time too, and then brought up to date. Loading the web client in a web view out
+of sight, before the member turns to it, has all of it ready; nothing is marked
+as read by it. A web view that starts on a page of another kind, such as a post,
+fetches each as it is opened.
+
 A finger going right brings in the drawer, on the pages an app's tabs would open
 and wherever the web client has no page to go back to; one going left puts it
 back. From a timeline or a tab that has another before it, the finger goes to
