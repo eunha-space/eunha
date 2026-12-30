@@ -12,9 +12,9 @@ const person = (id: string, acct: string) => ({
   followers_count: 0, following_count: 9, statuses_count: 0, created_at: '2026-01-01T00:00:00.000Z',
   last_status_at: null, emojis: [], fields: [], locked: false, bot: false, group: false,
 })
-const post = (id: number) => ({
+const post = (id: number, word = 'post') => ({
   id: String(id), uri: `https://example.invalid/s/${id}`, url: `https://example.invalid/@bob/${id}`,
-  created_at: '2026-01-01T00:00:00.000Z', account: person('2', 'bob'), content: `<p>post ${id}.</p>`,
+  created_at: '2026-01-01T00:00:00.000Z', account: person('2', 'bob'), content: `<p>${word} ${id}.</p>`,
   visibility: 'public', sensitive: false, spoiler_text: '', media_attachments: [], mentions: [], tags: [], emojis: [],
   reblogs_count: 0, favourites_count: 0, replies_count: 0, reblog: null, poll: null, card: null, language: 'en',
   in_reply_to_id: null, in_reply_to_account_id: null, edited_at: null,
@@ -58,10 +58,10 @@ const before = (page: Page) => page.evaluate(() => (history.state as { idx: numb
 const kinds = (page: Page) => page.evaluate(() => (window as unknown as { kinds: string[] }).kinds)
 const settled = (page: Page) => expect(page.locator('html')).not.toHaveAttribute('data-page-change')
 
-/** Down the home timeline, to a post well below the first screen. */
-async function scrollDown(page: Page) {
-  await expect(page.getByText('post 100.')).toBeVisible()
-  await page.getByText('post 88.').scrollIntoViewIfNeeded()
+/** Down the timeline, to a post well below the first screen. */
+async function scrollDown(page: Page, word = 'post') {
+  await expect(page.getByText(`${word} 100.`)).toBeVisible()
+  await page.getByText(`${word} 88.`).scrollIntoViewIfNeeded()
   await expect.poll(() => scrollY(page)).toBeGreaterThan(300)
   // The page hears of it a frame later, and until then has not left the top.
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
@@ -150,6 +150,41 @@ test('the tab open goes back to its own page, and then to its top', async ({ pag
   await open(page, '/')
   await expect.poll(() => scrollY(page)).toBe(0)
 })
+
+for (const [timeline, word] of [['/local', 'here'], ['/public', 'elsewhere']]) {
+  test(`home asked for on ${timeline} goes to the top of that timeline`, async ({ page }) => {
+    let newest = 101
+    // The timelines beside the page's are drawn too, each with its own words.
+    await page.route('**/api/v1/timelines/public**', (r) => {
+      const query = new URL(r.request().url()).searchParams
+      const from = Number(query.get('max_id') ?? newest)
+      const its = query.get('local') === 'true' ? 'here' : 'elsewhere'
+      return r.fulfill({ json: Array.from({ length: 20 }, (_, i) => post(from - 1 - i, its)) })
+    })
+    await start(page)
+    await expect(page.getByText('post 100.')).toBeVisible()
+    await open(page, timeline)
+    await expect(page).toHaveURL(timeline)
+    const offset = await scrollDown(page, word)
+
+    // From a post opened there, back to where the timeline was left.
+    await page.getByText(`${word} 88.`).click()
+    await expect(page).toHaveURL('/@bob/88')
+    await settled(page)
+    await open(page, '/')
+    await expect(page).toHaveURL(timeline)
+    await isBackAt(page, offset)
+    await settled(page)
+
+    // On the timeline itself, to its top, with what is new.
+    newest = 102
+    await open(page, '/')
+    await expect.poll(() => scrollY(page)).toBe(0)
+    await expect(page.getByText(`${word} 101.`)).toBeVisible()
+    await expect(page).toHaveURL(timeline)
+    expect(await before(page)).toBe(0)
+  })
+}
 
 test('from a post opened first, as from a notification, home comes as if under it', async ({ page }) => {
   await start(page, '/@bob/88')

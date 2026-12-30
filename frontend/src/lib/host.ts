@@ -342,8 +342,9 @@ export function openForHost(routes: RouteObject[], router: ReturnType<typeof cre
         else backToFirst(() => navigate(path, { replace: true }))
       }
       else if (isTab && path === '/explore' && searchHere()) return
-      // There already, it is asked for to see what is new.
-      else if (path === pathname + search + hash) refreshPage()
+      // There already, it is asked for to see what is new. Home is there on any
+      // of its timelines: the one open is gone to the top of, not left for the first.
+      else if (path === pathname + search + hash || (isTab && path === '/' && tabOf(pathname) === '/')) refreshPage()
       else if (isTab) openTab(path, navigate)
       else if (hostDrawsNavigation() && isPlace(path)) backToFirst(() => navigate(path, { replace: true }))
       else navigate(path)

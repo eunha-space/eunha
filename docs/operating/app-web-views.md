@@ -140,7 +140,9 @@ new instead. Asked for while it is the tab open, it goes back to the tab's own
 page, sliding as Back does, and from there to the top of it, with what is new;
 from `/explore`, into the search box at its top. For that the app has the
 keyboard come up as it does for a post ([*Starting a post*](#starting-a-post)).
-A page is in the tab it was opened from, unless it is another's own, such as
+`/local` and `/public` are the home tab's own pages as much as `/` is: asked for
+`/` on one of them, the web client stays on that timeline and goes to its top. A
+page is in the tab it was opened from, unless it is another's own, such as
 `/search`, which is in the tab of `/explore`. Loading the web client anew
 forgets all of it.
 
