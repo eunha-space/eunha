@@ -12,10 +12,11 @@ for (const [t, what] of lines) {
   const [, at, path, tab, live, peeks, rests] = last ?? []
   const p = Number(at)
   const stuck = Math.abs(p - Math.round(p)) > 0.004 ? 'BETWEEN' : Math.round(p) !== Number(tab) || Number(live) !== Number(tab) ? 'OTHER PAGE' : last?.[8] ? 'DRAWER' : ''
+  if (name.join(' ').match(/^(on|back) in/)) console.log('      reached ' + Math.max(...round.filter(([, l]) => l.startsWith('at ')).map(([, l]) => Math.abs(Number(l.split(' ')[1]) - Number(expect))), -1).toFixed(2) + ' touch ' + round.filter(([, l]) => l.startsWith('touch') || l.startsWith('move')).length)
   const wrong = !stuck && expect !== '-1' && Number(expect) !== Number(tab) ? 'NOT WHERE SWIPED' : ''
   if (stuck) bad++
   if (wrong) lost++
   console.log(`${stuck || wrong || 'ok'} | ${n} ${name.join(' ')} | wanted ${expect} | ${last?.slice(1).join(' ')}`)
-  if ((stuck || wrong) && shown++ < 25) for (const [at, line] of round) console.log(`      ${at - round[0][0]} ${line}`)
+  if ((stuck || wrong) && shown++ < 40) for (const [at, line] of round) console.log(`      ${at - round[0][0]} ${line}`)
 }
 console.log(`TOTAL rounds ${all}, stuck ${bad}, not where swiped ${lost}`)

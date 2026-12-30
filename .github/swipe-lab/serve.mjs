@@ -16,6 +16,9 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   const at = () => { const r = document.querySelector('.timeline-scroller'); return r ? (r.scrollLeft / r.clientWidth).toFixed(3) : 'none' }
   const state = () => [at(), location.pathname, document.querySelectorAll('[data-slot="timeline-tabs"] a[aria-current]').length ? [...document.querySelectorAll('[data-slot="timeline-tabs"] a')].findIndex((a) => a.hasAttribute('aria-current')) : -1, [...(document.querySelector('.timeline-scroller')?.children ?? [])].findIndex((p) => !p.inert), document.querySelectorAll('.timeline-peek').length, document.querySelectorAll('.timeline-rest').length, Math.round(scrollY / 50) * 50, document.documentElement.dataset.drawerHeld === '' || document.querySelector('[data-slot="sidebar"][data-mobile="true"]') ? 'drawer' : ''].join(' ')
   for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (e) => put(type + ' ' + e.touches.length + ' ' + at() + (e.cancelable ? '' : ' uncancelable')), { capture: true, passive: true })
+  let moves = 0
+  addEventListener('touchstart', () => { moves = 0 }, { capture: true, passive: true })
+  addEventListener('touchmove', (e) => { if (moves++ < 40) put('move ' + Math.round(e.touches[0].clientX) + ',' + Math.round(e.touches[0].clientY) + ' ' + at() + (e.cancelable ? '' : ' uncancelable')) }, { capture: true, passive: true })
   addEventListener('scrollend', (e) => { if (e.target.classList?.contains('timeline-scroller')) put('scrollend ' + at()) }, true)
   const look = () => { const now = performance.now(); if (last && now - last > 60) put('slow ' + Math.round(now - last)); last = now; const s = state(); if (s !== was) { put('at ' + s); was = s } requestAnimationFrame(look) }
   requestAnimationFrame(look)

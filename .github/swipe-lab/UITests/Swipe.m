@@ -73,7 +73,7 @@
     [[(id)XCUIDevice.sharedDevice eventSynthesizer] synthesizeEvent:r completion:^(BOOL ok, NSError *e) { [x fulfill]; }];
     [self waitForExpectations:@[x] timeout:lasts + 10];
   }
-  [NSThread sleepForTimeInterval:1.6];
+  [NSThread sleepForTimeInterval:1.5];
   [self say:[NSString stringWithFormat:@"check %d %d %@", _count, place, name]];
 }
 // To the first timeline, by its tab.
@@ -88,59 +88,29 @@
   self.paths = [NSMutableArray new];
   [NSThread sleepForTimeInterval:8];
   [self say:@"check 0 0 opened"];
-  for (int i = 0; i < 3; i++) {
-    [self on:0]; [self play:@"one on" expect:1];
-    [self on:0]; [self play:@"one on" expect:2];
-    [self back:0]; [self play:@"one back" expect:1];
-    [self back:0]; [self play:@"one back" expect:0];
+  int place = 0;
+  // Flicks as quick as they come, one at a time.
+  for (NSNumber *t in @[@0.05, @0.07, @0.09, @0.12, @0.16, @0.25]) for (int i = 0; i < 4; i++) {
+    BOOL on = i < 2;
+    place += on ? 1 : -1;
+    [self x:on ? 330 : 70 to:on ? 130 : 270 in:t.doubleValue gap:0];
+    [self play:[NSString stringWithFormat:@"%@ in %.2f", on ? @"on" : @"back", t.doubleValue] expect:place];
+    if (i == 3) { [self x:70 to:270 in:0.3 gap:0]; if (!self.host) [self play:@"make sure" expect:-1]; else { [self.paths removeAllObjects]; self.until = 0; } }
   }
-  for (NSNumber *g in @[@0.02, @0.06, @0.1, @0.15, @0.2, @0.25, @0.3, @0.35, @0.4, @0.5, @0.6, @0.8]) {
+  for (NSNumber *g in @[@0.03, @0.1, @0.2, @0.3, @0.45, @0.7]) {
     double gap = g.doubleValue;
-    [self on:0]; [self on:gap]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", gap] expect:2];
-    [self back:0]; [self back:gap]; [self play:[NSString stringWithFormat:@"two back, %.2f apart", gap] expect:0];
-    [self on:0]; [self back:gap]; [self play:[NSString stringWithFormat:@"on and back, %.2f apart", gap] expect:0];
-    [self on:0]; [self on:gap]; [self back:gap]; [self back:gap]; [self play:[NSString stringWithFormat:@"there and back, %.2f apart", gap] expect:0];
+    [self x:340 to:120 in:0.16 gap:0]; [self x:340 to:120 in:0.16 gap:gap]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", gap] expect:2];
+    [self x:60 to:280 in:0.16 gap:0]; [self x:60 to:280 in:0.16 gap:gap]; [self play:[NSString stringWithFormat:@"two back, %.2f apart", gap] expect:0];
+    [self x:340 to:120 in:0.16 gap:0]; [self x:60 to:280 in:0.16 gap:gap]; [self play:[NSString stringWithFormat:@"on and back, %.2f apart", gap] expect:0];
   }
-  for (NSNumber *g in @[@0.02, @0.05, @0.08, @0.12, @0.16, @0.2, @0.25, @0.3, @0.4]) for (NSNumber *h in @[@0.03, @0.3]) {
-    double gap = g.doubleValue;
-    [self on:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(200, self.Y) in:0 gap:gap hold:h.doubleValue];
-    [self play:[NSString stringWithFormat:@"on, and touched %.2f later for %.2f", gap, h.doubleValue] expect:-1];
-    [self on:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(196, self.Y + 5) in:0.03 gap:gap hold:h.doubleValue];
-    [self play:[NSString stringWithFormat:@"on, and nudged %.2f later for %.2f", gap, h.doubleValue] expect:-1];
-    [self back:0]; [self back:0.9]; [self play:@"back to the first" expect:-1];
-    [self first];
-  }
-  for (NSNumber *d in @[@120, @170, @195, @205, @230, @280]) {
-    [self from:CGPointMake(340, self.Y) to:CGPointMake(340 - d.doubleValue, self.Y) in:0.5 gap:0 hold:0.25];
-    [self play:[NSString stringWithFormat:@"slow, let go %@ on", d] expect:d.intValue > 201 ? 1 : 0];
-    [self first];
-  }
-  for (NSNumber *dy in @[@40, @80, @120, @160, @200, @-60, @-120, @-180]) {
-    [self from:CGPointMake(330, self.Y) to:CGPointMake(130, self.Y + dy.doubleValue) in:0.12 gap:0 hold:0];
-    [self play:[NSString stringWithFormat:@"aslant %@", dy] expect:-1];
-    [self first];
-  }
-  for (NSNumber *g in @[@0.03, @0.1, @0.2, @0.4, @0.7, @1.2]) {
-    double gap = g.doubleValue;
-    [self from:CGPointMake(200, 650) to:CGPointMake(205, 350) in:0.1 gap:0 hold:0]; [self on:gap];
-    [self play:[NSString stringWithFormat:@"down, then on %.2f later", gap] expect:1];
-    [self from:CGPointMake(200, 350) to:CGPointMake(205, 650) in:0.1 gap:0 hold:0]; [self back:gap];
-    [self play:[NSString stringWithFormat:@"up, then back %.2f later", gap] expect:0];
-    [self on:0]; [self from:CGPointMake(200, 650) to:CGPointMake(205, 350) in:0.1 gap:gap hold:0];
-    [self play:[NSString stringWithFormat:@"on, then down %.2f later", gap] expect:1];
-    [self back:0]; [self from:CGPointMake(200, 650) to:CGPointMake(205, 350) in:0.1 gap:gap hold:0];
-    [self play:[NSString stringWithFormat:@"back, then down %.2f later", gap] expect:0];
-  }
-  // A second finger that comes down in the row or over it, and leaves last.
-  for (NSNumber *y in @[@(self.Y + 150), @(self.host ? 85 : self.Y0)]) {
-    [self from:CGPointMake(330, self.Y) to:CGPointMake(130, self.Y) in:0.2 gap:0 hold:0.1];
-    [self from:CGPointMake(300, y.doubleValue) to:CGPointMake(300, y.doubleValue + 2) in:0.05 gap:-0.1 hold:0.4];
-    [self play:[NSString stringWithFormat:@"two fingers, the other at %@", y] expect:-1];
-    [self play:@"nothing" expect:-1];
-    [self first];
+  for (NSNumber *g in @[@0.02, @0.06, @0.1, @0.15, @0.25]) for (NSNumber *h in @[@0.03, @0.3]) {
+    [self x:340 to:120 in:0.16 gap:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(200, self.Y) in:0 gap:g.doubleValue hold:h.doubleValue];
+    [self play:[NSString stringWithFormat:@"on, and touched %.2f later for %.2f", g.doubleValue, h.doubleValue] expect:-1];
+    [self x:60 to:280 in:0.16 gap:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(200, self.Y) in:0 gap:g.doubleValue hold:h.doubleValue];
+    [self play:[NSString stringWithFormat:@"back, and touched %.2f later for %.2f", g.doubleValue, h.doubleValue] expect:-1];
   }
   srand48(7);
-  for (int i = 0; i < 40; i++) {
+  for (int i = 0; i < 15; i++) {
     NSMutableString *name = [NSMutableString stringWithString:@"any:"];
     int n = 2 + (int)(drand48() * 4);
     for (int k = 0; k < n; k++) {
@@ -155,5 +125,6 @@
   [self say:@"end"];
 }
 - (void)testHost { self.host = YES; [[XCUIApplication new] launch]; [self go]; }
+- (void)testPlain { XCUIApplication *app = [XCUIApplication new]; app.launchEnvironment = @{@"LAB": @"plain"}; [app launch]; [self go]; }
 - (void)testSafari { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self go]; }
 @end

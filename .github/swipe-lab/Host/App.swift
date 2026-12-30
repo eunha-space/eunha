@@ -14,10 +14,11 @@ struct Page: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true
-        c.userContentController.addUserScript(WKUserScript(source: """
+        let kind = ProcessInfo.processInfo.environment["LAB"] ?? "host"
+        if kind == "host" { c.userContentController.addUserScript(WKUserScript(source: """
         Object.defineProperty(navigator, 'standalone', { get: () => true })
         window.eunhaHost = { managesAccounts: true, drawsNavigation: true, drawsSidebar: true, sidebarOpen: false, leavesBackSwipe: true, onState: () => {}, accounts: [] }
-        """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        """, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         let view = PageView(frame: .zero, configuration: c)
         view.allowsBackForwardNavigationGestures = true
         view.load(URLRequest(url: URL(string: "http://localhost:8099/")!))

@@ -14,10 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
-          - { name: before, ref: 48758a59, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
           - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: host, test: testHost, url: '' }
-          - { name: before, ref: 48758a59, mode: host, test: testHost, url: '' }
+          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: plain, test: testPlain, url: '' }
+          - { name: fixed, ref: origin/swipe-unstuck, mode: host, test: testHost, url: '' }
+          - { name: fixed, ref: origin/swipe-unstuck, mode: plain, test: testPlain, url: '' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
