@@ -171,7 +171,7 @@ pub(crate) async fn paginate_groups(
           AND ($5::bigint IS NULL OR n.from_account_id = $5)
           AND ($6::bigint IS NULL OR n.id < $6)
           AND ($7::bigint IS NULL OR n.id > $7)",
-        not_direct_message_reaction!(),
+        not_kept_from_view!(),
     );
     let sql = format!(
         "WITH RECURSIVE grouped_notifications AS (
@@ -633,7 +633,7 @@ pub async fn get_notification_group(
            AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
          WHERE n.account_id = $1
            AND CASE WHEN $2::bigint IS NULL THEN n.group_key = $3 ELSE n.id = $2 END",
-        not_direct_message_reaction!(),
+        not_kept_from_view!(),
         " ORDER BY n.id DESC LIMIT 1",
     ))
     .bind(auth.account_id)
@@ -704,7 +704,7 @@ pub async fn get_notification_group_accounts(
          WHERE n.account_id = $1 AND n.group_key = $2
            AND ($3::bigint IS NULL OR n.id < $3)
            AND ($4::bigint IS NULL OR n.id > $4)",
-        not_direct_message_reaction!(),
+        not_kept_from_view!(),
         " ORDER BY n.id DESC LIMIT $5",
     ))
     .bind(auth.account_id)

@@ -165,10 +165,13 @@ VALUES (1, 'eunha-differential-token', 1, 1, 'read write follow push', now()),
        (15, 'eunha-differ-flow-6', 1, 1, 'read write follow push', now());
 -- What the two domain blocks remove: a remote follower of `differ`, with the
 -- notification its follow produced, and a remote account `differ` follows.
+-- The follower is followed back, because Eunha tells only who followed someone
+-- there (`severed-followers-not-notified`).
 -- No ids given: an explicit one leaves the sequence behind, and the first
 -- follow made through the API then collides with it.
 INSERT INTO follows (account_id, target_account_id, created_at, updated_at)
-VALUES (1, 11, now(), now());
+VALUES (1, 11, now(), now()),
+       (1, 10, now(), now());
 WITH follow AS (
   INSERT INTO follows (account_id, target_account_id, created_at, updated_at)
   VALUES (10, 1, now(), now()) RETURNING id

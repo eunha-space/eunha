@@ -16,6 +16,30 @@ macro_rules! not_direct_message_reaction {
     };
 }
 
+/// The SQL that keeps out of `notifications n` the severed relationships of
+/// who followed nobody there. None is made any more
+/// (`crate::moderation::severance`), so these are the ones saved before (the
+/// `severed-followers-not-notified` divergence).
+macro_rules! not_severed_followers_only {
+    () => {
+        " AND (CASE WHEN n.activity_type = 'AccountRelationshipSeveranceEvent' THEN
+                 (SELECT se.following_count FROM account_relationship_severance_events se
+                  WHERE se.id = n.activity_id)
+               END) IS DISTINCT FROM 0"
+    };
+}
+
+/// The SQL that keeps out of `notifications n` what is saved but shown to no
+/// client.
+macro_rules! not_kept_from_view {
+    () => {
+        concat!(
+            not_direct_message_reaction!(),
+            not_severed_followers_only!()
+        )
+    };
+}
+
 pub mod grouped;
 pub mod policy;
 pub mod requests;
@@ -102,7 +126,7 @@ macro_rules! not_excluded_visibility {
                    AND NOT EXISTS (SELECT 1 FROM follows pf
                                    WHERE pf.account_id = n.account_id
                                      AND pf.target_account_id = ps.account_id))",
-            not_direct_message_reaction!()
+            not_kept_from_view!()
         )
     };
 }
@@ -346,7 +370,7 @@ pub async fn get_notification(
          JOIN accounts a ON a.id = n.from_account_id
            AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
          WHERE n.id = $1 AND n.account_id = $2",
-        not_direct_message_reaction!(),
+        not_kept_from_view!(),
     ))
     .bind(id)
     .bind(auth.account_id)

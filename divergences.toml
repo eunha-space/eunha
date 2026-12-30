@@ -5294,3 +5294,25 @@ away too."""
 evidence = "frontend/e2e/visitors-leave.spec.ts"
 since = "5.0.4"
 reviewed_for = "5.0.4"
+
+[[divergence]]
+id = "severed-followers-not-notified"
+kind = "behaviour"
+summary = "Losing only followers to a domain block is no notification"
+mastodon = """
+`BlockDomainService` and `AfterBlockDomainFromAccountService` notify every \
+local account that lost a follow in either direction with \
+`severed_relationships`."""
+eunha = """
+Notifies only those who followed someone on the domain. For the others the \
+severed relationships and their counts are recorded all the same, but there is \
+nothing in the list, the unread counts, the streaming API, web push or email, \
+for any client. Notifications of the kind saved before are kept in the \
+database and left out of every read."""
+why = """
+Someone who followed nobody on a server has no posts to miss from it, and has \
+often never heard of it: a bot or a crawler there followed them. The notice \
+gives them nothing to do."""
+evidence = "tests/integration/c2s/moderation.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"

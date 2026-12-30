@@ -95,8 +95,9 @@ pub async fn record_follows_with_domain(
 }
 
 /// `notify_of_severed_relationships!`: each local account that lost follows
-/// gets an `AccountRelationshipSeveranceEvent` with its counts and a
-/// `severed_relationships` notification.
+/// gets an `AccountRelationshipSeveranceEvent` with its counts, and those that
+/// followed someone there a `severed_relationships` notification (the
+/// `severed-followers-not-notified` divergence).
 pub async fn notify_affected(state: &AppState, event_id: i64) -> anyhow::Result<()> {
     let affected: Vec<i64> = sqlx::query_scalar!(
         r#"SELECT DISTINCT local_account_id FROM severed_relationships
@@ -106,7 +107,7 @@ pub async fn notify_affected(state: &AppState, event_id: i64) -> anyhow::Result<
     .fetch_all(&state.db)
     .await?;
     for account_id in affected {
-        let id = sqlx::query_scalar!(
+        let event = sqlx::query!(
             r#"INSERT INTO account_relationship_severance_events
                  (account_id, relationship_severance_event_id, followers_count, following_count,
                   created_at, updated_at)
@@ -116,7 +117,7 @@ pub async fn notify_affected(state: &AppState, event_id: i64) -> anyhow::Result<
                       now(), now()
                FROM severed_relationships
                WHERE relationship_severance_event_id = $2 AND local_account_id = $1
-               RETURNING id"#,
+               RETURNING id, following_count"#,
             account_id,
             event_id,
             PASSIVE,
@@ -124,12 +125,15 @@ pub async fn notify_affected(state: &AppState, event_id: i64) -> anyhow::Result<
         )
         .fetch_one(&state.db)
         .await?;
+        if event.following_count == 0 {
+            continue;
+        }
         crate::push::notify_local(
             state,
             account_id,
             "severed_relationships",
             "AccountRelationshipSeveranceEvent",
-            id,
+            event.id,
             account_id,
         )
         .await;

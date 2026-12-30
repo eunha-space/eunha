@@ -103,6 +103,9 @@ RelationshipSeveranceEvent.where(target_name: %w(silenced.example blocked.exampl
 # notification it produced, and a remote account `differ` follows on the domain
 # the moderator is about to suspend: what each block removes.
 follow = Follow.find_or_create_by!(account: faraway, target_account: differ)
+# Followed back, because Eunha tells only who followed someone there
+# (`severed-followers-not-notified`).
+Follow.find_or_create_by!(account: differ, target_account: faraway)
 Follow.find_or_create_by!(account: differ, target_account: distant)
 Notification.where(account: differ).delete_all
 Notification.create!(account: differ, activity: follow, type: :follow)

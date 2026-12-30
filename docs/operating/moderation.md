@@ -216,8 +216,11 @@ Mastodon's `BlockDomainService` does:
  -  *silence* limits each account, as an account action would;
  -  *suspend* suspends each account not already suspended or awaiting
     deletion, and purges its data. It records the follows this cuts, and
-    tells each local account that lost any with a `severed_relationships`
-    notification; a block that purges no account records no severance;
+    tells each local account that followed anyone there with a
+    `severed_relationships` notification. One that lost only followers is not
+    told, unlike in Mastodon, and neither is a member who blocks a domain
+    themself and followed nobody there. A block that purges no account
+    records no severance;
  -  *noop* changes nothing about the accounts, but can still carry
     `reject_media` and `reject_reports`.
 

@@ -826,6 +826,91 @@ async fn test_domain_block_suspends_existing_accounts() {
     assert_eq!(logs, vec!["create".to_string(), "destroy".to_string()]);
 }
 
+/// Who lost only followers to a domain block is not told, though the loss is
+/// recorded, and a notification of the kind saved before is not shown.
+#[tokio::test]
+async fn test_severed_followers_alone_are_not_notified() {
+    let ctx = TestContext::new("mod-dblock-followers").await;
+    make_admin(&ctx).await;
+    let remote = seed_remote(&ctx, "bot", "crawler.test").await;
+    sqlx::query(
+        "INSERT INTO follows (account_id, target_account_id, created_at, updated_at) VALUES ($1, $2, now(), now())",
+    )
+    .bind(remote)
+    .bind(id(&ctx.bob_id))
+    .execute(&ctx.db)
+    .await
+    .unwrap();
+    let resp = ctx
+        .api
+        .post_json(
+            "/api/v1/admin/domain_blocks",
+            Some(&ctx.alice_token),
+            &json!({"domain": "crawler.test", "severity": "suspend"}),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    let (event, followers, following): (i64, i32, i32) = sqlx::query_as(
+        "SELECT id, followers_count, following_count
+         FROM account_relationship_severance_events WHERE account_id = $1",
+    )
+    .bind(id(&ctx.bob_id))
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!((followers, following), (1, 0));
+    let made: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM notifications WHERE type = 'severed_relationships'",
+    )
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(made, 0);
+
+    // One saved before.
+    let saved: i64 = sqlx::query_scalar(
+        "INSERT INTO notifications
+           (account_id, from_account_id, type, activity_type, activity_id, created_at, updated_at)
+         VALUES ($1, $1, 'severed_relationships', 'AccountRelationshipSeveranceEvent', $2, now(), now())
+         RETURNING id",
+    )
+    .bind(id(&ctx.bob_id))
+    .bind(event)
+    .fetch_one(&ctx.db)
+    .await
+    .unwrap();
+    let get = |path: String| {
+        let ctx = &ctx;
+        async move { ctx.api.get(&path, Some(&ctx.bob_token)).await }
+    };
+    let severed = "types[]=severed_relationships";
+    let list: Value = get(format!("/api/v1/notifications?{severed}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(list, json!([]));
+    let unread: Value = get(format!("/api/v1/notifications/unread_count?{severed}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(unread["count"], 0);
+    let grouped: Value = get(format!("/api/v2/notifications?{severed}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(grouped["notification_groups"], json!([]));
+    for path in [
+        format!("/api/v1/notifications/{saved}"),
+        format!("/api/v2/notifications/ungrouped-{saved}"),
+    ] {
+        assert_eq!(get(path).await.status(), StatusCode::NOT_FOUND);
+    }
+}
+
 /// `BlockDomainService` makes its severance event the first time it purges an
 /// account, so a suspend block that purges nobody records none. An account
 /// whose deletion was requested is not `without_suspended`, and is left alone.

@@ -261,7 +261,7 @@ def has(path, expected):
 # block itself is saved: notifications from the domain are cleared, follows in
 # both directions are severed, and the member is told so with a
 # `severed_relationships` notification. The fixture gives `differ` a follower on
-# `blocked.example` and the follow notification it produced.
+# `blocked.example`, followed back, and the follow notification it produced.
 def user_domain_blocks(p):
     domain = {"domain": "blocked.example"}
     p.step("domain blocks: relationship before", "GET",
