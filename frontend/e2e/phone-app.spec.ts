@@ -217,7 +217,7 @@ async function openInApp(page: Page) {
   await expect(page.getByText('at home')).toBeVisible()
 }
 const lastTold = (page: Page) =>
-  page.evaluate(() => (window as unknown as { told: { path: string; overlay: boolean; drawer: boolean }[] }).told.at(-1))
+  page.evaluate(() => (window as unknown as { told: { path: string; composes: string; overlay: boolean; drawer: boolean }[] }).told.at(-1))
 const compose = (page: Page, text?: string) =>
   page.evaluate((text) => {
     const event = new CustomEvent('eunha:compose', { cancelable: true, detail: text === undefined ? null : { text } })
@@ -280,6 +280,7 @@ test('on Messages, an app starts a message, with the focus on whom it is to', as
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: '/messages' })))
   await expect(page).toHaveURL(/\/messages$/)
   await expect(page.getByText('No messages yet.')).toBeVisible()
+  expect((await lastTold(page))?.composes).toBe('message')
   const focused = await page.evaluate(() => {
     window.dispatchEvent(new CustomEvent('eunha:compose', { cancelable: true, detail: {} }))
     return document.activeElement?.getAttribute('aria-label')
@@ -295,6 +296,53 @@ test('on Messages, words an app gives still start a post', async ({ page }) => {
   await expect(page).toHaveURL(/\/messages$/)
   expect(await compose(page, 'https://alice.example/ is new')).toBe(true)
   await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
+})
+
+test("on someone's profile, an app starts a post that mentions them", async ({ page }) => {
+  await openInApp(page)
+  await page.route('**/api/v1/accounts/lookup**', (r) => {
+    const acct = new URL(r.request().url()).searchParams.get('acct')
+    return r.fulfill({ json: acct === 'alice' ? person('1', 'alice') : bob })
+  })
+  await page.route('**/api/v1/accounts/*/statuses**', (r) => r.fulfill({ json: [] }))
+  let blocking = false
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [{
+    id: '2', following: false, showing_reblogs: true, notifying: false, followed_by: false, blocking,
+    blocked_by: false, muting: false, muting_notifications: false, requested: false, requested_by: false,
+    domain_blocking: false, endorsed: false, note: '',
+  }] }))
+  const box = page.locator('.compose-panel textarea').first()
+
+  for (const path of ['/@bob', '/@bob/media']) {
+    await page.goto(path)
+    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect.poll(async () => (await lastTold(page))?.composes).toBe('mention')
+    const focused = await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent('eunha:compose', { cancelable: true, detail: {} }))
+      return document.activeElement?.matches('.compose-panel textarea')
+    })
+    expect(focused).toBe(true)
+    await expect(box).toHaveValue('@bob ')
+  }
+
+  // Words of the app's own are all there is.
+  await page.goto('/@bob')
+  await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+  await compose(page, 'my own')
+  await expect(box).toHaveValue('my own')
+
+  // Nobody is mentioned on one's own profile, or on that of someone blocked.
+  await page.goto('/@alice')
+  await expect(page.getByRole('button', { name: 'Edit profile' })).toBeVisible()
+  expect((await lastTold(page))?.composes).toBe('post')
+  await compose(page)
+  await expect(box).toHaveValue('')
+  blocking = true
+  await page.goto('/@bob')
+  await expect(page.getByText(/^Blocked — /)).toBeVisible()
+  expect((await lastTold(page))?.composes).toBe('post')
+  await compose(page)
+  await expect(box).toHaveValue('')
 })
 
 // With an iPhone's keyboard up, the page moved under the window and took it along.

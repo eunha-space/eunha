@@ -193,8 +193,10 @@ first (`becomeFirstResponder`), and the page know it (`document.hasFocus()`). On
 Android the app shows the keyboard itself.
 
 On `/messages`, without `text`, it starts a message instead, with the focus in
-the field for whom it is to. An app that names its button may go by the `path`
-it is told ([below](#what-the-page-tells-the-app)).
+the field for whom it is to. On someone else's profile, without `text`, the post
+starts with a mention of them, unless the member blocks them. Which of these it
+would be is in the state the app is told, as `composes`
+([below](#what-the-page-tells-the-app)).
 
 A drawer or a picture open over the page closes first. A post already being
 written is kept, and the event changes nothing in it. Signed out, the event is
@@ -210,10 +212,12 @@ starts and whenever it changes:
 ~~~~ js
 window.eunhaHost = {
   drawsNavigation: true,
-  onState: ({ path, overlay, drawer, swipesBack, unreadNotifications, unreadMessages }) => {},
+  onState: ({ path, composes, overlay, drawer, swipesBack, unreadNotifications, unreadMessages }) => {},
 };
 ~~~~
 
+`composes` is what `eunha:compose` without `text` starts on the page, for the
+icon and the name of the app's button: `"post"`, `"message"` or `"mention"`.
 `overlay` is whether something covers the page, such as the composer or a
 picture: the app hides its bar meanwhile. `drawer` is whether the drawer is
 open: the bar stays, as moving it would resize the page while the drawer

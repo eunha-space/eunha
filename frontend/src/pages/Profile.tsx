@@ -102,6 +102,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
 import { koreanBreaks } from '@/lib/korean.ts'
+import { useMentionedOnProfile } from '@/lib/shown-profile.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, DisplayName, EmojiHtml, EmojiText } from '@/components/emoji.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
@@ -891,6 +892,7 @@ function ProfilePage() {
   }
 
   const isSelf = account != null && account.id === selfId
+  useMentionedOnProfile(pathname, token && !isSelf && !rel?.blocking ? account : null)
   useEffect(() => {
     if (isSelf) fetchLater(profileEdit)
   }, [isSelf])

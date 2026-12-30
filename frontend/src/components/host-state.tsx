@@ -8,6 +8,7 @@ import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { useUnreadConversations } from '@/hooks/use-unread-conversations.ts'
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications.ts'
 import { hostLeavesBackSwipe } from '@/lib/host.ts'
+import { useComposes } from '@/lib/shown-profile.ts'
 
 /** Tells an app that draws the navigation, whenever it changes, what it needs
     to draw it (lib/host.ts). */
@@ -18,6 +19,7 @@ export function HostState() {
 function Teller() {
   const token = getToken()
   const path = useLocation().pathname
+  const composes = useComposes(path)
   const overlay = useOverlayOpen('screen')
   const drawer = useOverlayOpen('drawer')
   // Over the page, what is open goes first, by the web view's own swipe.
@@ -25,7 +27,7 @@ function Teller() {
   const unreadNotifications = useUnreadNotifications(token)
   const unreadMessages = useUnreadConversations(token)
   useEffect(() => {
-    window.eunhaHost?.onState?.({ path, overlay, drawer, swipesBack, unreadNotifications, unreadMessages })
-  }, [path, overlay, drawer, swipesBack, unreadNotifications, unreadMessages])
+    window.eunhaHost?.onState?.({ path, composes, overlay, drawer, swipesBack, unreadNotifications, unreadMessages })
+  }, [path, composes, overlay, drawer, swipesBack, unreadNotifications, unreadMessages])
   return null
 }

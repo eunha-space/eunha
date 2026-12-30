@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { dismiss, isDismissed } from '@/lib/dismissed.ts'
 import { clearDraft } from '@/lib/drafts.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
+import { composedAt } from '@/lib/shown-profile.ts'
 import { mayQuote } from '@/lib/statuses.ts'
 import { t } from '@/i18n.tsx'
 
@@ -234,11 +235,13 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
       if (!getToken()) return
       event.preventDefault()
       const given = (event as CustomEvent<{ text?: unknown } | null>).detail?.text
-      // On Messages the button is for a new message, as the page's own is.
-      const options = (): ComposeOptions | undefined =>
-        typeof given === 'string' && given
-          ? { text: given }
-          : window.location.pathname === '/messages' ? { messageTo: [] } : undefined
+      // On Messages the button is for a new message, as the page's own is, and
+      // on someone's profile for a mention of them.
+      const options = (): ComposeOptions | undefined => {
+        if (typeof given === 'string' && given) return { text: given }
+        const { composes, mention } = composedAt(window.location.pathname)
+        return composes === 'message' ? { messageTo: [] } : mention && { mention }
+      }
       // At once, while the app's call is still being handled: an iPhone raises
       // its keyboard only for a focus given then (`focusAt` in compose.tsx).
       const startAtOnce = () => flushSync(() => startNow.current(options()))

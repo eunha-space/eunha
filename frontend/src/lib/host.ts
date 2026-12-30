@@ -5,8 +5,8 @@
 //  -  `window.eunhaHost`, set before the page's own scripts run;
 //  -  the window event `eunha:open`, to go to a page of the web client without
 //     loading it anew, as for a notification tapped in the app;
-//  -  the window event `eunha:compose`, to start a post or, on Messages, a
-//     message (compose-modal.tsx);
+//  -  the window event `eunha:compose`, to start a post, a message on Messages, or a
+//     mention on a profile (compose-modal.tsx);
 //  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes;
 //  -  the window event `eunha:accounts`, as its other accounts change
 //     (host-accounts.ts).
@@ -21,12 +21,15 @@ import type { HostAccount } from '@/lib/host-accounts.ts'
 import { closeOverlays, isOverlayEntry, pageNumber } from '@/hooks/use-back-dismiss.ts'
 import { refreshPage } from '@/lib/refresh.ts'
 import { positionOf, savePositionOnScreen } from '@/lib/resume.ts'
+import type { Composes } from '@/lib/shown-profile.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
 
 /** What an app that draws the navigation has to know of the page to draw it. */
 export type HostState = {
   /** The page's path. */
   path: string
+  /** What the app's button to write starts here (`eunha:compose` without words). */
+  composes: Composes
   /** Something fills the screen over the page: the composer, a picture. The
       app's own bars get out of its way. */
   overlay: boolean
