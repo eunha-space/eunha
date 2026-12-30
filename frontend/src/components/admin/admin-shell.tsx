@@ -15,7 +15,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarMenu,
   SidebarMenuBadge,
@@ -27,6 +26,7 @@ import {
 } from '@/components/ui/sidebar.tsx'
 import { LanguageButton } from '@/components/language-menu.tsx'
 import { ModeToggle } from '@/components/mode-toggle.tsx'
+import { SearchInput } from '@/components/search-input.tsx'
 import { Badge } from '@/components/ui/badge.tsx'
 import { fitParticles } from '@/lib/particles.ts'
 import { cn } from '@/lib/utils.ts'
@@ -146,10 +146,10 @@ function AdminNav() {
   return (
     <Sidebar className="top-(--admin-header-height) h-[calc(100svh-var(--admin-header-height))]!">
       <SidebarHeader>
-        <SidebarInput
-          type="search"
+        <SearchInput
+          className="bg-background shadow-none"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onValueChange={setFilter}
           placeholder={t({ id: 'eunha.admin.shell.filter', defaultMessage: 'Find a page' })}
           aria-label={t({ id: 'eunha.admin.shell.filter', defaultMessage: 'Find a page' })}
         />

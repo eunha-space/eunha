@@ -20,7 +20,7 @@ import { loadUnicodeEmojis, searchEmojis, type AnyEmoji, type UnicodeEmoji } fro
 import { frequentEmojiKeys, recordEmojiUse } from '@/lib/frequent-emoji.ts'
 import { useReadingPreferences } from '../reading-preferences.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { Input } from '@/components/ui/input.tsx'
+import { SearchInput } from '@/components/search-input.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.tsx'
 import { GridSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
@@ -295,10 +295,9 @@ export function EmojiPicker({
             ))}
           </nav>
         )}
-        <Input
-          type="search"
+        <SearchInput
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onValueChange={setQuery}
           placeholder={t({ id: 'emoji_button.search', defaultMessage: 'Search...' })}
           aria-label={t({ id: 'eunha.emoji_picker.search_emoji', defaultMessage: 'Search emoji' })}
           className="h-8"

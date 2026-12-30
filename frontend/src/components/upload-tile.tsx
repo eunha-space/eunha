@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { RotateCw, X } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 
 import type { Upload } from '@/hooks/use-uploads.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -29,7 +30,14 @@ export function UploadTile({ upload, small = false, onRetry, onCancel }: {
       ) : !small && (
         <span className="text-muted-foreground flex size-full items-center justify-center truncate px-2 text-xs">{file.name}</span>
       )}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-1 text-center text-xs">
+      {/* A small one has room for the button that sends it again only in the
+          corner across from the X. */}
+      <div
+        className={cn(
+          'absolute inset-0 flex flex-col gap-1.5 p-1 text-center text-xs',
+          small && error !== null ? 'items-start justify-end' : 'items-center justify-center',
+        )}
+      >
         {error !== null ? (
           <>
             {!small && <p role="alert" className="bg-background/80 line-clamp-2 rounded-sm px-1">{error}</p>}
@@ -52,14 +60,13 @@ export function UploadTile({ upload, small = false, onRetry, onCancel }: {
           </span>
         )}
       </div>
-      <button
-        type="button"
+      <XButton
+        on="picture"
+        size={small ? 'thumbnail' : 'picture'}
+        className="absolute top-1 right-1"
         onClick={onCancel}
         aria-label={t({ id: 'eunha.compose.remove_attachment', defaultMessage: 'Remove attachment' })}
-        className="bg-background/80 absolute top-0.5 right-0.5 rounded-sm p-0.5"
-      >
-        <X className={small ? 'size-3.5' : 'size-4'} />
-      </button>
+      />
     </div>
   )
 }

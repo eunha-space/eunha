@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, UsersRound, X } from 'lucide-react'
+import { ArrowLeft, UsersRound } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { mastodon } from '../masto.ts'
@@ -19,6 +19,7 @@ import { getActiveAccountId, getToken } from '../auth.ts'
 import { NameAndHandle } from '@/components/handle.tsx'
 import { AccountAvatar, HIGHLIGHT_FIRST, RecipientChips, useRecipientSearch } from '@/components/recipients-field.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import {
   Combobox,
   ComboboxChips,
@@ -88,16 +89,12 @@ export function NewMessageProvider({ children }: { children: ReactNode }) {
             <PeoplePicker key={opening.n} token={token} initial={opening.people} inputRef={inputRef} onDone={close} />
             <DialogClose
               render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute top-2 right-2 max-md:top-[calc(env(safe-area-inset-top)+0.5rem)]"
+                <XButton
+                  className="absolute top-2 right-2 max-md:top-[calc(env(safe-area-inset-top)+0.375rem)] max-md:right-1.5"
                   aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
                 />
               }
-            >
-              <X />
-            </DialogClose>
+            />
           </DialogContent>
         </Dialog>
       )}

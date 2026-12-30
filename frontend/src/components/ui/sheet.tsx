@@ -2,8 +2,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { XButton } from "@/components/ui/x-button"
 import { t } from "@/i18n.tsx"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -62,18 +61,9 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-3 right-3"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">{t({ id: "lightbox.close", defaultMessage: "Close" })}</span>
-          </SheetPrimitive.Close>
+            render={<XButton className="absolute top-3 right-3" />}
+            aria-label={t({ id: "lightbox.close", defaultMessage: "Close" })}
+          />
         )}
       </SheetPrimitive.Popup>
     </SheetPortal>

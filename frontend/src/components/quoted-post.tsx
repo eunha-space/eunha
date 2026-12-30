@@ -1,11 +1,11 @@
 import { useEffect, useState, type MouseEvent } from 'react'
-import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getCachedInstance, getRelationship, getStatus } from '../api.ts'
 import { getMeId } from '../me.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { stripQuoteFallback, truncateHtml } from '@/lib/content.ts'
@@ -535,17 +535,13 @@ export function QuotedPost({
           </Link>
         )}
         {onRemove && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground -mt-1 -mr-1 shrink-0"
+          <XButton
+            size="line"
+            className="-mr-1"
             aria-label={t({ id: 'eunha.compose.remove_quote', defaultMessage: 'Remove quote' })}
             title={t({ id: 'eunha.compose.remove_quote', defaultMessage: 'Remove quote' })}
             onClick={onRemove}
-          >
-            <X />
-          </Button>
+          />
         )}
       </div>
       {filteredBy.length > 0 && (

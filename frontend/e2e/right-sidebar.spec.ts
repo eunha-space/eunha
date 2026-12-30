@@ -44,6 +44,14 @@ test('a wide window shows the right sidebar beside the rail\'s feeds', async ({ 
   await sidebar.getByRole('searchbox', { name: 'Search' }).fill('hello world')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/search\?q=hello%20world$/)
+
+  // Its X empties it, ready to type in again, and goes with what it cleared.
+  const box = sidebar.getByRole('searchbox', { name: 'Search' })
+  await box.fill('hello again')
+  await sidebar.getByRole('button', { name: 'Clear' }).click()
+  await expect(box).toHaveValue('')
+  await expect(box).toBeFocused()
+  await expect(sidebar.getByRole('button', { name: 'Clear' })).toHaveCount(0)
 })
 
 // The empty home timeline offers people to follow too, asking for 40 where the

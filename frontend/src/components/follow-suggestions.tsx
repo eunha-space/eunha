@@ -8,6 +8,7 @@ import { dismissSuggestion, getCachedInstance, getRelationships, getSuggestions,
 import { PersonRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import {
   DropdownMenu,
@@ -272,15 +273,13 @@ export function FollowSuggestions({
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : suggested && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
+                    <XButton
+                      size="row"
+                      className="pointer-coarse:after:-right-0.5"
                       aria-label={dismissLabel}
                       title={dismissLabel}
                       onClick={() => dismiss(account.id)}
-                    >
-                      <X aria-hidden />
-                    </Button>
+                    />
                   )}
                   {!relationship && !asked && <FollowButtonSkeleton />}
                   {relationship && (

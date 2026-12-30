@@ -1,13 +1,12 @@
 import { useEffect, useState, type Ref } from 'react'
 import { Combobox as ComboboxPrimitive } from '@base-ui/react'
-import { X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { searchAccounts } from '../api.ts'
 import { DisplayName } from '@/components/emoji.tsx'
 import { NameAndHandle } from '@/components/handle.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
-import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import {
   Combobox,
   ComboboxChip,
@@ -96,19 +95,17 @@ export function RecipientChips({ recipients }: { recipients: mastodon.v1.Account
           key={a.id}
           showRemove={false}
           title={handle(a.acct)}
-          className="border-input bg-background h-6 max-w-full border pr-0"
+          className="border-input bg-background h-6 max-w-full border pr-0.5"
         >
           <AccountAvatar account={a} className="size-4 shrink-0 rounded-sm" />
           <DisplayName account={a} className="truncate" />
           <ComboboxPrimitive.ChipRemove
-            render={<Button variant="ghost" size="icon-xs" />}
+            render={<XButton size="pill" />}
             aria-label={t(
               { id: 'eunha.recipients.remove', defaultMessage: 'Remove {name}' },
               { name: a.displayName || a.username },
             )}
-          >
-            <X />
-          </ComboboxPrimitive.ChipRemove>
+          />
         </ComboboxChip>
       ))}
     </>

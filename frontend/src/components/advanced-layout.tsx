@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
 import { PointerActivationConstraints } from '@dnd-kit/dom'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
@@ -18,6 +18,7 @@ import {
   useAnnouncements,
 } from '@/components/announcements.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -94,18 +95,16 @@ function Pane({
         )}
         {id === 'notifications' && <NotificationRequestsButton />}
         {id === 'messages' && <NewMessageButton />}
-        <Button
-          variant="ghost"
-          size="icon"
+        <XButton
+          size="row"
+          className="pointer-coarse:after:-left-0.5"
           aria-label={t({ id: 'eunha.advanced_layout.close_column', defaultMessage: 'Close {title}' }, { title: paneTitle(id) })}
           title={
             canClose ? t({ id: 'eunha.advanced_layout.close_column', defaultMessage: 'Close {title}' }, { title: paneTitle(id) }) : t({ id: 'eunha.advanced_layout.the_last_column_cannot_be_closed', defaultMessage: 'The last column cannot be closed' })
           }
           disabled={!canClose}
           onClick={onClose}
-        >
-          <X />
-        </Button>
+        />
       </ColumnHeader>
       {announcements.shown && token && (
         <AnnouncementsPanel

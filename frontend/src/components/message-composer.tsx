@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { toast } from 'sonner'
-import { Plus, Reply, SendHorizontal, X } from 'lucide-react'
+import { Plus, Reply, SendHorizontal } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getCachedInstance, getDefaultPostLanguage, postStatus } from '../api.ts'
@@ -10,6 +10,7 @@ import { statusToTextMentions } from '@/components/compose.tsx'
 import { UploadTile } from '@/components/upload-tile.tsx'
 import { useUploads } from '@/hooks/use-uploads.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { countPostCharacters } from '@/lib/post-length.ts'
 import { chatDraftKey, clearDraft, readDraft, saveDraft } from '@/lib/drafts.ts'
@@ -164,14 +165,12 @@ export function MessageComposer({
         <p className="text-muted-foreground flex items-center gap-1 text-xs">
           <Reply className="size-3 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{quoting}</span>
-          <button
-            type="button"
+          <XButton
+            size="line"
+            className="pointer-coarse:after:-top-2.5"
             onClick={onCancelQuoting}
             aria-label={t({ id: 'eunha.compose.cancel', defaultMessage: 'cancel' })}
-            className="hover:text-foreground shrink-0"
-          >
-            <X className="size-3.5" />
-          </button>
+          />
         </p>
       )}
       {attachments.length + uploads.length > 0 && (
@@ -185,14 +184,13 @@ export function MessageComposer({
                   {a.type}
                 </span>
               )}
-              <button
-                type="button"
+              <XButton
+                on="picture"
+                size="thumbnail"
+                className="absolute top-1 right-1 pointer-coarse:after:-bottom-2 pointer-coarse:after:-left-2"
                 onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
                 aria-label={t({ id: 'eunha.compose.remove_attachment', defaultMessage: 'Remove attachment' })}
-                className="bg-background/80 absolute top-0.5 right-0.5 rounded-sm p-0.5"
-              >
-                <X className="size-3.5" />
-              </button>
+              />
             </li>
           ))}
           {uploads.map((upload) => (

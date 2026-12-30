@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Check, Pencil, X } from 'lucide-react'
+import { Check, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { CHAT_NAME_LENGTH, getChatName, setChatName, type ChatName } from '../api.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
@@ -168,9 +169,14 @@ function NameField({
       <Button size="icon-sm" disabled={!savable} aria-label={saveLabel} title={saveLabel} onClick={() => void save()}>
         <Check />
       </Button>
-      <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={cancelLabel} title={cancelLabel} onClick={onCancel}>
-        <X />
-      </Button>
+      <XButton
+        size="row"
+        className="ml-0.5 pointer-coarse:after:-left-0.5"
+        disabled={busy}
+        aria-label={cancelLabel}
+        title={cancelLabel}
+        onClick={onCancel}
+      />
     </span>
     {shareable && (
       <label className="mt-2 flex items-center gap-2 text-sm font-normal">

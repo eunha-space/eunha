@@ -124,6 +124,23 @@
   --sidebar-ring: var(--brand-mint);
 }
 
+/* What an X button (`XButton`) is drawn on, over a page or a window. Under the
+   pointer, and pressed, it goes towards the text's colour. */
+:root {
+  --x-ground: var(--border);
+  --x-ground-hover: color-mix(in oklab, var(--x-ground), var(--foreground) 10%);
+  --x-ground-pressed: color-mix(in oklab, var(--x-ground), var(--foreground) 20%);
+}
+
+:root.dark {
+  --x-ground: var(--input);
+}
+
+/* With high contrast the lines are too near the X's own colour. */
+:root[data-contrast="high"] {
+  --x-ground: color-mix(in oklab, var(--background), var(--foreground) 25%);
+}
+
 /* How much of the foot of the screen the phone's tab bar (`TabBar` in
    top-bar.tsx) covers, for whatever has to stay clear of it: the page's own
    padding, a composer stuck to the bottom, the toasts. Zero wherever there is
@@ -322,6 +339,13 @@
 @utility post-text {
   font-size: 0.9375rem;
   line-height: 1.375rem;
+}
+
+/* A search box with an X of eunha's own (`SearchInput`) has none of the browser's. */
+@utility own-clear {
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
 }
 
 /* The ground of a window that fills the screen runs on far beyond it. As the

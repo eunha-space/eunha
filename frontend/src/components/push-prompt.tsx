@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Bell, X } from 'lucide-react'
+import { Bell } from 'lucide-react'
 import { toast } from 'sonner'
 import { getActiveAccountId } from '../auth.ts'
 import { useInstanceName } from '../hooks/use-instance-name.ts'
@@ -10,6 +10,7 @@ import { installApp, useInstallKind } from '@/lib/install.ts'
 import { fitParticles } from '@/lib/particles.ts'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { kept } from '@/lib/kept.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -89,18 +90,16 @@ export function PushPrompt({ token }: { token: string }) {
               : t({ id: 'eunha.push_prompt.turn_on', defaultMessage: 'Turn on notifications' })}
           </Button>
         </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
+        <XButton
+          size="row"
+          className="-mt-0.5"
           disabled={busy}
           aria-label={t({ id: 'dismissable_banner.dismiss', defaultMessage: 'Dismiss' })}
           onClick={() => {
             dismissPushPrompt(id)
             setShown(false)
           }}
-        >
-          <X />
-        </Button>
+        />
       </section>
     </TimelineStack>
   )

@@ -9,7 +9,7 @@ import {
   type Ref,
   type SyntheticEvent,
 } from 'react'
-import { ChartBar, Clock, Paperclip, TriangleAlert, X } from 'lucide-react'
+import { ChartBar, Clock, Paperclip, TriangleAlert } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -29,6 +29,7 @@ import { useReadingPreferences } from '../reading-preferences.ts'
 import { EmojiPicker, type PickedEmoji } from '@/components/emoji-picker.tsx'
 import type { AnyEmoji } from '@/lib/emoji-search.ts'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { Card, CardContent } from '@/components/ui/card.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
@@ -894,14 +895,13 @@ export function Compose({
           <div className="grid grid-cols-2 gap-2">
             {attachments.map((a) => (
               <div key={a.id} className="relative rounded-md border p-1">
-                <button
-                  type="button"
+                <XButton
+                  on="picture"
+                  size="picture"
+                  className="absolute top-2 right-2 z-10"
                   onClick={() => removeAttachment(a.id)}
                   aria-label={t({ id: 'eunha.compose.remove_attachment', defaultMessage: 'Remove attachment' })}
-                  className="bg-background/80 absolute top-1 right-1 z-10 p-0.5"
-                >
-                  <X className="size-4" />
-                </button>
+                />
                 {a.type === 'image' || a.type === 'gifv' || a.type === 'video' ? (
                   <img
                     src={a.previewUrl}
@@ -977,14 +977,12 @@ export function Compose({
               { id: 'eunha.compose.will_be_posted', defaultMessage: 'Will be posted {time}' },
               { time: scheduledTime(scheduledAt) },
             )}
-            <button
-              type="button"
-              className="hover:text-foreground"
+            <XButton
+              size="line"
+              className="ml-0.5"
               aria-label={t({ id: 'eunha.compose_schedule.post_now_instead', defaultMessage: 'Post now instead' })}
               onClick={() => setScheduledAt('')}
-            >
-              <X className="size-3.5" />
-            </button>
+            />
           </p>
         )}
         {!inWindow && controls}

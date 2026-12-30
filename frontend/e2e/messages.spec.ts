@@ -432,7 +432,12 @@ test.describe('on a phone', () => {
       await expect(pills).toHaveCount(name === 'Bob' ? 1 : 2)
     }
 
-    await dialog.getByRole('button', { name: 'Remove Bob' }).tap()
+    // A finger need not land on the X itself: the end of the name will do.
+    const nameEnd = await dialog.getByRole('button', { name: 'Remove Bob' }).evaluate((el) => {
+      const { left, top, height } = el.getBoundingClientRect()
+      return { x: left - 6, y: top + height / 2 }
+    })
+    await page.touchscreen.tap(nameEnd.x, nameEnd.y)
     await expect(pills).toHaveCount(1)
   })
 })

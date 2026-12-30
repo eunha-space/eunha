@@ -4,7 +4,7 @@ import { afterOverlay, isOverlayEntry, useBackDismiss } from '@/hooks/use-back-d
 import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { OverlayContext } from '@/hooks/use-open-page.ts'
 import { usePictureGestures, type ZoomSize } from '@/hooks/use-picture-gestures.ts'
-import { ChevronLeft, ChevronRight, ExternalLink, MessageSquareText, Minimize, X, ZoomIn } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, MessageSquareText, Minimize, ZoomIn } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { Blurhash } from '@/components/blurhash.tsx'
@@ -13,6 +13,7 @@ import { ConfirmProvider } from '@/components/confirm.tsx'
 import { InteractionDialogProvider } from '@/components/interaction-dialog.tsx'
 import { MediaCover } from '@/components/media-cover.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog.tsx'
 import { ViewerPost, type PostOfMedia } from '@/components/viewer-post.tsx'
@@ -274,7 +275,7 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
                     ? t({ id: 'eunha.image_viewer.open_original_image_in_a_new', defaultMessage: 'Open original image in a new tab' })
                     : t({ id: 'eunha.image_viewer.open_original', defaultMessage: 'Open original in a new tab' })}
                   render={<a href={image.url} target="_blank" rel="noopener noreferrer" />}><ExternalLink /></Button>}
-                <DialogClose render={<Button ref={close} variant="ghost" size="icon" aria-label={t({ id: 'eunha.image_viewer.close_image_viewer', defaultMessage: 'Close image viewer' })} />}><X /></DialogClose>
+                <DialogClose render={<XButton ref={close} className="max-md:-my-0.5 pointer-coarse:after:-left-0.5" aria-label={t({ id: 'eunha.image_viewer.close_image_viewer', defaultMessage: 'Close image viewer' })} />} />
               </div>
             </header>
             <div className="relative min-h-0 flex-1">

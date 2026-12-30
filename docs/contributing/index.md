@@ -146,6 +146,18 @@ and drags it aslant. A new page goes in `PAGES` of *every-page.ts*, with the
 answers it asks the server for.
 
 
+Buttons with an X
+-----------------
+
+Every X that closes a window, takes something off or empties a field is an
+`XButton` (*frontend/src/components/ui/x-button.tsx*): a circle, dark over a
+picture, whose `size` says where it is. On a touch screen it takes a tap some way
+around the circle too, 44 pixels across where there is room, and never over a
+button beside it or the text of a field. A box to search or filter with is a
+`SearchInput` (*frontend/src/components/search-input.tsx*), which has the X that
+empties it.
+
+
 Web client translations
 -----------------------
 

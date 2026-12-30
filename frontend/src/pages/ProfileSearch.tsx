@@ -11,7 +11,7 @@ import { RemoteHint } from '@/components/remote-hint.tsx'
 import { PostSearch } from '@/components/search-results.tsx'
 import { FeedSkeleton } from '@/components/skeletons.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { Input } from '@/components/ui/input.tsx'
+import { SearchInput } from '@/components/search-input.tsx'
 import { knownAccount } from '@/lib/known.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -65,11 +65,10 @@ export default function ProfileSearch() {
         {token ? (
           <>
             <form role="search" onSubmit={submit} className="mb-3">
-              <Input
-                type="search"
+              <SearchInput
                 enterKeyHint="search"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onValueChange={setInput}
                 placeholder={label}
                 aria-label={label}
                 // Not over results come back to, which it would scroll away from.

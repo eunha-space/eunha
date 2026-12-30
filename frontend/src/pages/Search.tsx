@@ -31,7 +31,7 @@ import {
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
-import { Input } from '@/components/ui/input.tsx'
+import { SearchInput } from '@/components/search-input.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { isIos } from '@/lib/install.ts'
 import { cn } from '@/lib/utils.ts'
@@ -416,9 +416,10 @@ export default function Search() {
       {/* The tabs have the line, under the box. */}
       <PageHeader title={t({ id: 'navigation_bar.search', defaultMessage: 'Search' })} rule={false} />
       <form onSubmit={submit} className={tabbed ? 'mb-1' : 'mb-4'}>
-        <Input
+        <SearchInput
+          type="text"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onValueChange={setInput}
           placeholder={t({ id: 'eunha.search.search_posts_people_and_hashtags', defaultMessage: 'Search posts, people, and hashtags' })}
           autoFocus
         />

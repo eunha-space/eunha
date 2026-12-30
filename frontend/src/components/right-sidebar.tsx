@@ -8,7 +8,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useIntl } from 'react-intl'
-import { Check, MoreHorizontal, TrendingDown, X } from 'lucide-react'
+import { Check, MoreHorizontal, TrendingDown } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getRelationships, getTrendingTags } from '../api.ts'
@@ -23,6 +23,7 @@ import { FollowButton } from '@/components/follow-button.tsx'
 import { SearchField } from '@/components/search-field.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -158,7 +159,8 @@ function TrendMenu({ tag, token }: { tag: { id: string; name: string }; token: s
   )
 }
 
-// One of the two decisions about a hashtag awaiting review.
+// One of the two decisions about a hashtag awaiting review: the check drawn as
+// the X beside it is.
 function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }; token: string; allow: boolean }) {
   const intl = useIntl()
   const [busy, setBusy] = useState(false)
@@ -166,9 +168,9 @@ function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }
     ? intl.formatMessage({ id: 'eunha.trend_review.allow', defaultMessage: 'Allow #{name} to trend' }, { name: tag.name })
     : intl.formatMessage({ id: 'eunha.trend_review.disallow', defaultMessage: 'Keep #{name} from trending' }, { name: tag.name })
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <XButton
+      size="row"
+      className="pointer-coarse:after:-inset-x-0.5"
       aria-label={label}
       title={label}
       disabled={busy}
@@ -177,8 +179,8 @@ function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }
         void reviewTag(tag, token, allow).finally(() => setBusy(false))
       }}
     >
-      {allow ? <Check aria-hidden /> : <X aria-hidden />}
-    </Button>
+      {allow && <Check aria-hidden />}
+    </XButton>
   )
 }
 

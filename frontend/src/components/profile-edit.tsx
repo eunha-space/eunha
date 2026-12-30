@@ -31,6 +31,7 @@ import {
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Textarea } from '@/components/ui/textarea.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.tsx'
@@ -362,15 +363,12 @@ export function ProfileEditModal({
           <DialogClose
             disabled={busy}
             render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
+              <XButton
+                className="-my-0.5 max-md:-my-1"
                 aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
               />
             }
-          >
-            <X />
-          </DialogClose>
+          />
           <DialogTitle className="flex-1 text-base font-semibold">
             {t({ id: 'account.edit_profile', defaultMessage: 'Edit profile' })}
           </DialogTitle>
@@ -758,7 +756,7 @@ function ProfileImageCropModal({
       }}
     >
       <DialogContent className="gap-0 p-0 sm:max-w-xl">
-        <div className="flex items-center border-b px-4 py-3 pr-12">
+        <div className="flex items-center border-b py-3.5 pr-14 pl-4">
           <DialogTitle className="font-semibold">
             {draft.kind === 'avatar' ? t({ id: 'eunha.profile.crop_avatar', defaultMessage: 'Crop avatar' }) : t({ id: 'eunha.profile.crop_header', defaultMessage: 'Crop header' })}
           </DialogTitle>

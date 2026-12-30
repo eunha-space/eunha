@@ -3,7 +3,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { XButton } from "@/components/ui/x-button"
 import { t } from "@/i18n.tsx"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -54,6 +54,8 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // So that no title runs under the X.
+          showCloseButton && "[&_[data-slot=dialog-header]]:pr-7",
           className
         )}
         {...props}
@@ -62,18 +64,9 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-2 right-2"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">{t({ id: "lightbox.close", defaultMessage: "Close" })}</span>
-          </DialogPrimitive.Close>
+            render={<XButton className="absolute top-1.5 right-1.5 md:top-2 md:right-2" />}
+            aria-label={t({ id: "lightbox.close", defaultMessage: "Close" })}
+          />
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>

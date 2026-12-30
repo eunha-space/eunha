@@ -13,7 +13,6 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 import { createPortal, flushSync } from 'react-dom'
-import { X } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
 import { getActiveAccountId, getToken } from '../auth.ts'
@@ -33,6 +32,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
 import { Button } from '@/components/ui/button.tsx'
+import { XButton } from '@/components/ui/x-button.tsx'
 import { dismiss, isDismissed } from '@/lib/dismissed.ts'
 import { clearDraft } from '@/lib/drafts.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
@@ -542,15 +542,11 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                     'flex shrink-0 items-center gap-3 border-b px-3 py-2',
                   )}
                 >
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0"
+                  <XButton
+                    className="max-md:-my-0.5 max-md:-ml-0.5"
                     aria-label={t({ id: 'lightbox.close', defaultMessage: 'Close' })}
                     onClick={requestClose}
-                  >
-                    <X />
-                  </Button>
+                  />
                   <h2 id={headingId} className="shrink-0 text-sm font-semibold">
                     {type === 'reply'
                       ? t({ id: 'status.reply', defaultMessage: 'Reply' })
