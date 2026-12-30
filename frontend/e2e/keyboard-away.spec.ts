@@ -48,14 +48,17 @@ test('the profile editor opens before the server has answered, and keeps what is
   const asked = new Promise<void>((resolve) => { answer = resolve })
   await page.route('**/api/v1/accounts/verify_credentials**', async (route) => {
     await asked
-    await route.fallback()
+    await route.fulfill({ json: {
+      id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', note: '', avatar: '', emojis: [], fields: [],
+      source: { privacy: 'public', note: 'Written on another phone', fields: [] },
+    } })
   })
   await page.getByRole('button', { name: 'Edit profile' }).click()
   const editor = page.getByRole('dialog')
   const name = editor.getByRole('textbox', { name: 'Display name' })
   await name.fill('Somebody else')
   answer()
-  await expect(editor.getByRole('textbox', { name: 'Bio' })).toHaveValue('I am Alice')
+  await expect(editor.getByRole('textbox', { name: 'Bio' })).toHaveValue('Written on another phone')
   await expect(name).toHaveValue('Somebody else')
 })
 
