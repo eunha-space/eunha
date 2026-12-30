@@ -1,0 +1,23 @@
+name: Lab
+options: { bundleIdPrefix: pub.lab, deploymentTarget: { iOS: "18.0" } }
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host]
+    info:
+      path: Host/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: Host }]
+    settings: { GENERATE_INFOPLIST_FILE: YES }
+schemes:
+  Lab:
+    build: { targets: { Host: all, UITests: [test] } }
+    test: { targets: [UITests] }

@@ -1,0 +1,46 @@
+# Only on this branch: where a phone's top bar is as the timeline scrolls.
+name: Header measure
+on:
+  push:
+    branches: [header-measure]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57 }
+          - { name: before, ref: 48758a59 }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: git checkout ${{ matrix.ref }} -- frontend
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec vite build --outDir dist-lab --emptyOutDir --logLevel warn
+      - run: |
+          (which xcodegen || brew install -q xcodegen; which ffmpeg || brew install -q ffmpeg; python3 -c 'import numpy' || pip3 install --break-system-packages numpy) 2>&1 | tail -3
+          xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -30
+      - run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          k=sorted((r for r in d if 'iOS' in r and any('iPhone' in x['name'] for x in d[r])), key=lambda r:[int(n) for n in r.split('iOS-')[1].split('-')])[-1]
+          p=[x for x in d[k] if 'iPhone' in x['name']]
+          x=next((x for x in p if x['name'].endswith('Pro')), p[0])
+          print(k, x['name'], file=sys.stderr); print(x['udid'])")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b | tail -1
+          (cd .github/header-lab && xcodegen -q)
+          xcodebuild build-for-testing -project .github/header-lab/Lab.xcodeproj -scheme Lab -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd" -quiet 2>&1 | tail -30
+      - run: bash .github/header-lab/run.sh host testHost
+      - run: bash .github/header-lab/run.sh safari testSafari http://localhost:8099/
+      - run: bash .github/header-lab/run.sh installed testSafari 'http://localhost:8099/?standalone'
