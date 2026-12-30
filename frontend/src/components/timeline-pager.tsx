@@ -80,7 +80,6 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
     putDown(pager.current)
     frame?.style.removeProperty('overflow-x')
     putDown(bar?.element)
-    clearBeside()
   }
 
   // The feed on that side of this one, if there is one, to be drawn there.
