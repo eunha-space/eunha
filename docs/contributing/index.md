@@ -120,6 +120,9 @@ that are in *frontend/src/components/skeletons.tsx*:
     fixed one (*frontend/src/lib/media-shape.ts*).
  -  What only some have, and is known late, goes last on the page or in among
     posts below the window (*frontend/src/lib/late-row.ts*).
+ -  What only some have, but belongs over the posts, has its room only until it
+    is known, and the posts wait for that: there is no gap left for those
+    without it, as with the followers one knows on a profile.
  -  What the frame around every page needs, such as whether the server takes
     sign-ups, the server writes into the page
     (*frontend/src/lib/server-meta.ts*).

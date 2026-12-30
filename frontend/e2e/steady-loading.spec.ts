@@ -115,6 +115,31 @@ test('a profile’s posts stay put as its header image loads', async ({ page }) 
   })
 })
 
+// Its line has room only until it is known, and the posts wait for that.
+for (const known of [[], [account('4', 'carol', 'Carol')]]) test(`a profile’s posts wait for whether anyone you know follows them, and ${known.length ? 'say who' : 'leave no gap for nobody'}`, async ({ page }) => {
+  await signIn(page)
+  await page.route('**/api/v2/instance', (r) => r.fulfill({ json: instance }))
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: bob }))
+  await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/3/featured_tags', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/3/statuses**', (r) =>
+    r.fulfill({ json: r.request().url().includes('pinned') ? [] : [post('5', 'a public post')] }),
+  )
+  const answer = await hold(page, '**/api/v1/accounts/familiar_followers**', [{ id: '3', accounts: known }])
+  const posts = page.waitForResponse((r) => r.url().includes('/accounts/3/statuses') && !r.url().includes('pinned'))
+  await page.goto('/@bob')
+  await posts
+  const main = page.locator('.page-frame')
+  const line = main.locator('[data-familiar-followers]')
+  await expect(line).toBeVisible()
+  await expect(main.getByRole('status', { name: 'Loading' })).toBeVisible()
+  await expect(main.getByText('a public post')).toHaveCount(0)
+  answer()
+  await expect(main.getByText('a public post')).toBeVisible()
+  if (known.length) await expect(line).toHaveText('Followed by Carol')
+  else await expect(line).toHaveCount(0)
+})
+
 test('who liked a post is not drawn before the post over them', async ({ page }) => {
   await page.route('**/api/v2/instance', (r) => r.fulfill({ json: instance }))
   const answer = await hold(page, '**/api/v1/statuses/5', post('5', 'a public post'))

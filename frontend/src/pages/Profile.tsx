@@ -52,7 +52,7 @@ import { useFollowRequestCount } from '@/hooks/use-follow-request-count.ts'
 import { usePromotion } from '@/hooks/use-promotion.ts'
 import { usePendingFollow } from '@/hooks/use-pending-follow.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
-import { FamiliarFollowers } from '@/components/familiar-followers.tsx'
+import { FamiliarFollowers, useFamiliarFollowers } from '@/components/familiar-followers.tsx'
 import { FollowButtonIcon, FollowButtonSpinner, FollowLabel } from '@/components/follow-button.tsx'
 import { useConfirmUnfollow } from '@/components/confirm-unfollow.tsx'
 import { removeFollowerLabel, useRemoveFollower } from '@/components/remove-follower.tsx'
@@ -395,6 +395,7 @@ function PostsPane({
   replies,
   boosts,
   tagged,
+  settled,
   featuredTags,
   pinned,
   onPinChange,
@@ -411,6 +412,8 @@ function PostsPane({
   boosts: boolean
   tagged?: string
   /** These two head the posts, which wait for them: `null` until known. */
+  /** Whether what is over the tabs is known, which would move the posts. */
+  settled: boolean
   featuredTags: mastodon.v1.FeaturedTag[] | null
   pinned: mastodon.v1.Status[] | null
   onPinChange: () => void
@@ -468,7 +471,7 @@ function PostsPane({
     `profile:${handle}`,
   )
   // Coming later, what heads the posts would push them down.
-  const headed = featuredTags !== null && pinned !== null
+  const headed = settled && featuredTags !== null && pinned !== null
   const statuses = headed ? withoutMessages(feed.items) : null
   const { mutate: mutateFeed, peek: latestPosts, reload: reloadFeed } = feed
   const fetchingOlder = readingOn > 0 && (feed.loadingMore || feed.items === null)
@@ -902,6 +905,10 @@ function ProfilePage() {
   }
 
   const isSelf = account != null && account.id === selfId
+  const familiar = useFamiliarFollowers(
+    account && selfId && !isSelf && !account.suspended ? account.id : null,
+    token,
+  )
   useMentionedOnProfile(pathname, token && !isSelf && !rel?.blocking ? account : null)
   useEffect(() => {
     if (isSelf) fetchLater(profileEdit)
@@ -1155,6 +1162,7 @@ function ProfilePage() {
         replies={replies}
         boosts={!replies && filters.boosts}
         tagged={shown ? tagged : undefined}
+        settled={familiar !== undefined}
         featuredTags={replies ? [] : featuredTags}
         pinned={replies ? [] : pinned}
         onPinChange={loadPinned}
@@ -1512,9 +1520,7 @@ function ProfilePage() {
               />
             </Link>
           </div>
-          {token && selfId && !isSelf && (
-            <FamiliarFollowers key={account.id} accountId={account.id} token={token} />
-          )}
+          <FamiliarFollowers accounts={familiar} />
           {/* Mastodon shows it to visitors only: `!me && account.email_subscriptions`. */}
           {!token && offersEmailSubscriptions(account) && (
             <EmailSubscriptionForm

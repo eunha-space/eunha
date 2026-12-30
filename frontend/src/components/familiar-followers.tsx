@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
-import { useLocation } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getFamiliarFollowers } from '../api.ts'
@@ -16,9 +15,6 @@ import { t } from '@/i18n.tsx'
 const AVATARS = 3
 
 const familiar = kept<mastodon.v1.Account[]>(50)
-// Whether a visit had room for them before they were known, by its place in the
-// history: gone back to, the page is as tall as it was left.
-const rooms = kept<boolean>(50)
 
 function Name({ account }: { account: mastodon.v1.Account }) {
   return (
@@ -32,57 +28,57 @@ function Name({ account }: { account: mastodon.v1.Account }) {
 }
 
 /**
- * Who among those the reader follows follows this account, on its profile, as
- * Mastodon's `FamiliarFollowers`. Their line has its room while they are not
- * known, and keeps it for that visit if there turn out to be none, so that the
- * posts under it stay where they are; opened anew, such a profile has no such
- * line. Unlike Mastodon's, the others past the two named open a list of them
- * all.
- *
- * Keyed by the account where it is used, so it never shows another's.
+ * Who among those the reader follows follows an account, for its profile:
+ * undefined while that is not known, and nobody if the server does not say, or
+ * without an account to ask about.
  */
-export function FamiliarFollowers({ accountId, token }: { accountId: string; token: string }) {
-  const [accounts, setAccounts] = useState(() => familiar.get(accountId))
-  const { key } = useLocation()
-  const [room] = useState(() => rooms.get(key) ?? !accounts)
-  useEffect(() => rooms.set(key, room), [key, room])
-  const [asked, setAsked] = useState(false)
-  const [open, setOpen] = useState(false)
+export function useFamiliarFollowers(accountId: string | null, token: string | null) {
+  const [answer, setAnswer] = useState<{ id: string; accounts: mastodon.v1.Account[] }>()
 
   useEffect(() => {
+    if (!accountId || !token) return
     let cancelled = false
     getFamiliarFollowers(accountId, token)
-      .then((found) => {
-        familiar.set(accountId, found)
-        if (!cancelled) setAccounts(found)
+      .then((accounts) => {
+        familiar.set(accountId, accounts)
+        if (!cancelled) setAnswer({ id: accountId, accounts })
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setAsked(true)
+      .catch(() => {
+        if (!cancelled) setAnswer({ id: accountId, accounts: familiar.get(accountId) ?? [] })
       })
     return () => {
       cancelled = true
     }
   }, [accountId, token])
 
-  if (!accounts?.length) {
-    if (!room) return null
+  if (!accountId || !token) return []
+  return answer?.id === accountId ? answer.accounts : familiar.get(accountId)
+}
+
+/**
+ * Those `useFamiliarFollowers` found, on the profile, as Mastodon's
+ * `FamiliarFollowers`. Their line has its room while they are not known, and
+ * there is no line if there are none: the posts under it wait to be drawn until
+ * then, so that they stay where they are. Unlike Mastodon's, the others past
+ * the two named open a list of them all.
+ */
+export function FamiliarFollowers({ accounts }: { accounts: mastodon.v1.Account[] | undefined }) {
+  const [open, setOpen] = useState(false)
+
+  if (!accounts) {
     return (
-      <div aria-hidden className="mt-3 flex h-6 items-center gap-2">
-        {!accounts && !asked && (
-          <>
-            <Skeleton className="size-6 rounded-full" />
-            <Skeleton className="h-3 w-48" />
-          </>
-        )}
+      <div aria-hidden data-familiar-followers className="mt-3 flex h-6 items-center gap-2">
+        <Skeleton className="size-6 rounded-full" />
+        <Skeleton className="h-3 w-48" />
       </div>
     )
   }
+  if (accounts.length === 0) return null
   const name1 = <Name account={accounts[0]} />
   const name2 = accounts.length > 1 && <Name account={accounts[1]} />
 
   return (
-    <div className="text-muted-foreground mt-3 flex items-center gap-2 text-sm">
+    <div data-familiar-followers className="text-muted-foreground mt-3 flex items-center gap-2 text-sm">
       {/* The names beside them say who they are. */}
       <AvatarGroup aria-hidden className="shrink-0">
         {accounts.slice(0, AVATARS).map((account) => (
