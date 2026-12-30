@@ -215,22 +215,20 @@ feed already shows the rest; the API is unchanged.
 
 Signed in, the sidebar lists Home, Explore, Notifications, Messages, Saved and
 the member's Profile, then the **New post** button, so that a long list of feeds
-never scrolls it away. On Messages the button is **New message**, and on someone
-else's profile, unless the member blocks them, **Mention**, which starts a post
-with their handle. The two live feeds have no rows of their own,
-being tabs over the timeline Home opens, and Home stays marked while either is
-open. Under them, **Feeds** lists each of the member's lists and followed
-hashtags by name, at every window size, and is left out for a member who has
-neither; the open feed's row is square where the places above have a pill.
-Search is the box at the top of the right sidebar, or in Explore. No rules
-divide the sidebar and there is no More menu: its parts are told apart by
-space. What is the server's rather than the member's, About, Invite people
-while there are invites to give and Administration for staff, is in the account
-menu that the card at the foot opens, under Settings and Install app. **Lists**
-and **Hashtags**, the pages that manage the feeds, are under Feeds in Settings,
-for a member who has none yet too. A window too short for all of it scrolls the
-sidebar, with the theme, the language and the account kept at its foot. Signed
-out, it lists the two live feeds, Explore and About.
+never scrolls it away. The button is the same on every page. The two live feeds
+have no rows of their own, being tabs over the timeline Home opens, and Home
+stays marked while either is open. Under them, **Feeds** lists each of the
+member's lists and followed hashtags by name, at every window size, and is left
+out for a member who has neither; the open feed's row is square where the
+places above have a pill. Search is the box at the top of the right sidebar, or
+in Explore. No rules divide the sidebar and there is no More menu: its parts
+are told apart by space. What is the server's rather than the member's, About,
+Invite people while there are invites to give and Administration for staff, is
+in the account menu that the card at the foot opens, under Settings and Install
+app. **Lists** and **Hashtags**, the pages that manage the feeds, are under
+Feeds in Settings, for a member who has none yet too. A window too short for
+all of it scrolls the sidebar, with the theme, the language and the account
+kept at its foot. Signed out, it lists the two live feeds, Explore and About.
 
 On a phone the top bar has the member's avatar on the left, which opens the
 navigation drawer, and the instance's icon (`site_uploads`‘ `app_icon`, else
@@ -240,53 +238,54 @@ instance with no icon of its own has its title there instead. A visitor has
 its words would push the title off the middle or cut it short.
 **New post** is a round
 button floating over the bottom-right corner of the page, above the
-tab bar, with a pencil, or the icon of the new message or the mention that it
-starts where the sidebar's would. It is not on the share page, a post's page or
-in a private conversation, which have composers of their own. Home, Explore,
-Notifications, Messages and Profile stay in the tab bar at the foot of the screen. The drawer opens with the member:
-their avatar, name and `@username`, as one button that opens the accounts
-under them, each as `@username`: the other accounts to switch to, Add
-account, then what the desktop sidebar's account menu holds, Settings, Install
-app, About, Invite people and Administration, and last Sign
-out and, while more than one account is signed in, Sign out of all accounts.
-Under the avatar are how many people the member follows and how many follow
-them, each a link to the list. Below are Profile, Home, Search, Messages, with
-its unread count, and Saved, then Scheduled posts while there are any, in one
-run; Explore and Notifications are only in the tab bar. Then come
-**Feeds**, with each of the member's lists and followed hashtags, as in the
-desktop sidebar. No rules divide them, and they scroll as one list; only the
-theme and the language stay at the foot. The two live feeds are only tabs over
-the timeline, as in the desktop sidebar. While Explore has neither trends nor
-people to show, Search is also a tab, in its place. A visitor has no tab bar, so
-their drawer lists every place. The browser's back gesture closes the drawer,
-the new-post window and the image viewer rather than leaving the page under
-them. The tab bar, the floating New post button and the drawer's foot keep
-clear of the home indicator on a phone that has one, as an installed app
-reaches the bottom of the screen. In the installed app, which has no reload
-button and no pull to refresh of the browser's, pulling the page down from its
-top reloads it in place, as clicking the navigation's row for the page already
-open does; the header, the page's title and tabs, and the tab bar stay where
-they are, and only the list under them comes down, with the circle that shows
-the reload in between. A finger moved left or right across a timeline takes it
-along and brings in the one whose tab is beside it (Following, the site's own
-feed, Elsewhere), as X's app does. Let go past the middle, or with a flick, it
-goes there; let go sooner, or flicked back, it stays where it was. A swipe that
-starts at the screen's side is left to the system's back gesture. The bar under
-the current tab is its name's width and moves with the finger; a tap on a tab
-glides it to the new name while the feed comes in from that side. A timeline
-gone back to that way is where it was left, with the posts it had loaded; one
-left at its top loads its newest. Neither a swipe nor a tap on a tab adds to
-the history, so going back leaves the timelines. Explore's tabs (Posts,
-Hashtags, People, Links) do the same. A phone that can gives a light tap as a
-reaction is made, and as a pull goes far enough to reload. On a phone, a page
-opened slides in from the right, and going back slides it out again. A profile
-opened by its picture grows out of that picture, and goes back into it. The tab
-bar's own pages change without sliding, and so does every page where less
-motion was asked for or the browser cannot do it. A list that has run out ends
-with **End**, one too short to scroll included. A tap on a post anywhere but
-its links, buttons and media opens it, on a phone and on a computer, where
-**Ctrl** or **Command** opens it in a new tab and dragging still selects its
-text.
+tab bar, with a pencil. On Messages it is **New message** instead, and on
+someone else's profile, unless the member blocks them, **Mention**, which starts
+a post with their handle, each with its own icon. It is not on the share page,
+a post's page or in a private conversation, which have composers of their own.
+Home, Explore, Notifications, Messages and Profile stay in the tab bar at the
+foot of the screen. The drawer opens with the member: their avatar, name and
+`@username`, as one button that opens the accounts under them, each as
+`@username`: the other accounts to switch to, Add account, then what the
+desktop sidebar's account menu holds, Settings, Install app, About, Invite
+people and Administration, and last Sign out and, while more than one account
+is signed in, Sign out of all accounts. Under the avatar are how many people
+the member follows and how many follow them, each a link to the list. Below are
+Profile, Home, Search, Messages, with its unread count, and Saved, then
+Scheduled posts while there are any, in one run; Explore and Notifications are
+only in the tab bar. Then come **Feeds**, with each of the member's lists and
+followed hashtags, as in the desktop sidebar. No rules divide them, and they
+scroll as one list; only the theme and the language stay at the foot. The two
+live feeds are only tabs over the timeline, as in the desktop sidebar. While
+Explore has neither trends nor people to show, Search is also a tab, in its
+place. A visitor has no tab bar, so their drawer lists every place. The
+browser's back gesture closes the drawer, the new-post window and the image
+viewer rather than leaving the page under them. The tab bar, the floating New
+post button and the drawer's foot keep clear of the home indicator on a phone
+that has one, as an installed app reaches the bottom of the screen. In the
+installed app, which has no reload button and no pull to refresh of the
+browser's, pulling the page down from its top reloads it in place, as clicking
+the navigation's row for the page already open does; the header, the page's
+title and tabs, and the tab bar stay where they are, and only the list under
+them comes down, with the circle that shows the reload in between. A finger
+moved left or right across a timeline takes it along and brings in the one
+whose tab is beside it (Following, the site's own feed, Elsewhere), as X's app
+does. Let go past the middle, or with a flick, it goes there; let go sooner, or
+flicked back, it stays where it was. A swipe that starts at the screen's side
+is left to the system's back gesture. The bar under the current tab is its
+name's width and moves with the finger; a tap on a tab glides it to the new
+name while the feed comes in from that side. A timeline gone back to that way
+is where it was left, with the posts it had loaded; one left at its top loads
+its newest. Neither a swipe nor a tap on a tab adds to the history, so going
+back leaves the timelines. Explore's tabs (Posts, Hashtags, People, Links) do
+the same. A phone that can gives a light tap as a reaction is made, and as a
+pull goes far enough to reload. On a phone, a page opened slides in from the
+right, and going back slides it out again. A profile opened by its picture
+grows out of that picture, and goes back into it. The tab bar's own pages
+change without sliding, and so does every page where less motion was asked for
+or the browser cannot do it. A list that has run out ends with **End**, one too
+short to scroll included. A tap on a post anywhere but its links, buttons and
+media opens it, on a phone and on a computer, where **Ctrl** or **Command**
+opens it in a new tab and dragging still selects its text.
 
 **Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
 **Likes** (`/favourites`), the posts the member has bookmarked and those they

@@ -765,12 +765,22 @@ test('a profile is mentioned or messaged from beside Follow', async ({ page }) =
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('textbox')).toHaveCount(0)
 
-  // The button to write mentions them too.
+  // The sidebar's button starts a post to nobody, as on every page.
+  await expect(page.getByRole('button', { name: 'Mention @bob', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+
+  // A phone's mentions them.
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 393, height: 740 })
   await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Mention @bob', exact: true }).click()
   await expect(page.getByRole('textbox')).toHaveValue('@bob ')
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('textbox')).toHaveCount(0)
+  await page.setViewportSize(size)
 
   await page.route('**/api/eunha/v1/chats**', (route) => route.fulfill({ json: [] }))
   await page.getByRole('button', { name: 'Message', exact: true }).click()

@@ -145,7 +145,6 @@ const messages = defineMessages({
   about: { id: 'column.about', defaultMessage: 'About' },
   newPost: { id: 'tabs_bar.publish', defaultMessage: 'New post' },
   newMessage: { id: 'compose_form.message.title.new', defaultMessage: 'New message' },
-  mention: { id: 'account.menu.mention', defaultMessage: 'Mention' },
   mentionAccount: { id: 'eunha.navigation.mention_account', defaultMessage: 'Mention @{acct}' },
   openMenu: { id: 'eunha.navigation.open_menu', defaultMessage: 'Open menu' },
   openMenuOtherUnread: {
@@ -481,47 +480,44 @@ function SiteLinks({ className }: { className: string }) {
   )
 }
 
-// What the button to write is on this page: a new message on Messages, a post
-// that mentions them on someone else's profile, and a new post anywhere else.
-// An app's own button is the same (`eunha:compose`, lib/host.ts).
+// What a phone's button to write is on this page: a new message on Messages, a
+// post that mentions them on someone else's profile, and a new post anywhere
+// else. An app's own button is the same (`eunha:compose`, lib/host.ts).
 function useComposeButton() {
   const { openCompose } = useComposeModal()
   const openNewMessage = useNewMessage()
   const t = useIntl().formatMessage
   const { composes, mention } = useComposedAt(useLocation().pathname)
   if (composes === 'message') {
-    const text = t(messages.newMessage)
-    return { Icon: MessageSquarePlus, text, label: text, start: () => openNewMessage() }
+    return { Icon: MessageSquarePlus, label: t(messages.newMessage), start: () => openNewMessage() }
   }
   if (mention) {
     return {
       Icon: AtSign,
-      text: t(messages.mention),
       // Whom, which also tells it from the profile's own Mention.
       label: t(messages.mentionAccount, { acct: mention.acct }),
       start: () => openCompose({ mention }),
     }
   }
-  const text = t(messages.newPost)
-  return { Icon: PenLine, text, label: text, start: () => openCompose() }
+  return { Icon: PenLine, label: t(messages.newPost), start: () => openCompose() }
 }
 
-// The button to write, and under it Scheduled posts while any are waiting.
+// The sidebar's New post, the same on every page, and under it Scheduled posts
+// while any are waiting.
 function ComposeActions({ token, onNavigate }: { token: string; onNavigate?: () => void }) {
-  const { Icon, text, label, start } = useComposeButton()
+  const { openCompose } = useComposeModal()
   const hasScheduled = useHasScheduled(token)
   return (
     <div className="flex flex-col gap-2">
       <Button
         size="lg"
         className="w-full rounded-full"
-        aria-label={label}
         onClick={() => {
           onNavigate?.()
-          start()
+          openCompose()
         }}
       >
-        <Icon /> {text}
+        <PenLine /> <FormattedMessage {...messages.newPost} />
       </Button>
       {hasScheduled && (
         <Link

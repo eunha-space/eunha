@@ -30,10 +30,10 @@ Actions
 | **?**       | Lists the shortcuts                          |
 
 **N**, **M**, **/** and **I** need a signed-in member. **N** starts a new post
-on every page, also where the button to write starts a message or a mention.
-The composer window takes the caret as it opens, on a touch screen too, where it fills the screen
-and the keyboard comes up with it; the composer on the share page does not
-take it there.
+on every page, also where a phone's button to write starts a message or a
+mention. The composer window takes the caret as it opens, on a touch screen
+too, where it fills the screen and the keyboard comes up with it; the composer
+on the share page does not take it there.
 
 **⌘ K** is **Ctrl K** off Apple's systems, and unlike the other keys it works
 with the caret in a text field too.

@@ -321,24 +321,31 @@ test('several people are chosen only to create a group', async ({ page }) => {
   await expect(page).toHaveURL(/\/messages\/@carol$/)
 })
 
-// The button to write is for a message here, where the list is, and for a post
-// again on the other pages.
-test('on Messages, the button to write starts a message', async ({ page }) => {
+// The sidebar's button is for a post here too: the list has a New of its own.
+test('on Messages, the sidebar still starts a post', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
   await page.goto('/messages')
-  await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'New message', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'New message' }).getByRole('combobox', { name: 'Recipients' })).toBeFocused()
-  await page.keyboard.press('Escape')
-
-  await page.goto('/notifications')
-  await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'New message', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'New post', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible()
 })
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 393, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('the button to write starts a message on Messages, and a post elsewhere', async ({ page }) => {
+    await signedIn(page)
+    await page.route('**/api/eunha/v1/chats**', (r) => r.fulfill({ json: [] }))
+    await page.goto('/messages')
+    await expect(page.getByRole('button', { name: 'New post', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'New message', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'New message' })).toBeVisible()
+
+    await page.goto('/notifications')
+    await expect(page.getByRole('button', { name: 'New post', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New message', exact: true })).toHaveCount(0)
+  })
 
   test('the new message window fills the screen, with Create above the keyboard', async ({ page }) => {
     await signedIn(page)
