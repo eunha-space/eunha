@@ -1,0 +1,27 @@
+# Only on this branch: pictures of the avatars' letters.
+name: Letter preview
+on:
+  push:
+    branches: [letter-preview]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - working-directory: frontend
+        run: pnpm exec playwright test letter-preview --workers=3 --timeout=60000 --reporter=line
