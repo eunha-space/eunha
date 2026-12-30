@@ -9,6 +9,10 @@ jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [branch, main]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,11 +23,9 @@ jobs:
           node-version: lts/*
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: sudo apt-get install -y fonts-noto-cjk
       - working-directory: frontend
         run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - if: matrix.src == 'main'
+        run: git fetch -q origin main && git checkout FETCH_HEAD -- frontend/src
       - working-directory: frontend
-        run: pnpm exec playwright test x-look --project=chromium --reporter=line --workers=4
-      - if: always()
-        working-directory: frontend/look
-        run: for f in *.jpg; do base64 -w 6000 "$f" | sed "s/^/PIC ${f%.jpg} /"; done
+        run: pnpm exec playwright test settings -g "deleting an account takes" --project=chromium --reporter=line --repeat-each=40 --workers=4
