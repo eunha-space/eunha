@@ -13,8 +13,13 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
+        code: [before, after]
     steps:
       - uses: actions/checkout@v4
+      - if: matrix.code == 'before'
+        run: git fetch --depth 1 origin c54afd8893e1c31a37946abb21594364d45fc151 2>/dev/null || git fetch --unshallow; git rm -rq frontend/src && git checkout $BASE -- frontend/src
+        env:
+          BASE: c54afd8893e1c31a37946abb21594364d45fc151
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend/package.json

@@ -74,7 +74,7 @@ const preferences = {
   notification_emails: { follow: true, reblog: false, favourite: false, mention: true, quote: true, follow_request: true, report: true, pending_account: true, trends: true, appeal: true, software_updates: 'critical' },
 }
 const instance = {
-  domain: 'example.invalid', title: 'Example', version: '5.0.4', source_url: '', description: 'A small place for people who like trains.', usage: { users: { active_month: 12 } }, thumbnail: { url: '' }, icon: [], languages: ['en'],
+  domain: 'example.invalid', title: 'Example', version: '5.0.4', source_url: '', description: 'A small place for people who like trains.', usage: { users: { active_month: 12 } }, thumbnail: { url: '' }, icon: [{ src: '/eunha-symbol-light.svg', size: '36x36' }], languages: ['en'],
   configuration: { urls: {}, accounts: {}, statuses: { max_characters: 500, max_media_attachments: 4 }, media_attachments: {}, polls: { max_options: 4 }, translation: { enabled: true }, limited_federation: false, timelines_access: { live_feeds: { local: 'public', remote: 'public' }, hashtag_feeds: { local: 'public', remote: 'public' } } },
   registrations: { enabled: true, approval_required: false }, contact: { email: 'a@example.com', account: me }, rules: [{ id: '1', text: 'Be kind', hint: '' }, { id: '2', text: 'No spam', hint: '' }],
 }
