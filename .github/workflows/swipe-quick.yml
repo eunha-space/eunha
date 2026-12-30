@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { ref: [a06753010a68feb75b52ad980b5168f05317ab57, 48758a59] }
+      matrix: { ref: [origin/swipe-unstuck] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
