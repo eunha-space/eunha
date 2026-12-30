@@ -21,7 +21,10 @@ export function mainlyKorean(text: string): boolean {
  * than between any two syllables, as browsers do. A word longer than its line
  * (a URL, a run of ㅋㅋㅋ) still breaks anywhere. Chinese and Japanese, which
  * have no spaces, would break only at punctuation, so they break as usual,
- * even where the interface is in Korean and keeps its own words whole.
+ * even where the interface is in Korean and keeps its own words whole. In any
+ * language a word longer than its line breaks, rather than widen what it is in
+ * past the side of a phone (*Pages that move one way at a time* in
+ * docs/contributing/index.md).
  */
 export const koreanBreaks = (text: string): string =>
-  mainlyKorean(text) ? 'break-keep wrap-anywhere' : '[word-break:normal]'
+  mainlyKorean(text) ? 'break-keep wrap-anywhere' : '[word-break:normal] wrap-anywhere'

@@ -114,7 +114,7 @@ function SettingsCard({ settings, onSaved }: { settings: AdSettings; onSaved: (s
         <p className="text-sm font-semibold">{t({ id: 'eunha.admin.ads.exempt_roles', defaultMessage: 'Roles that see no ads' })}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1.5">
           {roles.map((role) => (
-            <Label key={role.id} className="text-sm font-normal">
+            <Label key={role.id} className="text-sm font-normal wrap-anywhere">
               <Checkbox
                 checked={settings.exempt_role_ids.includes(role.id)}
                 disabled={saving}

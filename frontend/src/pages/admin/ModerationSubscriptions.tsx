@@ -110,7 +110,7 @@ function Reasons({ comment, labels }: { comment: string | null; labels: string[]
       {labels.map((label) => (
         <Badge key={label} variant="secondary">{label}</Badge>
       ))}
-      {comment && <span className="text-muted-foreground break-words">{comment}</span>}
+      {comment && <span className="text-muted-foreground wrap-anywhere">{comment}</span>}
     </span>
   )
 }
@@ -355,7 +355,7 @@ export function ModerationSubscriptions() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 to={`/admin/moderation_subscriptions/${subscription.id}`}
-                className="text-sm font-medium"
+                className="text-sm font-medium wrap-anywhere"
               >
                 {subscription.name}
               </Link>
@@ -567,7 +567,7 @@ export function SuggestionCard({
   return (
     <div className="space-y-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={`/admin/instances/${target.target_key}`} className="text-sm font-medium">
+        <Link to={`/admin/instances/${target.target_key}`} className="text-sm font-medium wrap-anywhere">
           {target.target_key}
         </Link>
         <Badge variant="outline">{CURRENT_STATES[target.current_state]}</Badge>

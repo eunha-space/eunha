@@ -9,7 +9,7 @@ import { currentPoll, votedIn } from '@/lib/acted.ts'
 import { dateTime } from '@/lib/date.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { koreanBreaks } from '@/lib/korean.ts'
-import { cn, errorMessage } from '@/lib/utils.ts'
+import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
 export function Poll({
@@ -86,7 +86,7 @@ export function Poll({
               style={{ '--share': pct / 100 } as CSSProperties}
             />
             <div className="relative flex justify-between gap-2">
-              <AnimateEmoji as="span" className={cn('min-w-0', koreanBreaks(titles?.[i] ?? opt.title))}>
+              <AnimateEmoji as="span" className={koreanBreaks(titles?.[i] ?? opt.title)}>
                 {mine ? '✓ ' : ''}
                 <EmojiText text={titles?.[i] ?? opt.title} emojis={pollEmojis} />
               </AnimateEmoji>
@@ -104,7 +104,7 @@ export function Poll({
               checked={choices.includes(i)}
               onChange={() => toggle(i)}
             />
-            <AnimateEmoji as="span" className={cn('min-w-0', koreanBreaks(titles?.[i] ?? opt.title))}>
+            <AnimateEmoji as="span" className={koreanBreaks(titles?.[i] ?? opt.title)}>
               <EmojiText text={titles?.[i] ?? opt.title} emojis={pollEmojis} />
             </AnimateEmoji>
           </label>

@@ -193,7 +193,7 @@ export default function EmailSubscriptions() {
               <div className="divide-y rounded-lg border">
                 {overview.roles.map((role) => (
                   <div key={role.id} className="flex items-center gap-2 p-2.5 text-sm">
-                    <span className="flex-1 font-medium">{role.name}</span>
+                    <span className="flex-1 font-medium wrap-anywhere">{role.name}</span>
                     <span className="text-muted-foreground">
                       {role.accounts} {role.accounts === 1 ? 'account' : 'accounts'}
                     </span>
