@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // Someone without a picture, or whose picture does not load, is drawn as an
-// icon of a person, never as a broken image. Every request is stubbed.
+// icon of a person, never as a broken image, and a header that does not load is
+// left out. Every request is stubbed.
 const account = (id: string, acct: string, name: string, avatar: string) => ({
   id, username: acct, acct, display_name: name, note: '',
   url: `https://example.invalid/@${acct}`, uri: `https://example.invalid/users/${acct}`,
@@ -88,4 +89,16 @@ test('a profile picture that does not load does not open', async ({ page }) => {
   await page.goto('/@sage')
   await drawnAsIcon(page.locator('[data-profile-picture]'))
   await expect(page.getByRole('button', { name: 'View profile picture' })).toHaveCount(0)
+})
+
+test('a header that does not load is left out', async ({ page }) => {
+  const requested = await signIn(page)
+  const header = 'https://example.invalid/media/gone-header.png'
+  await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: { ...gone, header, header_static: header } }))
+  await page.route('**/api/v1/accounts/3/**', (r) => r.fulfill({ json: [] }))
+  await page.goto('/@sage')
+  await expect(page.locator('[data-profile-picture]')).toBeVisible()
+  await expect.poll(() => requested).toContain(header)
+  await expect(page.locator(`img[src="${header}"]`)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'View header image' })).toHaveCount(0)
 })

@@ -49,7 +49,7 @@ An account without an avatar or header of its own is given
 server has itself, as Mastodon has them in its *public/*: nothing has to be put
 in the bucket. The web client does not show either: it draws an icon of a
 person in the place of an avatar that is not set or does not load, and leaves
-the header out.
+out a header that is not or does not.
 
 
 Media uploads

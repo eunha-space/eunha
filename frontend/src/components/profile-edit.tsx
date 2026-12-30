@@ -225,6 +225,8 @@ export function ProfileEditModal({
         : hasCustomHeader(account.header)
           ? account.header
           : null
+  // One that does not load can still be taken away.
+  const [failedHeader, setFailedHeader] = useState<string | null>(null)
   const shownAvatar =
     avatarChange === 'remove'
       ? undefined
@@ -378,8 +380,8 @@ export function ProfileEditModal({
         </div>
 
         <div className="bg-muted relative">
-          {shownHeader ? (
-            <img src={shownHeader} alt="" className="h-auto w-full" />
+          {shownHeader && shownHeader !== failedHeader ? (
+            <img src={shownHeader} alt="" onError={() => setFailedHeader(shownHeader)} className="h-auto w-full" />
           ) : (
             <div className="aspect-[3/1] w-full" />
           )}

@@ -716,6 +716,9 @@ function ProfilePage() {
   const avatarButton = useRef<HTMLButtonElement>(null)
   const headerButton = useRef<HTMLButtonElement>(null)
   const headerSrc = useAnimatedHeader(account?.header, account?.headerStatic)
+  // One that does not load is left out, as one that is not set is.
+  const [failedHeader, setFailedHeader] = useState<string | null>(null)
+  const headerShown = hasCustomHeader(account?.header) && account?.header !== failedHeader
 
   // Pins come back in one response (five at most for a local account, however
   // many a remote one features) and are ordered by when they were pinned, so
@@ -1232,7 +1235,7 @@ function ProfilePage() {
           {/* Mastodon's account header animates every emoji in it — the
               name's, the bio's, the fields' — while the pointer is over it. */}
           <AnimateEmoji>
-          {hasCustomHeader(account.header) && (
+          {headerShown && (
             <div className="frame-bleed relative">
               <button
                 ref={headerButton}
@@ -1244,6 +1247,7 @@ function ProfilePage() {
                 <img
                   src={headerSrc}
                   alt=""
+                  onError={() => setFailedHeader(account.header)}
                   className="h-auto max-h-80 w-full object-cover"
                 />
               </button>

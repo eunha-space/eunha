@@ -46,7 +46,9 @@ function ImageInput({
     kind === 'avatar'
       ? t({ id: 'onboarding.profile.upload_avatar', defaultMessage: 'Upload profile picture' })
       : t({ id: 'onboarding.profile.upload_header', defaultMessage: 'Upload profile header' })
-  const Icon = preview ? Pencil : ImagePlus
+  const [failed, setFailed] = useState<string | null>(null)
+  const drawn = preview !== failed ? preview : null
+  const Icon = drawn ? Pencil : ImagePlus
   return (
     <label
       title={label}
@@ -64,7 +66,7 @@ function ImageInput({
         aria-label={label}
         onChange={(event) => onChange(event.currentTarget.files?.[0])}
       />
-      {preview && <img src={preview} alt="" className="absolute inset-0 size-full object-cover" />}
+      {drawn && <img src={drawn} alt="" onError={() => setFailed(drawn)} className="absolute inset-0 size-full object-cover" />}
       <span className="bg-background/70 relative rounded-full p-1.5">
         <Icon className="size-4" />
       </span>
