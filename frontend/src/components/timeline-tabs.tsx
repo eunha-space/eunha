@@ -5,6 +5,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 
 import { getCachedInstance, getInstance } from '../api.ts'
 import { getToken } from '../auth.ts'
+import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { getMeAccount } from '../me.ts'
 import { liveFeedsFor, useReclickRefresh } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
@@ -15,10 +16,12 @@ import { noteVisit, resumeState } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
-/** The tabs, in order: the timelines this reader may read. */
-export function useTimelines() {
+/** The tabs, in order: the timelines this reader may read. Null stands for one
+ *  most servers have, until the instance has said which there are. */
+export function useTimelineTabs() {
   const token = getToken()
-  const [, setInstance] = useState(getCachedInstance)
+  const [instance, setInstance] = useState(getCachedInstance)
+  const [failed, setFailed] = useState(false)
   const { pathname } = useLocation()
   // The feeds' access is the instance's to say; until it has, a member's
   // tabs would be missing the very ones they came for. Looked at again on
@@ -27,7 +30,7 @@ export function useTimelines() {
     let cancelled = false
     getInstance()
       .then((instance) => !cancelled && setInstance(instance))
-      .catch(() => {})
+      .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
@@ -37,12 +40,16 @@ export function useTimelines() {
   const access = liveFeedsFor(token, getMeAccount())
   const local = access.local || pathname === '/local'
   const federated = access.federated || pathname === '/public'
-  return [
+  const unknown = !instance && !failed
+  const tabs: ({ to: string; label: string } | null)[] = [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
-    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: siteName() }] : []),
-    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' }) }] : []),
+    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: siteName() }] : unknown && (token || !federated) ? [null] : []),
+    ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' }) }] : unknown && token ? [null] : []),
   ]
+  return tabs
 }
+
+export const useTimelines = () => useTimelineTabs().filter((tab) => tab !== null)
 
 /**
  * Following, the site's own feed and Elsewhere as one row of tabs, each as wide as
@@ -64,7 +71,8 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
   useRefreshEdge()
   const { pathname, key } = useLocation()
   useLayoutEffect(() => noteVisit(pathname, key), [pathname, key])
-  const tabs = useTimelines()
+  const slots = useTimelineTabs()
+  const tabs = slots.filter((tab) => tab !== null)
   const reclick = useReclickRefresh()
   const nav = useSwitchMotion(tabs.map((tab) => tab.to), pathname)
   return (
@@ -74,7 +82,11 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
       data-slot="timeline-tabs"
       className="timeline-tabs frame-bleed relative flex items-stretch border-b"
     >
-      {tabs.map((tab) => (
+      {slots.map((tab, i) => tab === null ? (
+        <div key={i} aria-hidden className="flex h-12 min-w-0 flex-1 items-center justify-center">
+          <Skeleton className="h-3 w-14" />
+        </div>
+      ) : (
         <NavLink
           key={tab.to}
           to={tab.to}

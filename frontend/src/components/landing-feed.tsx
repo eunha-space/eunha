@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { getCachedInstance, getInstance } from '../api.ts'
 import { ServerAbout } from '@/pages/About.tsx'
 import { StatusFeed } from '@/components/status-feed.tsx'
-import { TextSkeleton } from '@/components/skeletons.tsx'
+import { ServerSummarySkeleton, TextSkeleton } from '@/components/skeletons.tsx'
 import { siteName } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
@@ -27,8 +27,9 @@ export function LandingFeed() {
 /** The server's name and description, over its posts. One without a
  *  description has nothing to add to the name already in the bar. */
 function ServerSummary() {
-  const instance = useInstance().instance
-  if (!instance?.description) return null
+  const { instance, failed } = useInstance()
+  if (!instance) return failed ? null : <ServerSummarySkeleton />
+  if (!instance.description) return null
   return (
     <section aria-labelledby="server-summary" className="space-y-1 border-b px-3 py-3 sm:px-4">
       <h1 id="server-summary" className="text-lg font-bold">{instance.title}</h1>
