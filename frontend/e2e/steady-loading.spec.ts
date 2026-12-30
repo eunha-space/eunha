@@ -115,8 +115,8 @@ test('a profile’s posts stay put as its header image loads', async ({ page }) 
   })
 })
 
-// Its line has room only until it is known, and the posts wait for that.
-for (const known of [[], [account('4', 'carol', 'Carol')]]) test(`a profile’s posts wait for whether anyone you know follows them, and ${known.length ? 'say who' : 'leave no gap for nobody'}`, async ({ page }) => {
+// The line over the posts has no placeholder, as there may be none.
+for (const known of [[], [account('4', 'carol', 'Carol')]]) test(`a profile’s posts wait for whether anyone you know follows them, and ${known.length ? 'say who' : 'say nothing of nobody'}`, async ({ page }) => {
   await signIn(page)
   await page.route('**/api/v2/instance', (r) => r.fulfill({ json: instance }))
   await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: bob }))
@@ -130,10 +130,12 @@ for (const known of [[], [account('4', 'carol', 'Carol')]]) test(`a profile’s 
   await page.goto('/@bob')
   await posts
   const main = page.locator('.page-frame')
-  const line = main.locator('[data-familiar-followers]')
-  await expect(line).toBeVisible()
+  const line = main.getByText('Followed by')
   await expect(main.getByRole('status', { name: 'Loading' })).toBeVisible()
   await expect(main.getByText('a public post')).toHaveCount(0)
+  // One: the posts'.
+  await expect(main.getByRole('status', { name: 'Loading' })).toHaveCount(1)
+  await expect(line).toHaveCount(0)
   answer()
   await expect(main.getByText('a public post')).toBeVisible()
   if (known.length) await expect(line).toHaveText('Followed by Carol')
