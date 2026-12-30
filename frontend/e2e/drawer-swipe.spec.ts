@@ -506,7 +506,7 @@ for (const width of [700, 813]) {
     if (width > 767) return
     // Closed, the drawer is a finger's again.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:sidebar', { detail: false })))
-    await go(page, '/')
+    await page.locator('[data-slot="timeline-tabs"]').getByRole('link', { name: 'Following' }).click()
     await expect(page).toHaveURL(/\/$/)
     // The address changes before the page is drawn, and a finger needs the page.
     await expect(page.locator(':is(.timeline-pager, .timeline-scroller)[data-first]')).toBeVisible()
