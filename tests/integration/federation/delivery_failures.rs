@@ -157,7 +157,7 @@ async fn a_server_that_delivers_to_us_is_available_again() {
            VALUES ($1, 'carol', $2, 'carol', '', $3, $3, $4,
                    $5, $3 || '/outbox', 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(&remote)
     .bind(&carol)
     .bind(&public_key)
@@ -274,7 +274,7 @@ async fn test_the_delivery_breaker_is_shared_through_redis() {
     );
     let elsewhere = RedisBreakers::new(
         ctx.state.redis_coordination.clone(),
-        eunha::redis_keys::RedisKeyspace::new(&format!(
+        eunha::redis::keys::RedisKeyspace::new(&format!(
             "{}-other",
             ctx.state.config.redis_key_prefix
         ))

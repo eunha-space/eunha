@@ -39,8 +39,8 @@ use crate::{
     entities::types::Conversation,
     entities::{feature_approval::hydrate_statuses, status_lists::build_status_list_with_filters},
     error::{AppError, AppResult},
-    extractors::{FlexId, FlexIds, Params, RubyInt},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexId, FlexIds, Params, RubyInt},
+    http::middleware::AuthenticatedUser,
     state::AppState,
     statuses::{
         chat_names,

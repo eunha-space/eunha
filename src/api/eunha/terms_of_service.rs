@@ -16,7 +16,7 @@ use serde::Serialize;
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     site::terms_of_service,
     state::AppState,
 };

@@ -627,7 +627,7 @@ pub async fn search_hook(
         serde_urlencoded::from_str(request.uri().query().unwrap_or("")).unwrap_or_default();
     let auth = request
         .extensions()
-        .get::<crate::middleware::AuthenticatedUser>();
+        .get::<crate::http::middleware::AuthenticatedUser>();
     // The before actions that run first and may halt the request:
     // `authorize_if_got_token!`, `validate_search_params!`,
     // `query_pagination_error`, `remote_resolve_error` and

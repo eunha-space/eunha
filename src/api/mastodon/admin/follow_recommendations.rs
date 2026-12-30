@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::AppResult,
-    extractors::{FlexIds, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexIds, Params},
+    http::middleware::AuthenticatedUser,
     moderation::role::flag,
     state::AppState,
 };
@@ -43,7 +43,7 @@ pub struct AdminFollowRecommendation {
 pub struct FollowRecommendationFilter {
     pub language: Option<String>,
     pub status: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub page: Option<i64>,
 }
 

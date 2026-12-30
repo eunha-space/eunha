@@ -12,7 +12,7 @@ async fn remote(ctx: &TestContext, username: &str, domain: &str) -> i64 {
                    'https://' || $3 || '/users/' || $2, 1, now(), now())
            RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(username)
     .bind(domain)
     .fetch_one(&ctx.db)
@@ -43,7 +43,7 @@ async fn test_instances() {
     }
     let far = remote(&ctx, "far", &small).await;
     sqlx::query("INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now())")
-        .bind(eunha::snowflake::next_id())
+        .bind(eunha::db::snowflake::next_id())
         .bind(far)
         .bind(id(&ctx.alice_id))
         .execute(&ctx.db)

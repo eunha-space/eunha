@@ -14,7 +14,7 @@ use crate::helpers::{seed_user, TestContext};
 /// are not, and which of two duplicates is older is what is kept.
 fn ascending_id() -> i64 {
     static NEXT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
-    let base = eunha::snowflake::next_id();
+    let base = eunha::db::snowflake::next_id();
     let _ = NEXT.compare_exchange(
         0,
         base,

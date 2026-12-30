@@ -13,7 +13,7 @@ use axum::{
 use crate::{
     async_refresh::AsyncRefresh,
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

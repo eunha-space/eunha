@@ -15,7 +15,8 @@ use crate::{
     email::subscriptions::ValidationErrors,
     entities::convert::media_from_db,
     error::{AppError, AppResult},
-    extractors::{Part, Parts},
+    http::extractors::{Part, Parts},
+    http::middleware::AuthenticatedUser,
     media::{
         attachments::{
             extension, file_key, image_geometry, process_thumbnail, random_stem, replace_thumbnail,
@@ -27,7 +28,6 @@ use crate::{
         picture::{Fit, Picture},
         transcode::{self, VideoMetadata},
     },
-    middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{
@@ -348,7 +348,7 @@ async fn create(
         return Err(MediaError::Processing);
     }
 
-    let media_id = crate::snowflake::next_id();
+    let media_id = crate::db::snowflake::next_id();
     // `delay_processing?`: only the larger formats, and a GIF is not one
     // until it has been processed.
     let delayed = delay && audio_or_video(kind);

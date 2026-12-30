@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };
 
@@ -137,7 +137,7 @@ pub async fn userinfo(
     if !auth.scopes.iter().any(|s| s == "profile") {
         return Err(AppError::ForbiddenScope);
     }
-    crate::middleware::require_user(Some(&auth))?;
+    crate::http::middleware::require_user(Some(&auth))?;
     let account = crate::accounts::find::fetch_account(&state, auth.account_id).await?;
     let api = crate::entities::convert::account_from_db(&state.urls, &account);
     Ok(Json(Userinfo {

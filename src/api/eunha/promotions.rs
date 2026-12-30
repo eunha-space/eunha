@@ -15,7 +15,7 @@ use crate::{
     accounts::suggestions,
     api::mastodon::{admin, tags::set_or_create_tag},
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
     trends,
 };

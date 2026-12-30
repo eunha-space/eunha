@@ -13,7 +13,7 @@ fn id_days_ago(days: i64, n: i64) -> i64 {
 }
 
 async fn remote_account(ctx: &TestContext, username: &str) -> i64 {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     let domain = format!("remote-{}", ctx.domain);
     let uri = format!("https://{domain}/users/{username}");
     sqlx::query(
@@ -222,7 +222,7 @@ async fn unreferenced_remote_statuses_are_removed() {
     .execute(&ctx.db)
     .await
     .unwrap();
-    let orphan_media = eunha::snowflake::next_id();
+    let orphan_media = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO media_attachments (id, account_id, type, created_at, updated_at)
          VALUES ($1, $2, 0, now() - interval '100 days', now())",
@@ -279,7 +279,7 @@ async fn unreferenced_remote_statuses_are_removed() {
 }
 
 async fn cached_media(ctx: &TestContext, account_id: i64, days: i64) -> i64 {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO media_attachments
            (id, account_id, type, remote_url, file_file_name, file_file_size,
@@ -419,7 +419,7 @@ async fn orphaned_objects_are_removed_and_media_looked_up() {
         .post_status(&ctx.alice_token, "with media", "public")
         .await;
     let status_id: i64 = status["id"].as_str().unwrap().parse().unwrap();
-    let held = eunha::snowflake::next_id();
+    let held = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO media_attachments
            (id, account_id, status_id, type, file_file_name, file_file_size, created_at, updated_at)

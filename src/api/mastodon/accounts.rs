@@ -33,7 +33,7 @@ use crate::{
         types::{Account as ApiAccount, PaginationParams, Preferences, Relationship, SuggestionV2},
     },
     error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     push,
     state::AppState,
 };
@@ -76,7 +76,10 @@ pub use credentials::{
 
 #[derive(Debug, Deserialize)]
 pub struct LookupQuery {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub acct: Option<String>,
 }
 
@@ -162,19 +165,19 @@ pub async fn get_account(state: AppState, Path(id): Path<i64>) -> AppResult<Json
 pub struct StatusesQuery {
     #[serde(flatten)]
     pub pagination: PaginationParams,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub only_media: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub exclude_replies: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub exclude_reblogs: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub exclude_direct: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub pinned: Option<bool>,
     /// Eunha's own: leaves out posts addressed to someone
     /// (`crate::statuses::leading_mention`), as `exclude_replies` does replies.
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub exclude_leading_mentions: Option<bool>,
     pub tagged: Option<String>,
 }
@@ -415,8 +418,8 @@ pub struct AccountSearchQuery {
     pub q: Option<String>,
     pub limit: Option<String>,
     pub offset: Option<String>,
-    pub resolve: Option<crate::extractors::FlexBool>,
-    pub following: Option<crate::extractors::FlexBool>,
+    pub resolve: Option<crate::http::extractors::FlexBool>,
+    pub following: Option<crate::http::extractors::FlexBool>,
 }
 
 async fn batch_build_relationships(
@@ -729,7 +732,10 @@ pub(super) async fn build_relationship(
 
 #[derive(Debug, Deserialize)]
 pub struct NoteForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub comment: Option<String>,
 }
 
@@ -737,7 +743,7 @@ pub async fn set_account_note(
     state: AppState,
     Path(target_id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<NoteForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<NoteForm>,
 ) -> AppResult<Json<Relationship>> {
     auth.require_scope("write:accounts")?;
     find_account(&state, target_id).await?;
@@ -828,8 +834,8 @@ pub async fn remove_from_followers(
 
 pub async fn get_account_featured_tags(
     state: AppState,
-    Extension(crate::middleware::ResolvedInstance(instance)): Extension<
-        crate::middleware::ResolvedInstance,
+    Extension(crate::http::middleware::ResolvedInstance(instance)): Extension<
+        crate::http::middleware::ResolvedInstance,
     >,
     Path(id): Path<i64>,
 ) -> AppResult<Json<Vec<crate::entities::types::FeaturedTag>>> {
@@ -951,17 +957,17 @@ pub async fn get_familiar_followers(
 
 #[derive(Debug, Deserialize)]
 pub struct DirectoryQuery {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub offset: Option<i64>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub limit: Option<i64>,
     pub order: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub local: Option<bool>,
     /// Eunha's own: only accounts with a post of their own to read
     /// (`empty-accounts-not-suggested`), and none a moderator suppressed
     /// (`suppressed-from-every-source`).
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub has_posts: Option<bool>,
 }
 
@@ -1114,7 +1120,7 @@ pub fn local_directory_for_visitors(state: &AppState, has_people: bool) -> bool 
 /// those whose deletion was asked for.
 pub async fn get_accounts_batch(
     state: AppState,
-    crate::extractors::NestedParams(params): crate::extractors::NestedParams,
+    crate::http::extractors::NestedParams(params): crate::http::extractors::NestedParams,
 ) -> AppResult<Json<Vec<ApiAccount>>> {
     // `Array(accounts_params[:id]).uniq.map(&:to_i)`.
     let mut given: Vec<String> = match params.get("id") {
@@ -1217,7 +1223,7 @@ pub async fn get_account_lists(
 pub async fn delete_account(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::NestedParams(body): crate::extractors::NestedParams,
+    crate::http::extractors::NestedParams(body): crate::http::extractors::NestedParams,
 ) -> AppResult<axum::http::StatusCode> {
     auth.require_scope("write:accounts")?;
     let field = |name: &str| -> String {

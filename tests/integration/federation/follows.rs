@@ -9,7 +9,7 @@ use crate::helpers::TestContext;
 async fn seed_remote(ctx: &TestContext, username: &str) -> (i64, String) {
     let domain = format!("{username}.invalid");
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4, $4, '', $4 || '/inbox', $4 || '/outbox', 1, now(), now())"#,
@@ -81,7 +81,7 @@ async fn receive(ctx: &TestContext, activity: Value) {
 fn answer(kind: &str, actor: &str, object: Value) -> Value {
     json!({
         "@context": "https://www.w3.org/ns/activitystreams",
-        "id": format!("{actor}#answers/{}", eunha::snowflake::next_id()),
+        "id": format!("{actor}#answers/{}", eunha::db::snowflake::next_id()),
         "type": kind,
         "actor": actor,
         "object": object,
@@ -620,7 +620,7 @@ async fn test_an_unfollow_waits_for_the_relationship_lock() {
     follow(&ctx, alice, bob, &format!("https://{}/f", ctx.domain)).await;
 
     let name = format!("lock:relationship:{}:{}", alice.min(bob), alice.max(bob));
-    let held = eunha::redis_lock::try_acquire(&ctx.state, &name, 60_000)
+    let held = eunha::redis::lock::try_acquire(&ctx.state, &name, 60_000)
         .await
         .expect("the lock is free");
     let resp = ctx
@@ -638,7 +638,7 @@ async fn test_an_unfollow_waits_for_the_relationship_lock() {
     // The guard releases in a task of its own.
     let mut released = false;
     for _ in 0..50 {
-        if let Some(lock) = eunha::redis_lock::try_acquire(&ctx.state, &name, 60_000).await {
+        if let Some(lock) = eunha::redis::lock::try_acquire(&ctx.state, &name, 60_000).await {
             drop(lock);
             released = true;
             break;

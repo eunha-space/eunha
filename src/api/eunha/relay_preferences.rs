@@ -11,9 +11,9 @@ use serde::Deserialize;
 use crate::{
     api::eunha::two_factor::signed_in,
     error::AppResult,
-    extractors::Params,
     federation::relays::{self, OptInRelay},
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

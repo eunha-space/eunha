@@ -27,8 +27,8 @@ use crate::{
     },
     api::mastodon::admin,
     error::{AppError, AppResult},
-    extractors::{rails, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{rails, Params},
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

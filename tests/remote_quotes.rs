@@ -306,7 +306,7 @@ async fn follow(ctx: &TestContext, follower: &str, base: &str, name: &str) {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(follower.parse::<i64>().unwrap())
     .bind(target)
     .execute(&ctx.db)

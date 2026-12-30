@@ -222,7 +222,7 @@ pub async fn serialize(state: &AppState, tos: &TermsOfService) -> AppResult<Rest
     Ok(Rest {
         effective_date: effective_date_iso(tos),
         effective: tos.effective(),
-        content: crate::markdown::render_policy(&tos.text, &state.instance.local_domain),
+        content: crate::formatter::markdown::render_policy(&tos.text, &state.instance.local_domain),
         succeeded_by: succeeded_by(&state.db, tos).await?.map(|d| d.to_string()),
     })
 }
@@ -411,7 +411,7 @@ pub async fn send_changed_email(
         Some(d) => format!("https://{domain}/terms-of-service/{d}"),
         None => format!("https://{domain}/terms-of-service"),
     };
-    let changelog = crate::markdown::render(&tos.changelog);
+    let changelog = crate::formatter::markdown::render(&tos.changelog);
     if let Err(error) = state
         .mailer()
         .await

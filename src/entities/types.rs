@@ -1026,7 +1026,7 @@ pub struct NotificationRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct NotificationPagination {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub limit: Option<i64>,
     pub max_id: Option<String>,
     pub since_id: Option<String>,

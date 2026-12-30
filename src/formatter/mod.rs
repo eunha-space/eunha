@@ -8,6 +8,7 @@
 
 pub mod extractor;
 mod html;
+pub mod markdown;
 pub mod plain_text;
 pub mod sanitize;
 pub mod text;

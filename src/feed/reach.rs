@@ -2,7 +2,7 @@
 //!
 //! Mastodon: app/models/public_feed.rb
 
-use crate::{error::AppResult, middleware::AuthenticatedUser, state::AppState};
+use crate::{error::AppResult, http::middleware::AuthenticatedUser, state::AppState};
 
 /// Which feed's access settings apply: the live feeds (`PublicFeed`) or the
 /// hashtag and link feeds (`TagFeed`, `LinkFeed`).
@@ -45,7 +45,7 @@ pub async fn feed_reach(
         local_setting != "public" || remote_setting != "public"
     };
     if require_auth {
-        crate::middleware::require_user(auth)?;
+        crate::http::middleware::require_user(auth)?;
     }
     let local_access = feed_access(state, auth, &local_setting).await;
     let remote_access = feed_access(state, auth, &remote_setting).await;
@@ -68,7 +68,7 @@ pub(crate) async fn feed_access(
     match setting {
         "public" => true,
         "authenticated" => {
-            user.is_some_and(|a| a.standing == crate::middleware::Standing::Functional)
+            user.is_some_and(|a| a.standing == crate::http::middleware::Standing::Functional)
         }
         "disabled" => match user {
             Some(a) => crate::moderation::role::acting(&state.db, a.account_id)

@@ -24,7 +24,7 @@ use crate::{
         convert::{feature_policy_for_viewer, AccountViewerContext},
         types::{Account, Status},
     },
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

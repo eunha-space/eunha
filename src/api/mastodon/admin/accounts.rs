@@ -12,8 +12,8 @@ use crate::{
     db::{lookup, models},
     entities::admin_accounts::{build_admin_account, user_facts, AdminAccount, UserFacts},
     error::{AppError, AppResult},
-    extractors::{FlexBool, FlexId, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, FlexId, Params},
+    http::middleware::AuthenticatedUser,
     moderation::{
         account_action::{self, AccountAction},
         action_log::{self, Target},
@@ -375,7 +375,7 @@ pub struct AccountsV2Params {
     pub ip: Option<String>,
     pub invited_by: Option<String>,
     #[serde(default)]
-    pub role_ids: crate::extractors::FlexIds,
+    pub role_ids: crate::http::extractors::FlexIds,
     pub limit: Option<FlexId>,
     pub max_id: Option<String>,
     pub since_id: Option<String>,

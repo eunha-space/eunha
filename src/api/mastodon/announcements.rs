@@ -9,7 +9,7 @@
 use crate::{
     entities::{announcements::render, types::Announcement},
     error::AppResult,
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{

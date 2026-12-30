@@ -25,8 +25,8 @@ use crate::{
     api::eunha::two_factor::signed_in,
     entities::{convert::media_from_db, types::MediaAttachment},
     error::{AppError, AppResult},
-    extractors::{rails, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{rails, Params},
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

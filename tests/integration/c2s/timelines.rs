@@ -126,7 +126,7 @@ async fn test_account_timeline_normalizes_nested_reblogs() {
         .unwrap();
     let bob_boost_id: i64 = bob_boost["id"].as_str().unwrap().parse().unwrap();
 
-    let nested_boost_id = eunha::snowflake::next_id();
+    let nested_boost_id = eunha::db::snowflake::next_id();
     let bob_id: i64 = ctx.bob_id.parse().unwrap();
     sqlx::query(
         r#"INSERT INTO statuses
@@ -179,7 +179,7 @@ async fn test_local_status_uri_never_bare_id() {
     let original_id: i64 = original["id"].as_str().unwrap().parse().unwrap();
 
     // A local boost inserted without a `uri` (as freshly-created boosts are).
-    let boost_id = eunha::snowflake::next_id();
+    let boost_id = eunha::db::snowflake::next_id();
     let bob_id: i64 = ctx.bob_id.parse().unwrap();
     sqlx::query(
         r#"INSERT INTO statuses
@@ -662,7 +662,7 @@ async fn test_home_timeline_hides_orphan_reply() {
     // Simulate a federated reply-to-unknown-parent: reply = true but no
     // in_reply_to_id / in_reply_to_account_id.
     let bob_id_num: i64 = ctx.bob_id.parse().unwrap();
-    let orphan_id = eunha::snowflake::next_id();
+    let orphan_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO statuses
              (id, account_id, text, spoiler_text, visibility, sensitive, reply,

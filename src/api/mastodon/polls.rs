@@ -10,7 +10,7 @@ use crate::{
     db::{lookup, models},
     entities::{polls::serialize_many, types::Poll},
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
     statuses::polls::{count_vote, notify_expiration_at},
 };
@@ -110,7 +110,7 @@ pub async fn vote_poll(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<PollVoteForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<PollVoteForm>,
 ) -> AppResult<Json<Poll>> {
     auth.require_scope("write:statuses")?;
     let poll = fetch_shown_poll(&state, id, Some(auth.account_id)).await?;
@@ -133,10 +133,10 @@ pub async fn vote_poll(
 
     // `VoteService`: the votes made under `with_redis_lock("vote:<poll>:<account>")`,
     // which, held by another, raises `RaceConditionError`.
-    let lock = crate::redis_lock::try_acquire_lockable(
+    let lock = crate::redis::lock::try_acquire_lockable(
         &state,
         &format!("vote:{id}:{}", auth.account_id),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await
     .ok_or_else(|| {

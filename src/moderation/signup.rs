@@ -450,7 +450,7 @@ pub async fn approval_required(
     if let Some(domain) = email_domain(email) {
         domains.push(domain);
     }
-    crate::remote_ip::sign_up_requires_approval(state, sign_up_ip).await
+    crate::http::remote_ip::sign_up_requires_approval(state, sign_up_ip).await
         || email_domain_blocked(state, &domains, true, sign_up_ip).await
         || username_blocked(state, username, true).await
 }
@@ -491,7 +491,7 @@ pub async fn requires_approval(
         resolve_mx(&domain).await.records
     };
     domains.push(domain);
-    crate::remote_ip::sign_up_requires_approval(state, sign_up_ip).await
+    crate::http::remote_ip::sign_up_requires_approval(state, sign_up_ip).await
         || email_domain_blocked(state, &domains, true, None).await
         || username_blocked(state, username, true).await
 }

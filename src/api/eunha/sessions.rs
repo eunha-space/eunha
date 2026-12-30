@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     api::eunha::two_factor::{signed_in_to_web_app, timestamp},
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

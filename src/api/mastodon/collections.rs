@@ -33,7 +33,7 @@ use crate::{
     entities::collections::{collection_entity, item_entity, load_collection, visible_items},
     error::{AppError, AppResult},
     federation::collections as ap_coll,
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };
 use axum::{
@@ -56,9 +56,9 @@ const DEFAULT_COLLECTION_LIMIT: i64 = 10;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct OffsetParams {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub offset: Option<i64>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub limit: Option<i64>,
 }
 
@@ -229,19 +229,31 @@ async fn may_show(state: &AppState, owner_id: i64, viewer_id: Option<i64>) -> Ap
 
 #[derive(Debug, Deserialize, Default)]
 pub struct CreateCollectionForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub description: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub language: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub sensitive: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub discoverable: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub tag_name: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::strings")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::strings")]
     pub account_ids: Vec<String>,
 }
 
@@ -256,7 +268,7 @@ pub async fn create_collection(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<CreateCollectionForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<CreateCollectionForm>,
 ) -> AppResult<Json<Value>> {
     auth.require_scope("write:collections")?;
 
@@ -351,17 +363,29 @@ pub async fn create_collection(
 
 #[derive(Debug, Deserialize, Default)]
 pub struct UpdateCollectionForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub description: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub language: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub sensitive: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub discoverable: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub tag_name: Option<String>,
 }
 
@@ -370,7 +394,7 @@ pub async fn update_collection(
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
     Path(id): Path<i64>,
-    crate::extractors::Params(form): crate::extractors::Params<UpdateCollectionForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<UpdateCollectionForm>,
 ) -> AppResult<Json<Value>> {
     auth.require_scope("write:collections")?;
     let c = load_collection(&state, id)
@@ -550,7 +574,7 @@ async fn add_item(
             format!(
                 "https://{domain}/users/{}/feature_requests/{}",
                 o.username,
-                crate::snowflake::next_id()
+                crate::db::snowflake::next_id()
             )
         })
     } else {
@@ -660,7 +684,10 @@ async fn add_item(
 
 #[derive(Debug, Deserialize)]
 pub struct AddItemForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub account_id: Option<String>,
 }
 
@@ -670,7 +697,7 @@ pub async fn add_collection_item(
     Extension(ResolvedInstance(_instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
     Path(collection_id): Path<i64>,
-    crate::extractors::Params(form): crate::extractors::Params<AddItemForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<AddItemForm>,
 ) -> AppResult<Json<Value>> {
     auth.require_scope("write:collections")?;
     let c = load_collection(&state, collection_id)

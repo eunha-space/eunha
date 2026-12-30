@@ -36,7 +36,7 @@ use ojak::synchronization::{CollectionSynchronization, Digest};
 use serde_json::{json, Value};
 
 use crate::error::AppResult;
-use crate::redis_keys::RedisKeyspace;
+use crate::redis::keys::RedisKeyspace;
 use crate::state::AppState;
 
 /// How long a digest is kept: the `expires_in: 10.minutes` of Mastodon's

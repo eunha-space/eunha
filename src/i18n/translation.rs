@@ -914,7 +914,7 @@ pub async fn translate_status(
     if !may_translate_anew(state, user_id).await? {
         return Err(TranslateError::Restricted);
     }
-    crate::rate_limit::record(state, account_id, crate::rate_limit::TRANSLATIONS)
+    crate::http::rate_limit::record(state, account_id, crate::http::rate_limit::TRANSLATIONS)
         .await
         .map_err(TranslateError::Limited)?;
 

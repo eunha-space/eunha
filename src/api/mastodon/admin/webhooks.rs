@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     moderation::role::{self, flag, Role},
     state::AppState,
 };

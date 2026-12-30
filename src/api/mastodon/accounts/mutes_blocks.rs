@@ -22,10 +22,10 @@ use crate::{
 #[derive(Debug, Deserialize, Default)]
 pub struct MuteParams {
     /// Whether to also mute notifications from this account (default true).
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub notifications: Option<bool>,
     /// Mute duration in seconds; 0 or absent means indefinite.
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub duration: Option<i64>,
 }
 
@@ -33,7 +33,7 @@ pub async fn mute_account(
     state: AppState,
     Path(target_id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(params): crate::extractors::Params<MuteParams>,
+    crate::http::extractors::Params(params): crate::http::extractors::Params<MuteParams>,
 ) -> AppResult<Json<Relationship>> {
     auth.require_scope("write:mutes")?;
     find_visible_account(&state, target_id).await?;

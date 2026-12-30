@@ -12,7 +12,7 @@
 use crate::{
     entities::types::*,
     error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };
 use axum::{
@@ -177,7 +177,7 @@ pub async fn get_extended_description(state: AppState) -> AppResult<Json<Extende
     } else {
         ExtendedDescription {
             updated_at: row.updated_at.map(crate::entities::convert::mastodon_date),
-            content: crate::markdown::render_html(&text),
+            content: crate::formatter::markdown::render_html(&text),
         }
     }))
 }
@@ -536,7 +536,7 @@ pub async fn get_instance_v2(
             } else {
                 Some(settings.string("closed_registrations_message"))
                     .filter(|m| !m.trim().is_empty())
-                    .map(|m| crate::markdown::render_without_images(&m))
+                    .map(|m| crate::formatter::markdown::render_without_images(&m))
             },
             url: None,
         },

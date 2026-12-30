@@ -15,8 +15,8 @@ use super::super::disputes::{appeal_entity, strike_entity, AppealEntity, AppealR
 use crate::{
     entities::types::Account as ApiAccount,
     error::{AppError, AppResult},
-    extractors::{FlexId, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexId, Params},
+    http::middleware::AuthenticatedUser,
     moderation::{
         appeal,
         role::{self, authorize, flag},

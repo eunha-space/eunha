@@ -23,8 +23,8 @@ use crate::{
     db::models::Account,
     email::subscriptions as subs,
     error::{AppError, AppResult},
-    extractors::{FlexBool, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, Params},
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

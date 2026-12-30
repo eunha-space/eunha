@@ -523,7 +523,7 @@ async fn test_report_cannot_attach_unseen_posts() {
 #[tokio::test]
 async fn test_inbound_flag() {
     let ctx = TestContext::new("mod-flag").await;
-    let remote_id = eunha::snowflake::next_id();
+    let remote_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, inbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'mod', 'remote.invalid', '', '', 'https://remote.invalid/actor',
@@ -586,7 +586,7 @@ async fn test_inbound_flag() {
 #[tokio::test]
 async fn test_forwarded_report_sends_flag() {
     let ctx = TestContext::new("mod-forward").await;
-    let remote_id = eunha::snowflake::next_id();
+    let remote_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, inbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'troll', 'remote.invalid', '', '', 'https://remote.invalid/users/troll',
@@ -660,7 +660,7 @@ async fn test_suspended_actor_is_served_blank() {
 #[tokio::test]
 async fn test_remote_suspension_follows_the_actor() {
     let ctx = TestContext::new("mod-remote-suspend").await;
-    let remote_id = eunha::snowflake::next_id();
+    let remote_id = eunha::db::snowflake::next_id();
     let uri = "https://remote.invalid/users/zed";
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, inbox_url, protocol, created_at, updated_at)
@@ -705,7 +705,7 @@ async fn test_remote_suspension_follows_the_actor() {
 }
 
 async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> i64 {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     let uri = format!("https://{domain}/users/{username}");
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, inbox_url, protocol, created_at, updated_at)

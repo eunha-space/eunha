@@ -19,12 +19,12 @@ use crate::{
     },
     entities::accounts::render_account,
     error::{AppError, AppResult},
-    extractors::Params,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     i18n::{
         language_detection,
         translation::{self, Source},
     },
-    middleware::AuthenticatedUser,
     state::AppState,
 };
 

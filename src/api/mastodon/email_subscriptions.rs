@@ -18,7 +18,7 @@ use crate::{
     db::{lookup, models::Account},
     email::subscriptions as subs,
     error::{AppError, AppResult},
-    extractors::Params,
+    http::extractors::Params,
     i18n::locale::Locale,
     state::AppState,
 };
@@ -38,7 +38,7 @@ pub async fn create(
     state: AppState,
     Path(account_id): Path<i64>,
     headers: HeaderMap,
-    auth: Option<axum::Extension<crate::middleware::AuthenticatedUser>>,
+    auth: Option<axum::Extension<crate::http::middleware::AuthenticatedUser>>,
     Params(form): Params<CreateForm>,
 ) -> AppResult<Response> {
     // `set_account`: `Account.local.find`.

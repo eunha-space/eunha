@@ -8,7 +8,7 @@
 use crate::{
     entities::types::{NotificationPolicy, NotificationPolicySummary, NotificationPolicyV1},
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{extract::Extension, Json};
@@ -139,7 +139,9 @@ pub struct UpdateNotificationPolicyForm {
 pub async fn update_notification_policy(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<UpdateNotificationPolicyForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<
+        UpdateNotificationPolicyForm,
+    >,
 ) -> AppResult<Json<NotificationPolicy>> {
     auth.require_scope("write:notifications")?;
     let mut p = load_policy(&state, auth.account_id).await?;
@@ -180,18 +182,20 @@ pub async fn get_notification_policy_v1(
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateNotificationPolicyV1Form {
-    pub filter_not_following: Option<crate::extractors::FlexBool>,
-    pub filter_not_followers: Option<crate::extractors::FlexBool>,
-    pub filter_new_accounts: Option<crate::extractors::FlexBool>,
-    pub filter_private_mentions: Option<crate::extractors::FlexBool>,
-    pub filter_bots: Option<crate::extractors::FlexBool>,
+    pub filter_not_following: Option<crate::http::extractors::FlexBool>,
+    pub filter_not_followers: Option<crate::http::extractors::FlexBool>,
+    pub filter_new_accounts: Option<crate::http::extractors::FlexBool>,
+    pub filter_private_mentions: Option<crate::http::extractors::FlexBool>,
+    pub filter_bots: Option<crate::http::extractors::FlexBool>,
 }
 
 /// The V1 compatibility setters: true filters, false accepts.
 pub async fn update_notification_policy_v1(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<UpdateNotificationPolicyV1Form>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<
+        UpdateNotificationPolicyV1Form,
+    >,
 ) -> AppResult<Json<NotificationPolicyV1>> {
     auth.require_scope("write:notifications")?;
     let mut p = load_policy(&state, auth.account_id).await?;

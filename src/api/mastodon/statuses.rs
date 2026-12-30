@@ -20,8 +20,8 @@ use crate::{
         types::{PaginationParams, Status, StatusContext, StatusEdit, StatusSource},
     },
     error::{AppError, AppResult},
-    extractors::rails,
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::extractors::rails,
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
     statuses::{
         mentions::{
@@ -275,7 +275,7 @@ async fn source_requested(
 #[derive(Debug, Default, Deserialize)]
 pub struct DeleteStatusParams {
     #[serde(default)]
-    pub delete_media: Option<crate::extractors::FlexBool>,
+    pub delete_media: Option<crate::http::extractors::FlexBool>,
 }
 
 /// `Api::V1::StatusesController#destroy`: the status rendered as it was, then
@@ -286,7 +286,7 @@ pub async fn delete_status(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(params): crate::extractors::Params<DeleteStatusParams>,
+    crate::http::extractors::Params(params): crate::http::extractors::Params<DeleteStatusParams>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:statuses")?;
     let (status, _account) = fetch_status_with_account(&state, id).await?;
@@ -334,7 +334,7 @@ pub async fn update_interaction_policy(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<InteractionPolicyForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<InteractionPolicyForm>,
 ) -> AppResult<Json<Status>> {
     auth.require_scope("write:statuses")?;
     let (status, account) = fetch_status_with_account(&state, id).await?;

@@ -15,7 +15,7 @@ async fn remote(ctx: &TestContext, username: &str, domain: &str, uri_host: &str)
                    'https://' || $4 || '/users/' || $2, 1, now(), now())
            RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(username)
     .bind(domain)
     .bind(uri_host)

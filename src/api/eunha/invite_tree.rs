@@ -16,7 +16,7 @@ use crate::{
     api::mastodon::admin,
     entities::convert,
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

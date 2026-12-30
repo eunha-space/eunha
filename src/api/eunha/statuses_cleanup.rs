@@ -18,8 +18,8 @@ use crate::{
     api::eunha::two_factor::signed_in,
     email::subscriptions::ValidationErrors,
     error::AppResult,
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     state::AppState,
     statuses::cleanup::{self, Policy},
 };
@@ -112,21 +112,21 @@ fn sent<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::
 
 #[derive(Debug, Deserialize, Default)]
 pub struct Update {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     enabled: Option<bool>,
     #[serde(default, deserialize_with = "sent")]
     min_status_age: Option<Value>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     keep_direct: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     keep_pinned: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     keep_polls: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     keep_media: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     keep_self_fav: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     keep_self_bookmark: Option<bool>,
     #[serde(default, deserialize_with = "sent")]
     min_favs: Option<Value>,

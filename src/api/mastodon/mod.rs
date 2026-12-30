@@ -44,7 +44,7 @@ pub mod timelines;
 pub mod translations;
 pub mod trends;
 
-use crate::middleware as mw;
+use crate::http::middleware as mw;
 use axum::{
     extract::DefaultBodyLimit,
     http::HeaderMap,
@@ -1515,7 +1515,7 @@ pub fn router() -> Router {
                 .post(oauth::authorize_submit)
                 .delete(oauth::authorize_deny)
                 .layer(axum::middleware::map_response(
-                    crate::middleware::deny_framing,
+                    crate::http::middleware::deny_framing,
                 )),
         )
         .route("/oauth/authorize/native", get(oauth::authorize_native))

@@ -76,7 +76,7 @@ async fn account(ctx: &TestContext, base: &str, username: &str) -> (i64, String,
     let domain = base
         .trim_start_matches("http://")
         .trim_start_matches("https://");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, outbox_url, shared_inbox_url, followers_url,

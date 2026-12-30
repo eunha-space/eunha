@@ -98,10 +98,10 @@ pub async fn can_create(state: &AppState, account_id: i64) -> AppResult<bool> {
 /// ask for an archive, which `BackupWorker` then builds.
 pub async fn create(state: &AppState, account_id: i64) -> AppResult<Backup> {
     let user_id = user_id_for(state, account_id).await?;
-    let lock = crate::redis_lock::try_acquire_lockable(
+    let lock = crate::redis::lock::try_acquire_lockable(
         state,
         &format!("backup:{user_id}"),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await
     .ok_or_else(|| {
@@ -404,7 +404,7 @@ impl Archive {
         let path = std::env::temp_dir().join(format!(
             "eunha-archive-{}-{}.zip",
             std::process::id(),
-            crate::snowflake::next_id()
+            crate::db::snowflake::next_id()
         ));
         let file = std::fs::File::create(&path).map_err(anyhow::Error::from)?;
         Ok(Self {

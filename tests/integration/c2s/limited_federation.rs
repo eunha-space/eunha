@@ -224,7 +224,7 @@ async fn unallowing_a_domain_deletes_its_accounts() {
             .json()
             .await
             .unwrap();
-        let account_id = eunha::snowflake::next_id();
+        let account_id = eunha::db::snowflake::next_id();
         sqlx::query!(
             r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri,
                                      inbox_url, outbox_url, protocol, created_at, updated_at)
@@ -288,7 +288,7 @@ async fn limited_federation_delivers_only_to_the_allow_list() {
             ("bea", "sub.friend.invalid"),
             ("nina", "stranger.invalid"),
         ] {
-            let id = eunha::snowflake::next_id();
+            let id = eunha::db::snowflake::next_id();
             let uri = format!("https://{domain}/users/{username}");
             sqlx::query(
                 r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri,
@@ -307,7 +307,7 @@ async fn limited_federation_delivers_only_to_the_allow_list() {
                 "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
                  VALUES ($1, $2, $3, now(), now())",
             )
-            .bind(eunha::snowflake::next_id())
+            .bind(eunha::db::snowflake::next_id())
             .bind(id)
             .bind(alice_id)
             .execute(&ctx.db)

@@ -13,7 +13,7 @@ async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, S
     )
     .unwrap();
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, outbox_url, followers_url, protocol, created_at, updated_at)
@@ -409,7 +409,7 @@ async fn remote_post(
     visibility: i32,
     mentioned: &[i64],
 ) -> (i64, String) {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     let uri = format!("{author}/notes/{id}");
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
@@ -646,7 +646,7 @@ async fn test_a_reaction_is_sent_as_a_like_with_its_emoji() {
         .await
         .unwrap();
     let (mia_id, mia, _) = seed_remote(&ctx, "mia", "misskey.invalid").await;
-    let post_id = eunha::snowflake::next_id();
+    let post_id = eunha::db::snowflake::next_id();
     let post_uri = format!("{mia}/notes/1");
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)

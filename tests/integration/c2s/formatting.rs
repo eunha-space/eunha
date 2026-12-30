@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::helpers::TestContext;
 
 async fn insert_remote_account(ctx: &TestContext, note: &str, fields: Value) -> i64 {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, fields, url, uri,
                                 inbox_url, protocol, created_at, updated_at)
@@ -98,7 +98,7 @@ async fn test_a_local_quote_carries_the_fallback_link() {
 async fn test_a_quote_fallback_skips_a_url_of_another_scheme() {
     let ctx = TestContext::new("fmt-quote-fallback-scheme").await;
     let carol = insert_remote_account(&ctx, "", json!([])).await;
-    let remote_id = eunha::snowflake::next_id();
+    let remote_id = eunha::db::snowflake::next_id();
     let uri = "https://remote.example/users/carol/statuses/1";
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, uri, url, text, visibility, local,
@@ -123,7 +123,7 @@ async fn test_a_quote_fallback_skips_a_url_of_another_scheme() {
                               state, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(post_id)
     .bind(remote_id)
     .bind(alice)
@@ -237,7 +237,7 @@ async fn test_local_bio_mentions_are_looked_up() {
 async fn test_remote_status_content_is_sanitized() {
     let ctx = TestContext::new("fmt-remote-status").await;
     let account_id = insert_remote_account(&ctx, "", json!([])).await;
-    let status_id = eunha::snowflake::next_id();
+    let status_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, uri, url, text, visibility, local, created_at, updated_at)
            VALUES ($1, $2, 'https://remote.example/statuses/1', 'https://remote.example/@carol/1',

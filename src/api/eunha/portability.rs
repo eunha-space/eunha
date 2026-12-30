@@ -23,7 +23,7 @@ use serde::Serialize;
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     portability::{backup, export, import},
     state::AppState,
 };
@@ -189,7 +189,7 @@ async fn create_import(
     multipart: Multipart,
 ) -> AppResult<Json<import::BulkImport>> {
     let auth = signed_in(auth)?;
-    crate::middleware::require_user(Some(&auth))?;
+    crate::http::middleware::require_user(Some(&auth))?;
     let form = read_form(multipart).await?;
     match form.r#type.as_deref().and_then(import::ImportType::parse) {
         Some(import_type) => auth.require_scope(import_type.scope())?,
@@ -217,7 +217,7 @@ async fn destroy_import(
 ) -> AppResult<Json<serde_json::Value>> {
     let auth = signed_in(auth)?;
     auth.require_scope("write")?;
-    crate::middleware::require_user(Some(&auth))?;
+    crate::http::middleware::require_user(Some(&auth))?;
     import::destroy(&state, auth.account_id, id).await?;
     Ok(Json(serde_json::json!({})))
 }
@@ -229,7 +229,7 @@ async fn confirm_import(
     Path(id): Path<i64>,
 ) -> AppResult<Json<import::BulkImport>> {
     let auth = signed_in(auth)?;
-    crate::middleware::require_user(Some(&auth))?;
+    crate::http::middleware::require_user(Some(&auth))?;
     let pending = import::show(&state, auth.account_id, id).await?;
     if let Some(import_type) = import::ImportType::parse(pending.r#type) {
         auth.require_scope(import_type.scope())?;

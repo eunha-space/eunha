@@ -17,7 +17,7 @@ use crate::{
         types::Status,
     },
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
     statuses::{
         favourites::{favourite, unfavourite},

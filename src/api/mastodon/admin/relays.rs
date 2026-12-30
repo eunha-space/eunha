@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{AppError, AppResult},
-    extractors::Params,
     federation::relays,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
         role::flag,
@@ -132,7 +132,7 @@ pub struct RelayForm {
     pub acct: Option<String>,
     /// `bidirectional`, the default, or `broadcast`.
     pub direction: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub requires_opt_in: Option<bool>,
 }
 

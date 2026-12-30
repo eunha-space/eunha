@@ -31,7 +31,7 @@ async fn remote_at(ctx: &TestContext, username: &str, domain: &str, uri: &str, k
                    'Person', now(), now())
            RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(username)
     .bind(domain)
     .bind(uri)
@@ -46,7 +46,7 @@ async fn follow(ctx: &TestContext, follower: i64, target: i64) {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(follower)
     .bind(target)
     .execute(&ctx.db)

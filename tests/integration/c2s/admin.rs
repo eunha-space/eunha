@@ -39,7 +39,7 @@ async fn test_moderator_permission_scoping() {
         r#"INSERT INTO user_roles (id, name, position, permissions, highlighted, created_at, updated_at)
            VALUES ($1, 'Moderator', 10, $2, true, now(), now())
            RETURNING id"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         (1_i64 << 4) | (1_i64 << 10),
     ).fetch_one(&ctx.db).await.unwrap();
     sqlx::query!(

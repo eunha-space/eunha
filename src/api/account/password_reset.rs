@@ -180,7 +180,7 @@ pub struct ResetForm {
 pub async fn update(
     state: AppState,
     headers: HeaderMap,
-    crate::extractors::Params(form): crate::extractors::Params<ResetForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<ResetForm>,
 ) -> Response {
     let token = form.reset_password_token.or(form.token).unwrap_or_default();
     let result = match reset_user(&state, &token).await {

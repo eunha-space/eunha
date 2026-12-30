@@ -15,7 +15,7 @@ async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, S
     )
     .unwrap();
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, outbox_url, followers_url, protocol, created_at, updated_at)
@@ -281,7 +281,7 @@ async fn test_an_undo_takes_back_only_the_senders_follow() {
             &mallory_key,
             &json!({
                 "@context": "https://www.w3.org/ns/activitystreams",
-                "id": format!("{mallory}#undo/{}", eunha::snowflake::next_id()),
+                "id": format!("{mallory}#undo/{}", eunha::db::snowflake::next_id()),
                 "type": "Undo",
                 "actor": mallory,
                 "object": object,
@@ -309,7 +309,7 @@ async fn test_a_delete_removes_only_the_senders_status() {
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
            VALUES ($1, $2, 'mine', '', 0, $3, $3, false, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(victim_id)
     .bind(status)
     .execute(&ctx.db)
@@ -535,7 +535,7 @@ async fn test_a_vote_counts_only_on_a_local_poll() {
     let (_, remy, key) = seed_remote(&ctx, "remy", "remote.invalid").await;
     let (victim_id, victim, _) = seed_remote(&ctx, "vic", "remote.invalid").await;
     let poll_status = format!("{victim}/statuses/70");
-    let status_id = eunha::snowflake::next_id();
+    let status_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
            VALUES ($1, $2, 'which?', '', 0, $3, $3, false, now(), now())"#,
@@ -588,7 +588,7 @@ async fn follow(ctx: &TestContext, follower: &str, followed: i64) {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(follower.parse::<i64>().unwrap())
     .bind(followed)
     .execute(&ctx.db)

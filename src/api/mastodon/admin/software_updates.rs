@@ -8,7 +8,7 @@
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     moderation::role::flag,
     monitoring::software_updates::{check_enabled, pending, SoftwareUpdate},
     state::AppState,

@@ -114,15 +114,18 @@ pub(crate) async fn delete_arrived_first(state: &AppState, actor: &str, uri: &st
 pub(crate) async fn acquire_create_lock(
     state: &AppState,
     uri: &str,
-) -> Option<crate::redis_lock::RedisLock> {
+) -> Option<crate::redis::lock::RedisLock> {
     if uri.is_empty() {
         return None;
     }
     let name = format!("create:{uri}");
     for attempt in 0..40 {
-        if let Some(lock) =
-            crate::redis_lock::try_acquire_lockable(state, &name, crate::redis_lock::DEFAULT_TTL_MS)
-                .await
+        if let Some(lock) = crate::redis::lock::try_acquire_lockable(
+            state,
+            &name,
+            crate::redis::lock::DEFAULT_TTL_MS,
+        )
+        .await
         {
             return Some(lock);
         }
@@ -139,12 +142,12 @@ pub(crate) async fn acquire_create_lock(
 pub(crate) async fn acquire_lockable_or_retry(
     state: &AppState,
     lock_name: &str,
-) -> AppResult<crate::redis_lock::RedisLock> {
+) -> AppResult<crate::redis::lock::RedisLock> {
     for attempt in 0..40 {
-        if let Some(lock) = crate::redis_lock::try_acquire_lockable(
+        if let Some(lock) = crate::redis::lock::try_acquire_lockable(
             state,
             lock_name,
-            crate::redis_lock::DEFAULT_TTL_MS,
+            crate::redis::lock::DEFAULT_TTL_MS,
         )
         .await
         {
@@ -763,7 +766,7 @@ async fn update_remote_poll(
         .execute(&state.db)
         .await?;
     } else {
-        let poll_id = crate::snowflake::next_id();
+        let poll_id = crate::db::snowflake::next_id();
         if let Some(inserted_poll_id) = sqlx::query_scalar!(
             r#"INSERT INTO polls
                  (id, status_id, account_id, options, cached_tallies, votes_count,

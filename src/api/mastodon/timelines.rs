@@ -15,7 +15,7 @@ use crate::{
         self,
         reach::{feed_reach, FeedKind},
     },
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{
@@ -30,11 +30,11 @@ use serde::Deserialize;
 pub struct PublicTimelineQuery {
     #[serde(flatten)]
     pub pagination: PaginationParams,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub local: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub remote: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub only_media: Option<bool>,
 }
 
@@ -219,13 +219,13 @@ pub async fn public_timeline(
 /// `HomeFeed`'s `options`: what `Feed#from_redis` then leaves out.
 #[derive(Debug, Default, Deserialize)]
 pub struct HomeFeedFilters {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     exclude_direct: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     exclude_reblogs: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     exclude_quotes: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     exclude_replies: Option<bool>,
 }
 
@@ -432,11 +432,11 @@ pub async fn list_timeline(
 pub struct TagTimelineQuery {
     #[serde(flatten)]
     pub pagination: PaginationParams,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub local: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub remote: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub only_media: Option<bool>,
 }
 

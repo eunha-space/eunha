@@ -4,7 +4,7 @@
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };
 use axum::{
@@ -145,15 +145,18 @@ const COMMENT_SIZE_LIMIT: usize = 420;
 /// A form, a JSON body or the query string, as Mastodon's params would be.
 #[derive(Debug, Deserialize, Default)]
 pub struct CreateInviteRequest {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_i32")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_i32")]
     pub max_uses: Option<i32>,
     /// Seconds from now until expiry; None = never expires.
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub expires_in: Option<i64>,
     /// Auto-follow the inviter when the new account is created.
-    #[serde(default, deserialize_with = "crate::extractors::rails::bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::bool")]
     pub autofollow: bool,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub comment: Option<String>,
 }
 
@@ -161,7 +164,7 @@ pub async fn create_invite(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(req): crate::extractors::Params<CreateInviteRequest>,
+    crate::http::extractors::Params(req): crate::http::extractors::Params<CreateInviteRequest>,
 ) -> AppResult<Json<InviteResponse>> {
     auth.require_scope("write:accounts")?;
     require_invite_users(&state, auth.account_id).await?;

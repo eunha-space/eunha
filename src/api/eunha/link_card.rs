@@ -11,9 +11,9 @@ use crate::{
     api::eunha::two_factor::signed_in,
     entities::types::PreviewCard,
     error::AppResult,
-    extractors::Params,
-    middleware::AuthenticatedUser,
-    rate_limit::{self, LINK_CARDS},
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
+    http::rate_limit::{self, LINK_CARDS},
     state::AppState,
 };
 

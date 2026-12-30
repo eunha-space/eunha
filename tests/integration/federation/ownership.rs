@@ -13,7 +13,7 @@ async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, S
     )
     .unwrap();
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4, $4, $5, $4 || '/inbox', $4 || '/outbox', 1, now(), now())"#,
@@ -91,7 +91,7 @@ async fn test_a_status_is_edited_only_by_its_author() {
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
            VALUES ($1, $2, 'what victim said', '', 0, $3, $3, false, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(victim_id)
     .bind(&status)
     .execute(&ctx.db)

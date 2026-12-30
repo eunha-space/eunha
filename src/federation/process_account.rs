@@ -348,11 +348,14 @@ fn split_acct(acct: &str) -> (String, String) {
 
 /// `with_redis_lock`, as eunha takes its locks: retried briefly, then done
 /// without, rather than holding up the inbox.
-async fn acquire_lock(state: &AppState, name: &str) -> Option<crate::redis_lock::RedisLock> {
+async fn acquire_lock(state: &AppState, name: &str) -> Option<crate::redis::lock::RedisLock> {
     for attempt in 0..40 {
-        if let Some(lock) =
-            crate::redis_lock::try_acquire_lockable(state, name, crate::redis_lock::DEFAULT_TTL_MS)
-                .await
+        if let Some(lock) = crate::redis::lock::try_acquire_lockable(
+            state,
+            name,
+            crate::redis::lock::DEFAULT_TTL_MS,
+        )
+        .await
         {
             return Some(lock);
         }
@@ -1508,7 +1511,7 @@ async fn create_account(state: &AppState, username: &str, domain: &str, uri: &st
         r#"INSERT INTO accounts (id, username, domain, uri, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, now(), now())
            RETURNING id"#,
-        crate::snowflake::next_id(),
+        crate::db::snowflake::next_id(),
         username,
         domain,
         uri,

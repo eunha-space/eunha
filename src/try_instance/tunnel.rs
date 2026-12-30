@@ -42,7 +42,7 @@ const SERVICES: &[Service] = &[
 fn discover(service: &Service, output: &str) -> Option<String> {
     let pattern = regex::Regex::new(service.pattern).ok()?;
     let found = pattern.find(output)?.as_str().trim().trim_end_matches('/');
-    super::try_instance::origin(found).ok()
+    super::origin(found).ok()
 }
 
 pub async fn open(dir: &Path, port: u16, selected: Option<&str>) -> Result<(String, Child)> {

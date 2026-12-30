@@ -14,7 +14,7 @@ use crate::{
         types::{NotificationPagination, NotificationRequest},
     },
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     push::requests::{accept_request, dismiss_request, unfilter_jobs_key},
     state::AppState,
 };
@@ -190,7 +190,7 @@ pub async fn dismiss_notification_request(
 #[derive(Debug, Deserialize)]
 pub struct BulkRequestsForm {
     #[serde(default)]
-    pub id: crate::extractors::FlexIds,
+    pub id: crate::http::extractors::FlexIds,
 }
 
 /// `set_requests`: the caller's requests among the `id[]` given.
@@ -214,7 +214,7 @@ pub(crate) async fn bulk_senders(
 pub async fn accept_all_notification_requests(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<BulkRequestsForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<BulkRequestsForm>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:notifications")?;
     for from in bulk_senders(&state, auth.account_id, &form.id.0).await? {
@@ -229,7 +229,7 @@ pub async fn accept_all_notification_requests(
 pub async fn dismiss_all_notification_requests(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<BulkRequestsForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<BulkRequestsForm>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:notifications")?;
     for from in bulk_senders(&state, auth.account_id, &form.id.0).await? {

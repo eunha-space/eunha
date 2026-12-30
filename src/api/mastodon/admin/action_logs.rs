@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     entities::types::Account as ApiAccount,
     error::{AppError, AppResult},
-    extractors::{FlexId, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexId, Params},
+    http::middleware::AuthenticatedUser,
     moderation::role::flag,
     state::AppState,
 };

@@ -19,8 +19,8 @@ use super::{perm, require_permission};
 use crate::{
     entities::convert::mastodon_date,
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     moderation::action_log,
     site::{terms_of_service as tos, terms_of_service::TermsOfService},
     state::AppState,
@@ -52,8 +52,8 @@ fn entity(t: &TermsOfService) -> AdminTermsOfService {
         published_at: t.published_at.map(mastodon_date),
         notification_sent_at: t.notification_sent_at.map(mastodon_date),
         effective: t.effective(),
-        text_html: crate::markdown::render(&t.text),
-        changelog_html: crate::markdown::render(&t.changelog),
+        text_html: crate::formatter::markdown::render(&t.text),
+        changelog_html: crate::formatter::markdown::render(&t.changelog),
     }
 }
 

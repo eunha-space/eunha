@@ -27,7 +27,7 @@ async fn test_delivered_activities_carry_a_verifiable_proof() {
         .await
         .unwrap();
 
-    let remote_id = eunha::snowflake::next_id();
+    let remote_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'nina', 'remote.invalid', 'Nina', '', $2, $2, '', $2 || '/inbox', $2 || '/outbox', 1, now(), now())"#,
@@ -41,7 +41,7 @@ async fn test_delivered_activities_carry_a_verifiable_proof() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(remote_id)
     .bind(alice_id)
     .execute(&ctx.db)
@@ -154,7 +154,7 @@ async fn test_proofs_are_not_attached_unless_asked_for() {
         .await
         .unwrap();
 
-    let remote_id = eunha::snowflake::next_id();
+    let remote_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'olive', 'remote.invalid', 'Olive', '', $2, $2, '', $2 || '/inbox', $2 || '/outbox', 1, now(), now())"#,
@@ -168,7 +168,7 @@ async fn test_proofs_are_not_attached_unless_asked_for() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(remote_id)
     .bind(alice_id)
     .execute(&ctx.db)

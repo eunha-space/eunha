@@ -20,8 +20,8 @@ use super::{perm, require_permission, PageParams};
 use crate::{
     db::models::ip_severity,
     error::{AppError, AppResult},
-    extractors::{FlexBool, FlexId, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, FlexId, Params},
+    http::middleware::AuthenticatedUser,
     moderation::action_log::{self, Target},
     state::AppState,
 };
@@ -173,7 +173,7 @@ fn parse_ip(s: Option<&str>) -> AppResult<String> {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| AppError::Unprocessable("Validation failed: Ip can't be blank".into()))?;
-    crate::remote_ip::Cidr::parse(s)
+    crate::http::remote_ip::Cidr::parse(s)
         .map(|c| format!("{}/{}", c.addr, c.prefix))
         .ok_or_else(|| AppError::Unprocessable("Validation failed: Ip is invalid".into()))
 }

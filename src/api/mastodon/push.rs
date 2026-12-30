@@ -11,8 +11,8 @@ use serde_json::{Map, Value};
 
 use crate::{
     error::{AppError, AppResult},
-    extractors::NestedParams,
-    middleware::AuthenticatedUser,
+    http::extractors::NestedParams,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 
@@ -188,10 +188,10 @@ pub async fn create_subscription(
     let p256dh = subscription.p256dh.unwrap_or_default();
     let key_auth = subscription.auth.unwrap_or_default();
 
-    let lock = crate::redis_lock::try_acquire_lockable(
+    let lock = crate::redis::lock::try_acquire_lockable(
         &state,
         &format!("push_subscription:{user_id}"),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await
     .ok_or_else(|| {

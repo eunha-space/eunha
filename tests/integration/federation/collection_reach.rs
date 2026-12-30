@@ -22,7 +22,7 @@ struct Around {
 
 async fn remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, String) {
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, inbox_url,
                                  outbox_url, protocol, discoverable, feature_approval_policy,

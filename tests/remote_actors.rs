@@ -730,7 +730,7 @@ async fn test_a_confirmed_rename_takes_the_handle() {
     assert_eq!(username, "eve-old");
 
     // Someone else holds `eve` here.
-    let squatter = eunha::snowflake::next_id();
+    let squatter = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO accounts (id, username, domain, uri, protocol, created_at, updated_at)
          VALUES ($1, 'eve', $2, 'https://elsewhere.invalid/eve', 1, now(), now())",
@@ -951,7 +951,7 @@ async fn test_an_account_without_a_feature_policy_is_refreshed_when_its_server_h
         "INSERT INTO accounts (id, username, domain, uri, feature_approval_policy, protocol, created_at, updated_at)
          VALUES ($1, 'frank', $2, $3, 65536, 1, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(&server.host)
     .bind(format!("{}/users/frank", server.base))
     .execute(&ctx.db)

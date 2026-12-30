@@ -266,7 +266,7 @@ async fn insert_local_account(
     public_key: &str,
 ) -> Result<i64> {
     let url = format!("https://{domain}/@{username}");
-    let new_account_id = crate::snowflake::next_id();
+    let new_account_id = crate::db::snowflake::next_id();
     // New local accounts use Mastodon's default `numeric_ap_id` scheme: the
     // ActivityPub actor is served at /ap/users/{id}. Build the canonical URI
     // (and its inbox/outbox) from the new account id.
@@ -1470,7 +1470,7 @@ pub async fn move_followers(
                 .await?;
             }
             let activity = crate::federation::activity::move_actor(
-                &format!("{old}#moves/{}", crate::snowflake::next_id()),
+                &format!("{old}#moves/{}", crate::db::snowflake::next_id()),
                 &old,
                 &old,
                 &new,

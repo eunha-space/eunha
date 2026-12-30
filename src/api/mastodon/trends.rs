@@ -12,8 +12,8 @@ use serde::Deserialize;
 use crate::{
     entities::types::{Status, Tag},
     error::AppResult,
-    extractors::RubyInt,
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::extractors::RubyInt,
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };
 
@@ -150,7 +150,9 @@ pub(crate) async fn tags_query(
     .bind(offset)
     .bind(staff)
     .bind(languages)
-    .bind(crate::snowflake::id_at(chrono::Utc::now() - LOCAL_TAG_USE))
+    .bind(crate::db::snowflake::id_at(
+        chrono::Utc::now() - LOCAL_TAG_USE,
+    ))
     .fetch_all(&state.db)
     .await?;
 
@@ -213,7 +215,7 @@ pub(crate) async fn tags_query(
 pub async fn trending_statuses(
     state: AppState,
     Query(params): Query<TrendParams>,
-    auth: Option<Extension<crate::middleware::AuthenticatedUser>>,
+    auth: Option<Extension<crate::http::middleware::AuthenticatedUser>>,
     req_headers: axum::http::HeaderMap,
     uri: axum::http::Uri,
 ) -> AppResult<(axum::http::HeaderMap, Json<Vec<Status>>)> {

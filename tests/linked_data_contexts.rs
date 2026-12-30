@@ -74,7 +74,7 @@ async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (String
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4, $4, $5, $4 || '/inbox', $4 || '/outbox', 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(username)
     .bind(domain)
     .bind(&uri)
@@ -289,7 +289,7 @@ async fn test_a_relayed_reply_is_taken_on_its_signature_before_its_proof() {
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'bob', $2, 'bob', '', $3, $3, $4, $3 || '/inbox', $3 || '/outbox', 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(base.trim_start_matches("http://"))
     .bind(&bob)
     .bind(&bob_public_rsa)
@@ -307,7 +307,7 @@ async fn test_a_relayed_reply_is_taken_on_its_signature_before_its_proof() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          SELECT $1, id, $2, now(), now() FROM accounts WHERE uri = $3",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(alice_id)
     .bind(&nina)
     .execute(&ctx.db)

@@ -19,7 +19,7 @@ use crate::{
 /// The parameter that asks for it. Without it a response is Mastodon's.
 #[derive(Debug, Default, Deserialize)]
 pub struct WithAbove {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     with_above: Option<bool>,
 }
 

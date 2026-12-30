@@ -9,7 +9,7 @@
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };
 use axum::{
@@ -102,10 +102,10 @@ pub(super) async fn api_account(
 /// `limit` and the id bounds of `to_a_paginated_by_id`.
 #[derive(Debug, Deserialize)]
 pub struct PageParams {
-    pub limit: Option<crate::extractors::FlexId>,
-    pub max_id: Option<crate::extractors::FlexId>,
-    pub since_id: Option<crate::extractors::FlexId>,
-    pub min_id: Option<crate::extractors::FlexId>,
+    pub limit: Option<crate::http::extractors::FlexId>,
+    pub max_id: Option<crate::http::extractors::FlexId>,
+    pub since_id: Option<crate::http::extractors::FlexId>,
+    pub min_id: Option<crate::http::extractors::FlexId>,
 }
 
 impl PageParams {
@@ -353,11 +353,11 @@ fn admin_tag_url(domain: &str, name: &str) -> String {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateAdminTagForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub trendable: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub usable: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub listable: Option<bool>,
 }
 
@@ -480,7 +480,7 @@ pub async fn update_admin_tag(
     Extension(auth): Extension<AuthenticatedUser>,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     Path(id): Path<i64>,
-    crate::extractors::Params(form): crate::extractors::Params<UpdateAdminTagForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<UpdateAdminTagForm>,
 ) -> AppResult<Json<AdminTag>> {
     require_permission(&state, auth.account_id, perm::MANAGE_TAXONOMIES).await?;
     let policy = crate::tags::generic::Policy::load(&state).await;

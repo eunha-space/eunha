@@ -21,8 +21,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     entities::types::{Account as ApiAccount, Status},
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     moderation::{
         appeal,
         role::{self, authorize, flag, Role},

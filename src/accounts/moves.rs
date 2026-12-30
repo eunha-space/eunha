@@ -193,11 +193,17 @@ async fn challenge(
 /// What a migration, redirect or alias form submits.
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct MoveForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::string")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::string")]
     pub acct: String,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub current_password: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub current_username: Option<String>,
 }
 
@@ -230,10 +236,10 @@ pub async fn create_migration(
     )
     .await?;
 
-    let lock = crate::redis_lock::try_acquire_lockable(
+    let lock = crate::redis::lock::try_acquire_lockable(
         state,
         &format!("account_migration:{account_id}"),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await
     .ok_or_else(|| {

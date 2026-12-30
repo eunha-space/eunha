@@ -420,9 +420,10 @@ async fn test_removal_takes_lockables_distribute_key() {
         .await;
     let id: i64 = status["id"].as_str().unwrap().parse().unwrap();
 
-    let held = eunha::redis_lock::try_acquire(&ctx.state, &format!("lock:distribute:{id}"), 60_000)
-        .await
-        .expect("the lock is free");
+    let held =
+        eunha::redis::lock::try_acquire(&ctx.state, &format!("lock:distribute:{id}"), 60_000)
+            .await
+            .expect("the lock is free");
     let removed =
         eunha::statuses::remove::call(&ctx.state, id, eunha::statuses::remove::Options::default())
             .await;

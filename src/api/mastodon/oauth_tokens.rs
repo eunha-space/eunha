@@ -14,7 +14,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::{error::AppResult, extractors::Params, state::AppState};
+use crate::{error::AppResult, http::extractors::Params, state::AppState};
 
 /// A row of `oauth_access_tokens`, with its application's uid.
 struct AccessToken {
@@ -86,15 +86,15 @@ fn now() -> chrono::NaiveDateTime {
 /// the `Authorization` header, then the `access_token` and `bearer_token`
 /// parameters, and none when more than one of them carries one.
 fn bearer(headers: &HeaderMap, params: &TokenParams) -> Option<String> {
-    crate::middleware::doorkeeper_token(
+    crate::http::middleware::doorkeeper_token(
         headers
             .get(header::AUTHORIZATION)
             .and_then(|v| v.to_str().ok()),
-        &crate::middleware::TokenParams {
+        &crate::http::middleware::TokenParams {
             access_token: params.access_token.clone(),
             bearer_token: params.bearer_token.clone(),
         },
-        &crate::middleware::TokenParams::default(),
+        &crate::http::middleware::TokenParams::default(),
     )
 }
 

@@ -15,8 +15,8 @@ use serde_json::{json, Value};
 use crate::{
     api::eunha::{chats::unread_chats, two_factor::signed_in},
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

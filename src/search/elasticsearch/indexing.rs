@@ -127,7 +127,7 @@ pub async fn drain(state: &AppState) -> anyhow::Result<()> {
         return Ok(());
     }
     let Some(_lock) =
-        crate::redis_lock::try_acquire(state, "search:indexing_scheduler", LOCK_TTL_MS).await
+        crate::redis::lock::try_acquire(state, "search:indexing_scheduler", LOCK_TTL_MS).await
     else {
         return Ok(());
     };

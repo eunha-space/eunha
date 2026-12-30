@@ -60,7 +60,7 @@ use crate::{
         types::{Notification, PaginationParams},
     },
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{
@@ -473,7 +473,7 @@ async fn notification_statuses(
 
 #[derive(Debug, Deserialize)]
 pub struct UnreadCountParams {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub limit: Option<i64>,
 }
 
@@ -568,7 +568,7 @@ fn parse_notif_filters(
     let include_filtered = pairs
         .iter()
         .find(|(k, _)| k == "include_filtered")
-        .map(|(_, v)| crate::extractors::rails::truthy(v))
+        .map(|(_, v)| crate::http::extractors::rails::truthy(v))
         .unwrap_or(false);
 
     (types, exclude_types, account_id, include_filtered)

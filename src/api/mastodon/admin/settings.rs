@@ -18,8 +18,8 @@ use serde_yaml::Value as Yaml;
 
 use crate::{
     error::{AppError, AppResult},
-    extractors::{Part, Parts},
-    middleware::AuthenticatedUser,
+    http::extractors::{Part, Parts},
+    http::middleware::AuthenticatedUser,
     moderation::role::flag,
     settings::{focal_point, hex_colour, Snapshot},
     site::uploads,

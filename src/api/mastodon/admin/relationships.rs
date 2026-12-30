@@ -15,8 +15,8 @@ use serde::Deserialize;
 use crate::{
     db::models,
     error::{AppError, AppResult},
-    extractors::{FlexId, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexId, Params},
+    http::middleware::AuthenticatedUser,
     moderation::role::flag,
     state::AppState,
 };

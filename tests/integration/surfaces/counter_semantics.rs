@@ -179,7 +179,7 @@ async fn test_a_federated_reply_is_counted() {
               inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'mallory', $2, 'mallory', '', $3::text, $3::text, 'remote-key',
                    $3::text||'/inbox', $3::text||'/outbox', 1, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         domain,
         actor_uri,
     )
@@ -259,7 +259,7 @@ async fn test_a_deleted_federated_reply_is_uncounted() {
               inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'mallory', $2, 'mallory', '', $3::text, $3::text, 'remote-key',
                    $3::text||'/inbox', $3::text||'/outbox', 1, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         domain,
         actor_uri,
     )
@@ -428,7 +428,7 @@ async fn test_a_federated_status_counts_for_its_author() {
 
     let domain = "counters-author.invalid";
     let actor_uri = format!("https://{domain}/users/mallory");
-    let account_id = eunha::snowflake::next_id();
+    let account_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts
              (id, username, domain, display_name, note, url, uri, public_key,
@@ -448,7 +448,7 @@ async fn test_a_federated_status_counts_for_its_author() {
     sqlx::query!(
         r#"INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         ctx.alice_id.parse::<i64>().unwrap(),
         account_id,
     )
@@ -529,7 +529,7 @@ async fn test_a_federated_follow_counts() {
               inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'eve', $2, 'eve', '', $3::text, $3::text, 'remote-key',
                    $3::text||'/inbox', $3::text||'/outbox', 1, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         domain,
         actor_uri,
     )
@@ -651,7 +651,7 @@ async fn test_a_federated_boost_counts_for_the_booster() {
 
     let domain = "counters-boost.invalid";
     let actor_uri = format!("https://{domain}/users/booster");
-    let booster_id = eunha::snowflake::next_id();
+    let booster_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts
              (id, username, domain, display_name, note, url, uri, public_key,
@@ -747,7 +747,7 @@ async fn test_a_scheduled_direct_message_is_not_counted() {
 
     // A public one first, so the test proves the publisher ran at all: without
     // this, a path that silently did nothing would pass the assertion below.
-    let public_id = eunha::snowflake::next_id();
+    let public_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO scheduled_statuses (id, account_id, scheduled_at, params)
            VALUES ($1, $2, now() - interval '1 minute', $3)"#,
@@ -769,7 +769,7 @@ async fn test_a_scheduled_direct_message_is_not_counted() {
     let before = statuses_count(&ctx, &ctx.alice_id).await;
 
     // A schedule due in the past, so draining publishes it immediately.
-    let scheduled_id = eunha::snowflake::next_id();
+    let scheduled_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO scheduled_statuses (id, account_id, scheduled_at, params)
            VALUES ($1, $2, now() - interval '1 minute', $3)"#,
@@ -816,7 +816,7 @@ async fn test_a_federated_boost_takes_the_announce_lock() {
     .unwrap();
     let domain = "announce-lock.invalid";
     let actor_uri = format!("https://{domain}/users/booster");
-    let booster_id = eunha::snowflake::next_id();
+    let booster_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts
              (id, username, domain, display_name, note, url, uri, public_key,
@@ -839,7 +839,7 @@ async fn test_a_federated_boost_takes_the_announce_lock() {
         "to": ["https://www.w3.org/ns/activitystreams#Public"],
     });
 
-    let held = eunha::redis_lock::try_acquire(
+    let held = eunha::redis::lock::try_acquire(
         &ctx.state,
         &format!("lock:announce:{original_uri}"),
         60_000,
@@ -871,7 +871,7 @@ async fn test_an_unrelated_boost_does_not_wait_for_the_announce_lock() {
     let ctx = TestContext::new("counters-announce-unrelated").await;
     let domain = "announce-unrelated.invalid";
     let actor_uri = format!("https://{domain}/users/booster");
-    let booster_id = eunha::snowflake::next_id();
+    let booster_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts
              (id, username, domain, display_name, note, url, uri, public_key,
@@ -897,7 +897,7 @@ async fn test_an_unrelated_boost_does_not_wait_for_the_announce_lock() {
     });
 
     let held =
-        eunha::redis_lock::try_acquire(&ctx.state, &format!("lock:announce:{object_uri}"), 60_000)
+        eunha::redis::lock::try_acquire(&ctx.state, &format!("lock:announce:{object_uri}"), 60_000)
             .await
             .unwrap();
     let started = std::time::Instant::now();

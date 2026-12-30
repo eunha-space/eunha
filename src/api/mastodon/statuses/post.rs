@@ -73,10 +73,10 @@ pub async fn post_status(
     let idempotency_key = idempotency_key.filter(|k| !k.trim().is_empty());
     let idempotency_lock = match idempotency_key.as_deref() {
         Some(ik) => {
-            let lock = crate::redis_lock::try_acquire_lockable(
+            let lock = crate::redis::lock::try_acquire_lockable(
                 &state,
                 &format!("idempotency:lock:status:{}:{ik}", account.id),
-                crate::redis_lock::DEFAULT_TTL_MS,
+                crate::redis::lock::DEFAULT_TTL_MS,
             )
             .await
             .ok_or_else(|| {
@@ -244,7 +244,7 @@ pub async fn post_status(
         return Ok((axum::http::StatusCode::OK, Json(resp)).into_response());
     }
 
-    let status_id = crate::snowflake::next_id();
+    let status_id = crate::db::snowflake::next_id();
     let status = match process_status(
         &state,
         Posting {
@@ -469,8 +469,8 @@ async fn extract_post_status_form(
     request: axum::extract::Request,
 ) -> Result<PostStatusForm, Box<axum::response::Response>> {
     use axum::response::IntoResponse;
-    let crate::extractors::NestedParams(params) =
-        crate::extractors::NestedParams::from_request(request, &())
+    let crate::http::extractors::NestedParams(params) =
+        crate::http::extractors::NestedParams::from_request(request, &())
             .await
             .map_err(Box::new)?;
     serde_json::from_value(params)

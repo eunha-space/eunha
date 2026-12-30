@@ -26,7 +26,7 @@ impl Search {
         let prefix = format!(
             "eunhatest_{}_{}",
             label.replace('-', "_"),
-            eunha::snowflake::next_id()
+            eunha::db::snowflake::next_id()
         );
         let host = format!(
             "{}://{}",

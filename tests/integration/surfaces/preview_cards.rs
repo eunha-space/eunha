@@ -412,7 +412,7 @@ async fn test_no_card_without_a_title_or_for_media() {
 
     let alice: i64 = ctx.alice_id.parse().unwrap();
     // Attached as `PostStatusService` attaches it, in the status's order.
-    let media_id = eunha::snowflake::next_id();
+    let media_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         "INSERT INTO media_attachments (id, account_id, status_id, type, created_at, updated_at)
          VALUES ($1, $2, $3, 0, now(), now())",

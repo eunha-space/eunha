@@ -133,12 +133,15 @@ async fn load_account(state: &AppState, id: i64) -> Result<Option<Account>> {
 /// holds it, so that a queued removal is retried. It waits a moment first,
 /// as a removal from a request or an inbox should not fail on a brief
 /// overlap.
-async fn lock(state: &AppState, status_id: i64) -> Result<crate::redis_lock::RedisLock> {
+async fn lock(state: &AppState, status_id: i64) -> Result<crate::redis::lock::RedisLock> {
     let name = format!("distribute:{status_id}");
     for attempt in 0..40 {
-        if let Some(lock) =
-            crate::redis_lock::try_acquire_lockable(state, &name, crate::redis_lock::DEFAULT_TTL_MS)
-                .await
+        if let Some(lock) = crate::redis::lock::try_acquire_lockable(
+            state,
+            &name,
+            crate::redis::lock::DEFAULT_TTL_MS,
+        )
+        .await
         {
             return Ok(lock);
         }

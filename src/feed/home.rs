@@ -5,7 +5,7 @@
 //! (`User::ACTIVE_DURATION`, seven days): the fan-out skips everyone else, and
 //! the daily vacuum (`Vacuum::FeedsVacuum`) removes their feeds. A user who
 //! comes back is noticed by `User#update_sign_in!`
-//! ([`crate::middleware::update_sign_in`]), which `UserTrackingConcern` runs
+//! ([`crate::http::middleware::update_sign_in`]), which `UserTrackingConcern` runs
 //! at most once a day per user; when the sign-in before was longer ago than
 //! the active duration, `User#regenerate_feed!` marks the feed regenerating
 //! and queues `RegenerationWorker` to rebuild it and the user's lists.

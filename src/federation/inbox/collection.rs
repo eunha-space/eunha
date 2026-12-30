@@ -142,7 +142,7 @@ async fn add_featured(state: &AppState, activity: &Value, sender: &Sender) -> Ap
     sqlx::query!(
         r#"INSERT INTO status_pins (id, account_id, status_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now()) ON CONFLICT DO NOTHING"#,
-        crate::snowflake::next_id(),
+        crate::db::snowflake::next_id(),
         sender.id,
         status_id,
     )

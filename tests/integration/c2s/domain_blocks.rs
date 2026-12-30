@@ -100,7 +100,7 @@ async fn test_domain_block_clears_notifications_and_requests() {
     let alice_id: i64 = ctx.alice_id.parse().unwrap();
 
     // A remote account on evil.example.
-    let carol_id = eunha::snowflake::next_id();
+    let carol_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts
              (id, username, display_name, note, domain, url, uri, public_key,
@@ -116,7 +116,7 @@ async fn test_domain_block_clears_notifications_and_requests() {
     sqlx::query!(
         r#"INSERT INTO notifications (id, activity_id, activity_type, account_id, from_account_id, "type", created_at, updated_at)
            VALUES ($1, $2, 'Follow', $3, $4, 'follow', now(), now())"#,
-        eunha::snowflake::next_id(), eunha::snowflake::next_id(), alice_id, carol_id,
+        eunha::db::snowflake::next_id(), eunha::db::snowflake::next_id(), alice_id, carol_id,
     ).execute(&ctx.db).await.unwrap();
     sqlx::query!(
         "INSERT INTO follow_requests (account_id, target_account_id, created_at, updated_at) VALUES ($1, $2, now(), now())",

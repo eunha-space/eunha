@@ -3,7 +3,7 @@
 //!
 //! Only Ruby's behaviour goes here. What Rails adds (`params` casts, `blank?`,
 //! `squish`) stays where it is used, the casts in
-//! [`crate::extractors::rails`].
+//! [`crate::http::extractors::rails`].
 //!
 //! Mastodon: none
 

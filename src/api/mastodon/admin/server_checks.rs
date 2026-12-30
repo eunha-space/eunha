@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     moderation::role::{self, flag},
     monitoring::server_checks::{self, severity, status, Check},
     state::AppState,

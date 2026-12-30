@@ -13,7 +13,7 @@ async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, S
     )
     .unwrap();
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, followers_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4, $4, $5, $4 || '/inbox', $4 || '/outbox', $4 || '/followers', 1, now(), now())"#,
@@ -44,7 +44,7 @@ async fn follow(ctx: &TestContext, follower: i64, followed: i64) {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(follower)
     .bind(followed)
     .execute(&ctx.db)
@@ -449,7 +449,7 @@ async fn test_profiles_are_updated_in_batch_with_their_avatar() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(nina_id)
     .bind(alice_id)
     .execute(&ctx.db)
@@ -544,7 +544,7 @@ async fn test_followers_are_moved_from_a_previous_domain() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(nina_id)
     .bind(alice_id)
     .execute(&ctx.db)
@@ -558,7 +558,7 @@ async fn test_followers_are_moved_from_a_previous_domain() {
         "INSERT INTO follows (id, account_id, target_account_id, uri, created_at, updated_at)
          VALUES ($1, $2, $3, $4, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(alice_id)
     .bind(rob_id)
     .bind(format!("https://old-{}/users/alice#follows/1", ctx.domain))
@@ -693,7 +693,7 @@ async fn test_a_rename_moves_local_addresses_to_the_new_domain() {
         "INSERT INTO follows (id, account_id, target_account_id, uri, created_at, updated_at)
          VALUES ($1, $2, $3, $4, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(alice_id)
     .bind(rob_id)
     .bind(format!("https://{}/users/alice#follows/1", ctx.domain))

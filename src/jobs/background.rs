@@ -709,7 +709,7 @@ pub async fn mark_in_use(
 ) -> axum::response::Response {
     let member = req
         .extensions()
-        .get::<crate::middleware::AuthenticatedUser>()
+        .get::<crate::http::middleware::AuthenticatedUser>()
         .is_some();
     if member {
         state.queues.mark_in_use();
@@ -1189,7 +1189,7 @@ async fn publish_one(
         .unwrap_or(0);
     let application_id = id("application_id");
 
-    let status_id = crate::snowflake::next_id();
+    let status_id = crate::db::snowflake::next_id();
     let posted = crate::statuses::post::process_status(
         state,
         crate::statuses::post::Posting {

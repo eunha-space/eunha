@@ -20,7 +20,7 @@ pub struct AppState {
     /// Non-evicting coordination state. This is the same manager as `redis`
     /// unless an operator configures a separate endpoint.
     pub redis_coordination: redis::aio::ConnectionManager,
-    pub redis_keys: crate::redis_keys::RedisKeyspace,
+    pub redis_keys: crate::redis::keys::RedisKeyspace,
     pub config: Arc<Config>,
     pub instance: Arc<InstanceConfig>,
     pub http: reqwest::Client,
@@ -139,7 +139,7 @@ impl AppState {
         ));
         let email = EmailSender::new(config.smtp.as_ref())?;
 
-        let redis_keys = crate::redis_keys::RedisKeyspace::new(&config.redis_key_prefix)?;
+        let redis_keys = crate::redis::keys::RedisKeyspace::new(&config.redis_key_prefix)?;
         let redis_client = redis::Client::open(config.redis_url.as_str())?;
         let redis = redis::aio::ConnectionManager::new(redis_client.clone()).await?;
         let redis_coordination = if let Some(url) = config.redis_coordination_url.as_deref() {

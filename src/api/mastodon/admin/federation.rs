@@ -10,8 +10,8 @@ use crate::{
     crypto::sha256_hex,
     db::models::domain_severity,
     error::{AppError, AppResult},
-    extractors::{FlexBool, FlexId, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, FlexId, Params},
+    http::middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
         domain_block::{spawn_block, stricter_than, unallow_domain},

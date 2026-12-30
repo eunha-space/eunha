@@ -8,7 +8,7 @@ use crate::helpers::TestContext;
 
 /// An upload of alice's, not yet on a status, with the given description.
 async fn upload(ctx: &TestContext, description: &str) -> i64 {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO media_attachments (id, account_id, remote_url, type, description, created_at, updated_at)
          VALUES ($1, $2, $3, 0, $4, now(), now())",

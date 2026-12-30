@@ -22,7 +22,7 @@
 pub mod home;
 pub mod reach;
 
-use crate::redis_keys::RedisKeyspace;
+use crate::redis::keys::RedisKeyspace;
 use redis::{aio::ConnectionManager, AsyncCommands};
 use sqlx::PgPool;
 use std::collections::{HashMap, HashSet};

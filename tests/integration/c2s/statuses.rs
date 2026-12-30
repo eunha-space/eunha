@@ -1648,7 +1648,7 @@ async fn test_status_history_keeps_each_versions_descriptions() {
         .await;
     let id: i64 = status["id"].as_str().unwrap().parse().unwrap();
     let account_id: i64 = ctx.alice_id.parse().unwrap();
-    let media_id = eunha::snowflake::next_id();
+    let media_id = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO media_attachments (id, status_id, account_id, remote_url, type, description, created_at, updated_at)
          VALUES ($1, $2, $3, 'https://files.example/a.png', 0, 'described now', now(), now())",
@@ -3196,7 +3196,7 @@ async fn test_a_local_polls_notice_is_queued_for_its_end() {
 #[tokio::test]
 async fn test_a_remote_poll_is_noticed_to_its_local_voters() {
     let ctx = TestContext::new("poll-notice-remote").await;
-    let remy = eunha::snowflake::next_id();
+    let remy = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, uri, url, inbox_url,
                                  protocol, created_at, updated_at)
@@ -3209,7 +3209,7 @@ async fn test_a_remote_poll_is_noticed_to_its_local_voters() {
     .unwrap();
     let mut polls = Vec::new();
     for n in 0..2 {
-        let status_id = eunha::snowflake::next_id();
+        let status_id = eunha::db::snowflake::next_id();
         sqlx::query(
             r#"INSERT INTO statuses (id, account_id, text, uri, visibility, local, created_at, updated_at)
                VALUES ($1, $2, 'which?', $3, 0, false, now(), now())"#,
@@ -6114,7 +6114,7 @@ async fn test_post_status_idempotency_key() {
     let id1 = resp1["id"].as_str().expect("first response must have id");
 
     // `with_redis_lock` let go as its block ended, before the answer.
-    let free = eunha::redis_lock::try_acquire(
+    let free = eunha::redis::lock::try_acquire(
         &ctx.state,
         &format!("lock:idempotency:lock:status:{}:{key}", ctx.alice_id),
         1_000,
@@ -6221,10 +6221,10 @@ async fn test_scheduled_status_idempotency_key() {
 #[tokio::test]
 async fn test_idempotency_key_in_use_is_refused() {
     let ctx = TestContext::new("idempotency-locked").await;
-    let _held = eunha::redis_lock::try_acquire(
+    let _held = eunha::redis::lock::try_acquire(
         &ctx.state,
         &format!("lock:idempotency:lock:status:{}:busy-key", ctx.alice_id),
-        eunha::redis_lock::DEFAULT_TTL_MS,
+        eunha::redis::lock::DEFAULT_TTL_MS,
     )
     .await
     .expect("the lock");
@@ -7296,7 +7296,7 @@ async fn test_quote_of_private_forces_private_visibility() {
 /// open to quotes by anyone (`quote_approval_policy` public): its id.
 async fn remote_quotable_post(ctx: &TestContext, visibility: i32) -> i64 {
     let alice: i64 = ctx.alice_id.parse().unwrap();
-    let remy = eunha::snowflake::next_id();
+    let remy = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, uri, url, inbox_url,
                                  protocol, created_at, updated_at)
@@ -7307,7 +7307,7 @@ async fn remote_quotable_post(ctx: &TestContext, visibility: i32) -> i64 {
     .execute(&ctx.db)
     .await
     .unwrap();
-    let status_id = eunha::snowflake::next_id();
+    let status_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, text, uri, visibility, quote_approval_policy,
                                  local, created_at, updated_at)
@@ -7325,7 +7325,7 @@ async fn remote_quotable_post(ctx: &TestContext, visibility: i32) -> i64 {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(alice)
     .bind(remy)
     .execute(&ctx.db)

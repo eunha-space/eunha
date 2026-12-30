@@ -22,8 +22,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     api::mastodon::{admin, invites::generate_code},
     error::{AppError, AppResult},
-    extractors::{rails, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{rails, Params},
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

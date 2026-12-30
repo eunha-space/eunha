@@ -260,7 +260,7 @@ pub(crate) fn check_concurrency(concurrency: usize) -> anyhow::Result<()> {
 /// many went.
 pub(crate) async fn delete_matching(
     redis: &mut redis::aio::ConnectionManager,
-    keys: &crate::redis_keys::RedisKeyspace,
+    keys: &crate::redis::keys::RedisKeyspace,
     pattern: &str,
 ) -> anyhow::Result<u64> {
     let matched = scan(redis, keys, pattern).await?;
@@ -275,7 +275,7 @@ pub(crate) async fn delete_matching(
 /// The keys under the instance's prefix matching `pattern`, prefix and all.
 pub(crate) async fn scan(
     redis: &mut redis::aio::ConnectionManager,
-    keys: &crate::redis_keys::RedisKeyspace,
+    keys: &crate::redis::keys::RedisKeyspace,
     pattern: &str,
 ) -> anyhow::Result<Vec<String>> {
     let pattern = keys.key(pattern);

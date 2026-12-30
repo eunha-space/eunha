@@ -739,7 +739,7 @@ async fn test_a_domain_block_unmerges_only_through_the_follows_it_ends() {
     let alice: i64 = ctx.alice_id.parse().unwrap();
     let domain = format!("blocked-{}", ctx.domain);
     let actor_uri = format!("https://{domain}/users/stranger");
-    let stranger = eunha::snowflake::next_id();
+    let stranger = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts
              (id, username, domain, display_name, note, url, uri, public_key,
@@ -766,7 +766,7 @@ async fn test_a_domain_block_unmerges_only_through_the_follows_it_ends() {
 
     let mut posts = vec![];
     for n in 1..=2 {
-        let post = eunha::snowflake::next_id();
+        let post = eunha::db::snowflake::next_id();
         sqlx::query(
             r#"INSERT INTO statuses (id, account_id, text, visibility, uri, url, local, created_at, updated_at)
                VALUES ($1, $2, 'from elsewhere', 0, $3, $3, false, now(), now())"#,

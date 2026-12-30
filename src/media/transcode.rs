@@ -42,7 +42,7 @@ impl TempFile {
         Self(std::env::temp_dir().join(format!(
             "eunha-av-{}-{}.{ext}",
             std::process::id(),
-            crate::snowflake::next_id()
+            crate::db::snowflake::next_id()
         )))
     }
 

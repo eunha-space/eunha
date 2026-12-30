@@ -35,7 +35,7 @@ async fn test_votes_and_boosts_take_their_locks() {
     let poll_id = status["poll"]["id"].as_str().unwrap().to_owned();
     let status_id = status["id"].as_str().unwrap().to_owned();
 
-    let held = eunha::redis_lock::try_acquire(
+    let held = eunha::redis::lock::try_acquire(
         &ctx.state,
         &format!("lock:vote:{poll_id}:{}", ctx.bob_id),
         60_000,
@@ -56,7 +56,7 @@ async fn test_votes_and_boosts_take_their_locks() {
         .await;
     assert_eq!(voted.status(), StatusCode::OK);
 
-    let held = eunha::redis_lock::try_acquire(
+    let held = eunha::redis::lock::try_acquire(
         &ctx.state,
         &format!("lock:reblog:{}:{status_id}", ctx.bob_id),
         60_000,

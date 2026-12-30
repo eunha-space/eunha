@@ -21,8 +21,8 @@ use crate::{
     db::models::OauthApplication,
     entities::types::{AppCredentials, CredentialApplication},
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::ResolvedInstance,
+    http::extractors::Params,
+    http::middleware::ResolvedInstance,
     state::AppState,
 };
 
@@ -30,7 +30,7 @@ use crate::{
 
 pub async fn verify_app_credentials(
     state: AppState,
-    bearer: Option<Extension<crate::middleware::BearerToken>>,
+    bearer: Option<Extension<crate::http::middleware::BearerToken>>,
 ) -> AppResult<Json<AppCredentials>> {
     let token = bearer
         .as_ref()
@@ -1636,7 +1636,7 @@ struct MethodOverride {
 pub async fn authorize_submit(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
-    client_ip: Option<Extension<crate::remote_ip::ClientIp>>,
+    client_ip: Option<Extension<crate::http::remote_ip::ClientIp>>,
     headers: axum::http::HeaderMap,
     uri: axum::http::Uri,
     body: axum::body::Bytes,
@@ -1702,7 +1702,7 @@ pub async fn authorize_submit(
 async fn sign_in_to_authorize(
     state: AppState,
     instance: std::sync::Arc<crate::config::InstanceConfig>,
-    client_ip: Option<Extension<crate::remote_ip::ClientIp>>,
+    client_ip: Option<Extension<crate::http::remote_ip::ClientIp>>,
     headers: axum::http::HeaderMap,
     form: AuthorizeForm,
 ) -> Response {

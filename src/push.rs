@@ -718,7 +718,7 @@ async fn send_guarded(
 /// same expiry, so the window slides rather than being a fixed clock division.
 async fn notification_group_key(
     redis: &mut redis::aio::ConnectionManager,
-    redis_keys: &crate::redis_keys::RedisKeyspace,
+    redis_keys: &crate::redis::keys::RedisKeyspace,
     recipient_id: i64,
     notification_type: &str,
     status_id: Option<i64>,

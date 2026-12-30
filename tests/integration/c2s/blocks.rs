@@ -161,7 +161,7 @@ async fn test_blocking_takes_both_accounts_out_of_each_others_collections() {
     let (_, alice_in_bobs) = collection_featuring(&ctx, &ctx.bob_token, &ctx.alice_id).await;
 
     // Rob, on another server, features alice, with her consent.
-    let rob_id = eunha::snowflake::next_id();
+    let rob_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, uri, url, inbox_url,
                                  protocol, created_at, updated_at)

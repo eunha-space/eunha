@@ -94,7 +94,7 @@ pub async fn edit_status(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<EditStatusForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<EditStatusForm>,
 ) -> AppResult<Json<Status>> {
     auth.require_scope("write:statuses")?;
     let (status, account) = fetch_status_with_account(&state, id).await?;
@@ -290,7 +290,8 @@ pub async fn edit_status(
 
     // `rate_limit by: :account, family: :statuses` on the edit
     // `create_edit!` saves.
-    crate::rate_limit::record(&state, auth.account_id, crate::rate_limit::STATUSES).await?;
+    crate::http::rate_limit::record(&state, auth.account_id, crate::http::rate_limit::STATUSES)
+        .await?;
     let hashtags = extract_hashtags(&new_text);
     let mention_handles = extract_mention_handles(&new_text);
     let mut resolved = resolve_mention_accounts(&state, &mention_handles, &instance_domain).await;

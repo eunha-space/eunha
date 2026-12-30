@@ -9,7 +9,7 @@
 use crate::{
     entities::types::{Conversation, PaginationParams},
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
     statuses::direct_conversations::{
         build_conversation_response, push_to_streaming, render_conversations, ConvRow,

@@ -19,8 +19,8 @@ use crate::{
     db::lookup,
     entities::admin_accounts::AdminAccount,
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
         role::{self, authorize, flag, Role, EVERYONE_ROLE_ID},
@@ -285,7 +285,7 @@ pub struct ChangeUsernameForm {
     /// Check the name without changing anything: whether the account could
     /// be renamed to it.
     #[serde(default)]
-    pub dry_run: Option<crate::extractors::FlexBool>,
+    pub dry_run: Option<crate::http::extractors::FlexBool>,
 }
 
 /// Rename a local account, an eunha addition (`admin-account-renames` in
@@ -376,7 +376,7 @@ pub async fn change_user_username(
 
 #[derive(Debug, Deserialize)]
 pub struct TranslationGrantForm {
-    pub allowed: Option<crate::extractors::FlexBool>,
+    pub allowed: Option<crate::http::extractors::FlexBool>,
     /// When the grant ends; without one it lasts until taken back.
     #[serde(default)]
     pub expires_at: Option<String>,

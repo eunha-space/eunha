@@ -675,7 +675,7 @@ async fn test_deleting_media_removes_its_files() {
 async fn test_an_old_upload_keeps_its_preview() {
     let ctx = TestContext::new("media-legacy").await;
     let alice: i64 = ctx.alice_id.parse().unwrap();
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO media_attachments
            (id, account_id, type, file_file_name, file_content_type, thumbnail_file_name,

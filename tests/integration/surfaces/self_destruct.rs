@@ -20,7 +20,7 @@ async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> String 
                                  shared_inbox_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4, $4, $4 || '/inbox', $5, 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(username)
     .bind(domain)
     .bind(&uri)

@@ -428,7 +428,7 @@ async fn policies(
 /// `AccountsStatusesCleanupScheduler#perform`. It runs once at a time across
 /// the processes serving the instance, as its `until_executed` lock has it.
 pub async fn perform(state: &AppState) -> anyhow::Result<()> {
-    let Some(_lock) = crate::redis_lock::try_acquire(
+    let Some(_lock) = crate::redis::lock::try_acquire(
         state,
         "account_statuses_cleanup_scheduler:lock",
         LOCK_TTL_MS,

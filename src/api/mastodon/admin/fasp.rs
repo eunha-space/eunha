@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use crate::{
     error::{AppError, AppResult},
     fasp::{self, Capability, Provider},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     moderation::role::flag,
     state::AppState,
 };

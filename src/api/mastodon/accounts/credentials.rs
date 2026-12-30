@@ -149,7 +149,7 @@ enum UpdateEndpoint {
 async fn do_update_credentials(
     state: &AppState,
     auth: &AuthenticatedUser,
-    parts: Vec<(String, crate::extractors::Part)>,
+    parts: Vec<(String, crate::http::extractors::Part)>,
     endpoint: UpdateEndpoint,
 ) -> AppResult<Account> {
     let mut display_name: Option<String> = None;
@@ -791,7 +791,7 @@ async fn do_update_credentials(
 
 /// `ActiveModel::Type::Boolean#cast` of a form value; blank is nil.
 fn cast_bool(value: &str) -> Option<bool> {
-    crate::extractors::rails::cast_bool(&serde_json::Value::String(value.to_owned()))
+    crate::http::extractors::rails::cast_bool(&serde_json::Value::String(value.to_owned()))
 }
 
 /// `UpdateAccountService#process_hashtags`: the account's profile hashtags
@@ -834,10 +834,10 @@ async fn distribute_account_update(state: &AppState, domain: &str, account: &Acc
 pub async fn update_credentials(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    Extension(crate::middleware::ResolvedInstance(instance)): Extension<
-        crate::middleware::ResolvedInstance,
+    Extension(crate::http::middleware::ResolvedInstance(instance)): Extension<
+        crate::http::middleware::ResolvedInstance,
     >,
-    crate::extractors::Parts(parts): crate::extractors::Parts,
+    crate::http::extractors::Parts(parts): crate::http::extractors::Parts,
 ) -> AppResult<Json<ApiAccount>> {
     auth.require_scope("write:accounts")?;
     let account = do_update_credentials(&state, &auth, parts, UpdateEndpoint::Credentials).await?;
@@ -851,10 +851,10 @@ pub async fn update_credentials(
 pub async fn patch_profile(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    Extension(crate::middleware::ResolvedInstance(instance)): Extension<
-        crate::middleware::ResolvedInstance,
+    Extension(crate::http::middleware::ResolvedInstance(instance)): Extension<
+        crate::http::middleware::ResolvedInstance,
     >,
-    crate::extractors::Parts(parts): crate::extractors::Parts,
+    crate::http::extractors::Parts(parts): crate::http::extractors::Parts,
 ) -> AppResult<Json<crate::entities::types::Profile>> {
     auth.require_scope("write:accounts")?;
     let account = do_update_credentials(&state, &auth, parts, UpdateEndpoint::Profile).await?;
@@ -994,8 +994,8 @@ pub async fn get_preferences(
 pub async fn get_profile(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    Extension(crate::middleware::ResolvedInstance(instance)): Extension<
-        crate::middleware::ResolvedInstance,
+    Extension(crate::http::middleware::ResolvedInstance(instance)): Extension<
+        crate::http::middleware::ResolvedInstance,
     >,
 ) -> AppResult<Json<crate::entities::types::Profile>> {
     auth.require_scope("read:accounts")?;

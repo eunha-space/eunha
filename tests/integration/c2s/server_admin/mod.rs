@@ -493,7 +493,7 @@ async fn test_contact_account_may_be_remote() {
         "INSERT INTO accounts (id, username, domain, uri, protocol, created_at, updated_at)
          VALUES ($1, 'Staff', 'remote.example', 'https://remote.example/users/staff', 1, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .execute(&ctx.db)
     .await
     .unwrap();
@@ -769,7 +769,7 @@ async fn test_content_retention() {
                    'https://remote.invalid/users/far', 1, now(), now())
            RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .fetch_one(&ctx.db)
     .await
     .unwrap();
@@ -801,7 +801,7 @@ async fn test_content_retention() {
                    now() - interval '20 days', now() - interval '20 days')
            RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(remote)
     .bind(new_remote)
     .fetch_one(&ctx.db)

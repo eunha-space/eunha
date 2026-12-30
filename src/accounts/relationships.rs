@@ -244,7 +244,7 @@ pub async fn follow(
         }
     }
 
-    crate::rate_limit::record(state, source.id, crate::rate_limit::FOLLOWS).await?;
+    crate::http::rate_limit::record(state, source.id, crate::http::rate_limit::FOLLOWS).await?;
     let requester = source;
     // Remote account: always use follow_requests and send a Follow activity.
     if target.domain.is_some() {
@@ -406,7 +406,7 @@ pub async fn unfollow(
 ) -> AppResult<()> {
     let name = relationship_lock_name(follower_id, target_id);
     let Some(lock) =
-        crate::redis_lock::try_acquire(state, &name, crate::redis_lock::DEFAULT_TTL_MS).await
+        crate::redis::lock::try_acquire(state, &name, crate::redis::lock::DEFAULT_TTL_MS).await
     else {
         return Err(AppError::ServiceUnavailable(
             "There was a temporary problem serving your request, please try again".into(),
@@ -422,7 +422,7 @@ pub async fn unfollow(
 /// The key `UnfollowService` locks: `Lockable`'s `lock:` and
 /// `relationship:` with the two ids, smaller first.
 pub fn relationship_lock_name(a: i64, b: i64) -> String {
-    crate::redis_lock::lockable_key(&format!("relationship:{}:{}", a.min(b), a.max(b)))
+    crate::redis::lock::lockable_key(&format!("relationship:{}:{}", a.min(b), a.max(b)))
 }
 
 /// `unfollow! || undo_follow_request!`, under the lock.

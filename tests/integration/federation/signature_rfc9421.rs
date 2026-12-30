@@ -22,7 +22,7 @@ async fn test_inbound_rfc9421_activity_is_accepted() {
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'kim', 'remote.invalid', 'Kim', '', $2, $2, $3, $2 || '/inbox', $2 || '/outbox', 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(uri)
     .bind(&pub_pem)
     .execute(&ctx.db)
@@ -78,7 +78,7 @@ async fn test_inbound_rfc9421_rejects_a_swapped_body() {
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'lee', 'remote.invalid', 'Lee', '', $2, $2, $3, $2 || '/inbox', $2 || '/outbox', 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(uri)
     .bind(&pub_pem)
     .execute(&ctx.db)
@@ -135,7 +135,7 @@ async fn test_a_stored_ed25519_key_verifies_without_a_fetch() {
     let (seed, public) = integrity::parse_ed25519_key(&pem).unwrap();
     let uri = "https://remote.invalid/users/ed";
     let key_id = format!("{uri}#ed25519-key");
-    let account_id = eunha::snowflake::next_id();
+    let account_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'ed', 'remote.invalid', 'Ed', '', $2, $2, '', $2 || '/inbox', $2 || '/outbox', 1, now(), now())"#,
@@ -149,7 +149,7 @@ async fn test_a_stored_ed25519_key_verifies_without_a_fetch() {
         "INSERT INTO keypairs (id, account_id, uri, type, public_key, created_at, updated_at)
          VALUES ($1, $2, $3, 1, $4, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(account_id)
     .bind(&key_id)
     .bind(eunha::fasp::keys::public_key_to_pem(&public))

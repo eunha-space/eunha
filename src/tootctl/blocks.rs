@@ -10,7 +10,7 @@ use anyhow::bail;
 
 use super::console::Console;
 use crate::db::models::ip_severity;
-use crate::remote_ip::Cidr;
+use crate::http::remote_ip::Cidr;
 use crate::state::AppState;
 
 /// `tootctl ip_blocks`.

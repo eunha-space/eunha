@@ -861,7 +861,7 @@ async fn test_remote_posts_on_public_streams() {
            VALUES ($1, 'eve', $2, 'eve', '', $3, $3, 'remote-key',
                    $3 || '/inbox', $3 || '/outbox', 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(domain)
     .bind(&actor)
     .execute(&ctx.db)
@@ -872,7 +872,7 @@ async fn test_remote_posts_on_public_streams() {
         r#"INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
            SELECT $1, $2, id, now(), now() FROM accounts WHERE uri = $3"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(ctx.bob_id.parse::<i64>().unwrap())
     .bind(&actor)
     .execute(&ctx.db)

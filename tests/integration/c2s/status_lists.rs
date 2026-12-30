@@ -145,7 +145,7 @@ async fn notifications_and_requests_render_posts_whole() {
             created_at, updated_at)
          VALUES ($1, $2, $3, $4, 1, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(bob)
     .bind(alice)
     .bind(post)

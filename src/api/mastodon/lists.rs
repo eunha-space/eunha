@@ -20,9 +20,9 @@ use crate::{
         types::{Account, List},
     },
     error::{AppError, AppResult},
-    extractors::{rails, Params},
     feed,
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::extractors::{rails, Params},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
 };
 

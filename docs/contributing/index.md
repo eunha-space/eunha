@@ -60,6 +60,9 @@ servers' activities, moderators and `tootctl` do the same things:
  -  *src/statuses/*, *src/accounts/*, *src/collections.rs*, *src/push/*: what
     happens to posts, accounts, collections and notifications.
  -  *src/federation/*: what is sent to other servers and what arrives from them.
+ -  *src/http/*: what a request passes before its handler, and how its
+    parameters are read.
+ -  *src/redis/*: the key prefix, and locks.
  -  *src/db/lookup.rs*: reading an account or a post by its id.
  -  *src/jobs/*: the queue, its workers and the timed tasks.
  -  *src/ruby.rs*: what Ruby's own methods, such as `String#to_i`, make of a
@@ -83,7 +86,7 @@ form names nest as Rack nests them, so `poll[options][]` is an array under
 
 Take a handler's parameters with `Params<T>` (or `NestedParams` for the raw
 hash, or `Parts` for a body that may carry files) from
-*src/extractors.rs*, never with axum's `Json` or `Form`, which
+*src/http/extractors.rs*, never with axum's `Json` or `Form`, which
 refuse the other encodings. All three merge the query string the same way. A
 form gives every value as a string, so a field that is not one reads through
 the `rails` casts there: `opt_bool` casts as `ActiveModel::Type::Boolean` does

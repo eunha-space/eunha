@@ -426,7 +426,7 @@ async fn offer(ctx: &TestContext) -> i64 {
         "INSERT INTO user_roles (id, name, position, permissions, highlighted, created_at, updated_at)
          VALUES ($1, 'Newsletters', 10, $2, false, now(), now()) RETURNING id",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(MANAGE_EMAIL_SUBSCRIPTIONS)
     .fetch_one(&ctx.db)
     .await

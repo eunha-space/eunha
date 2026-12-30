@@ -11,7 +11,7 @@ const PUBLIC: &str = "https://www.w3.org/ns/activitystreams#Public";
 /// A remote account, with a shared inbox besides its own.
 async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, String) {
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, shared_inbox_url, outbox_url, protocol, created_at, updated_at)
@@ -49,7 +49,7 @@ async fn alice_numeric_with_a_follower(ctx: &TestContext) -> String {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(nina_id)
     .bind(alice_id)
     .execute(&ctx.db)
@@ -60,7 +60,7 @@ async fn alice_numeric_with_a_follower(ctx: &TestContext) -> String {
 
 /// A public post of rob's, on his server; its id here and its URI.
 async fn robs_post(ctx: &TestContext, rob_id: i64, rob: &str) -> (i64, String) {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     let uri = format!("{rob}/statuses/1");
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
@@ -237,7 +237,7 @@ async fn test_migration_036_names_local_boosts() {
         (bob_id, None),
         (alice_id, Some("https://elsewhere.invalid/kept")),
     ] {
-        let id = eunha::snowflake::next_id();
+        let id = eunha::db::snowflake::next_id();
         sqlx::query(
             "INSERT INTO statuses (id, account_id, text, visibility, reblog_of_id, local, uri,
                                    created_at, updated_at)
@@ -392,7 +392,7 @@ async fn test_an_ostatus_account_is_sent_nothing() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(rob_id)
     .bind(ctx.alice_id.parse::<i64>().unwrap())
     .execute(&ctx.db)

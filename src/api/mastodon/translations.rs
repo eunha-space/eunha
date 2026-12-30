@@ -21,9 +21,9 @@ use crate::{
         models::{vis, Status as DbStatus},
     },
     error::{AppError, AppResult},
-    extractors::Params,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     i18n::translation::{self, Source, TranslateError},
-    middleware::AuthenticatedUser,
     state::AppState,
 };
 

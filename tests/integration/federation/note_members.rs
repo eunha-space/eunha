@@ -8,7 +8,7 @@ use crate::helpers::TestContext;
 /// A remote account; its id and URI.
 async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> (i64, String) {
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, outbox_url, protocol, created_at, updated_at)
@@ -39,7 +39,7 @@ async fn alice_with_a_follower(ctx: &TestContext) {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(nina_id)
     .bind(alice_id)
     .execute(&ctx.db)
@@ -149,7 +149,7 @@ async fn test_in_reply_to_names_the_thread_as_mastodon_does() {
 
     // A remote post known by a `tag:` URI is named by its `url`.
     let (rob_id, rob) = seed_remote(&ctx, "rob", "rob.invalid").await;
-    let thread_id = eunha::snowflake::next_id();
+    let thread_id = eunha::db::snowflake::next_id();
     let thread_url = format!("{rob}/posts/1");
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)

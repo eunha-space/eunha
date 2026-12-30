@@ -203,7 +203,7 @@ pub async fn from_activity(
                DO UPDATE SET image_remote_url = EXCLUDED.image_remote_url, updated_at = now()
                RETURNING id"#,
         )
-        .bind(crate::snowflake::next_id())
+        .bind(crate::db::snowflake::next_id())
         .bind(bare)
         .bind(domain)
         .bind(url)

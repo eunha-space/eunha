@@ -20,7 +20,7 @@ async fn save(ctx: &TestContext, body: Value) -> Value {
 
 /// An upload of `account`'s that no post has taken, `days` old.
 async fn upload(ctx: &TestContext, account: &str, days: i32) -> i64 {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO media_attachments (id, account_id, type, created_at, updated_at)
          VALUES ($1, $2, 0, now() - make_interval(days => $3), now())",

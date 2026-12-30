@@ -10,8 +10,8 @@ use crate::{
     db::{lookup, models::report_category},
     entities::admin_reports::{build, find, AdminReport, ReportRow},
     error::{AppError, AppResult},
-    extractors::{FlexBool, FlexId, FlexIds, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, FlexId, FlexIds, Params},
+    http::middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
         role::flag,

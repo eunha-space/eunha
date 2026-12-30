@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::{
     error::AppResult,
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     moderation::role::{self, flag},
     state::AppState,
 };

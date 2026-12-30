@@ -18,7 +18,7 @@ use crate::{
         mastodon::oauth::{application_errors, find_or_create_token, generate_token, scope_set},
     },
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

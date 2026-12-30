@@ -21,8 +21,8 @@ use crate::{
     },
     entities::types::{Status, StatusEdit},
     error::{AppError, AppResult},
-    extractors::{FlexBool, FlexId, FlexIds, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, FlexId, FlexIds, Params},
+    http::middleware::AuthenticatedUser,
     moderation::role::{self, authorize, flag},
     state::AppState,
 };

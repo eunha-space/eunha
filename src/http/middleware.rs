@@ -169,7 +169,7 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
         };
         if let Some(tok) = found {
             req.extensions_mut()
-                .insert(crate::rate_limit::RequestToken {
+                .insert(crate::http::rate_limit::RequestToken {
                     id: tok.id,
                     user_id: tok.resource_owner_id,
                 });
@@ -203,7 +203,7 @@ pub async fn authenticate(state: AppState, req: Request, next: Next) -> Response
             {
                 let ip = req
                     .extensions()
-                    .get::<crate::remote_ip::ClientIp>()
+                    .get::<crate::http::remote_ip::ClientIp>()
                     .and_then(|c| c.0)
                     .map(|ip| ip.to_string());
                 let _ = sqlx::query!(

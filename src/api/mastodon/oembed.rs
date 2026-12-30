@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::ResolvedInstance,
+    http::middleware::ResolvedInstance,
     state::AppState,
 };
 

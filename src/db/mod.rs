@@ -12,6 +12,7 @@
 pub mod lookup;
 pub mod migrate;
 pub mod models;
+pub mod snowflake;
 
 /// `statuses.ordered_media_attachment_ids` and
 /// `status_edits.ordered_media_attachment_ids`, as *sqlx.toml* has the query

@@ -141,7 +141,7 @@ async fn test_an_author_who_follows_sees_a_protected_accounts_interactions() {
 }
 
 async fn seed_remote(ctx: &TestContext, username: &str, domain: &str) -> i64 {
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, shared_inbox_url, outbox_url, followers_url, protocol,
@@ -189,7 +189,7 @@ async fn test_a_remote_author_is_sent_nothing_of_a_protected_accounts_interactio
     follows_alice(&ctx, neighbour).await;
     let elsewhere = seed_remote(&ctx, "eve", "eve.invalid").await;
     follows_alice(&ctx, elsewhere).await;
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO statuses (id, account_id, text, spoiler_text, visibility, uri, url, local, created_at, updated_at)
            VALUES ($1, $2, 'robs post', '', 0, $3, $3, false, now(), now())"#,

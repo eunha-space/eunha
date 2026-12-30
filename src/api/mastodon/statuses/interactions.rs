@@ -25,8 +25,8 @@ use crate::{
         types::{PaginationParams, Status},
     },
     error::{AppError, AppResult},
-    extractors::rails,
-    middleware::AuthenticatedUser,
+    http::extractors::rails,
+    http::middleware::AuthenticatedUser,
     push,
     state::AppState,
     statuses::{
@@ -89,7 +89,7 @@ pub async fn reblog_status(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<ReblogForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<ReblogForm>,
 ) -> AppResult<Json<Status>> {
     auth.require_scope("write:statuses")?;
     let (fetched, _) = fetch_status_with_account(&state, id).await?;
@@ -152,10 +152,10 @@ pub async fn reblog_status(
     // `ReblogsController#create`: `ReblogService` under
     // `with_redis_lock("reblog:<account>:<status>")`, which, held by another,
     // raises `RaceConditionError`.
-    let lock = crate::redis_lock::try_acquire_lockable(
+    let lock = crate::redis::lock::try_acquire_lockable(
         &state,
         &format!("reblog:{}:{id}", auth.account_id),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await
     .ok_or_else(|| {
@@ -190,7 +190,7 @@ pub async fn reblog_status(
 
     let audience =
         protected_interactions::audience(&state.db, auth.account_id, &original).await?;
-    let boost_id = crate::snowflake::next_id();
+    let boost_id = crate::db::snowflake::next_id();
     // `Status#store_uri`: a local boost's `uri` is `uri_for` it, the id of
     // its `Announce`.
     let boost_uri = crate::federation::tag::activity_uri(

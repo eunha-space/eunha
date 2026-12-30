@@ -3399,7 +3399,7 @@ async fn test_delete_account_reserves_username_and_destroys_user() {
         r#"INSERT INTO media_attachments (id, account_id, file_file_name, remote_url, type, created_at, updated_at)
            VALUES ($1, $2, 'orphan.png', '', 0, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(alice_account_id)
     .execute(&ctx.db)
     .await
@@ -3687,7 +3687,7 @@ async fn test_delete_account_keeps_reported_statuses() {
         r#"INSERT INTO media_attachments (id, account_id, file_file_name, remote_url, type, created_at, updated_at)
            VALUES ($1, $2, 'orphan.png', '', 0, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(alice_account_id)
     .execute(&ctx.db)
     .await
@@ -5747,7 +5747,7 @@ async fn test_feature_approval_is_answered_for_the_viewer() {
 #[tokio::test]
 async fn test_roles_only_on_local_accounts() {
     let ctx = TestContext::new("roles-local-only").await;
-    let remote = eunha::snowflake::next_id();
+    let remote = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, inbox_url, protocol, created_at, updated_at)
            VALUES ($1, 'faraway', 'roles.invalid', '', '', 'https://roles.invalid/@faraway',

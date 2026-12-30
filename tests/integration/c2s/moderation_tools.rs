@@ -1112,7 +1112,7 @@ async fn test_report_moderation_actions() {
          UPDATE statuses s SET ordered_media_attachment_ids = ARRAY[m.id]
          FROM m WHERE s.id = m.status_id",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(id(&ctx.bob_id))
     .bind(id(with_media["id"].as_str().unwrap()))
     .execute(&ctx.db)

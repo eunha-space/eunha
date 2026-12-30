@@ -228,7 +228,7 @@ async fn test_push_subscription_create_takes_the_users_lock() {
         .await
         .unwrap();
     let user_id = crate::helpers::user_id_for(&ctx.db, ctx.alice_id.parse::<i64>().unwrap()).await;
-    let held = eunha::redis_lock::try_acquire(
+    let held = eunha::redis::lock::try_acquire(
         &ctx.state,
         &format!("lock:push_subscription:{user_id}"),
         60_000,

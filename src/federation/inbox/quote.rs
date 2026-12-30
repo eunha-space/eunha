@@ -162,7 +162,7 @@ pub(crate) async fn process_quote(
            VALUES ($1, $2, $3, $4, $5, now(), now())
            ON CONFLICT (status_id) DO NOTHING
            RETURNING id"#,
-        crate::snowflake::next_id(),
+        crate::db::snowflake::next_id(),
         status_id,
         account_id,
         quote_state,
@@ -340,7 +340,7 @@ async fn insert_pending(
            VALUES ($1, $2, $3, $4, $5, now(), now())
            ON CONFLICT (status_id) DO NOTHING
            RETURNING id"#,
-        crate::snowflake::next_id(),
+        crate::db::snowflake::next_id(),
         status_id,
         account_id,
         quote_state,

@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     email::subscriptions as subs,
     error::{AppError, AppResult},
-    extractors::{FlexBool, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, Params},
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 
@@ -65,7 +65,7 @@ pub async fn update(
         return Err(AppError::Unauthorized);
     };
     auth.require_scope("write:accounts")?;
-    crate::middleware::require_user(Some(&auth))?;
+    crate::http::middleware::require_user(Some(&auth))?;
     let current = own(&state, auth.account_id).await?;
     if !current.available {
         return Err(AppError::NotFound);

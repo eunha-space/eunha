@@ -490,7 +490,10 @@ async fn test_local_trends_come_first() {
     // a local one, which scores least.
     let mut posts = vec![];
     for (n, score) in [(1, 90.0), (2, 80.0), (3, 70.0)] {
-        let (account, post) = (eunha::snowflake::next_id(), eunha::snowflake::next_id());
+        let (account, post) = (
+            eunha::db::snowflake::next_id(),
+            eunha::db::snowflake::next_id(),
+        );
         let actor = format!("https://elsewhere.example/users/{account}");
         sqlx::query(
             "INSERT INTO accounts

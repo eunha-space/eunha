@@ -22,7 +22,7 @@ use crate::{
         types::{NotificationGroup, NotificationGroupsResponse, PaginationParams, PartialAccount},
     },
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{

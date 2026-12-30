@@ -1065,7 +1065,7 @@ pub async fn seed_account_and_token(
            VALUES ($1,$2,$2,'', $3,$4::text,'test-public-key',$4::text||'/inbox',$4::text||'/outbox',''::text, true,
                    0, now(), now())
            RETURNING id"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         username,
         url,
         uri,
@@ -1161,7 +1161,7 @@ pub async fn make_admin(db: &PgPool, account_id: i64) {
         r#"INSERT INTO user_roles (id, name, position, permissions, highlighted, created_at, updated_at)
            VALUES ($1, 'Admin', 100, 1, true, now(), now())
            RETURNING id"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
     )
     .fetch_one(db)
     .await
@@ -1327,7 +1327,7 @@ pub async fn open_trends(db: &PgPool) {
 pub async fn crowd(ctx: &TestContext, n: usize) -> Vec<(i64, String)> {
     let mut accounts = vec![];
     for _ in 0..n {
-        let username = format!("crowd{}", eunha::snowflake::next_id());
+        let username = format!("crowd{}", eunha::db::snowflake::next_id());
         accounts.push(
             seed_account_and_token(
                 &ctx.db,

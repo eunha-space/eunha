@@ -8,7 +8,7 @@
 use crate::{
     entities::types::{Tag, TagHistory},
     error::{AppError, AppResult},
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     state::AppState,
     tags::TagUnmergeWorker,
 };
@@ -139,7 +139,7 @@ pub async fn get_tag(
 
 #[derive(Debug, serde::Deserialize)]
 pub struct FollowedTagsParams {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     limit: Option<i64>,
     max_id: Option<String>,
     since_id: Option<String>,
@@ -244,7 +244,7 @@ pub async fn follow_tag(
     };
     tag.id = Some(tag_id);
 
-    crate::rate_limit::record_tag_follow(&state, auth.account_id, tag_id).await?;
+    crate::http::rate_limit::record_tag_follow(&state, auth.account_id, tag_id).await?;
     sqlx::query!(
         "INSERT INTO tag_follows (account_id, tag_id, created_at, updated_at) VALUES ($1, $2, now(), now()) ON CONFLICT DO NOTHING",
         auth.account_id,

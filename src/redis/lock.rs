@@ -80,7 +80,7 @@ pub async fn try_acquire(state: &AppState, name: &str, ttl_ms: usize) -> Option<
     let redis = &state.redis_coordination;
     let keys = &state.redis_keys;
     let key = keys.key(name);
-    let token = crate::snowflake::next_id().to_string();
+    let token = crate::db::snowflake::next_id().to_string();
     let mut connection = redis.clone();
     let acquired: redis::RedisResult<Option<String>> = redis::cmd("SET")
         .arg(&key)

@@ -22,8 +22,8 @@ use super::perm;
 use crate::{
     entities::convert::mastodon_date,
     error::{AppError, AppResult},
-    extractors::{FlexBool, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, Params},
+    http::middleware::AuthenticatedUser,
     moderation::{
         action_log::{log_for_subscription, Target},
         lists::{self, Subscription},

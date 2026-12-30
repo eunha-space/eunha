@@ -21,7 +21,7 @@ async fn seed_remote_actor(ctx: &TestContext, username: &str, domain: &str) -> S
               inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4::text, $4::text, 'remote-key',
                    $4::text||'/inbox', $4::text||'/outbox', 1, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         username,
         domain,
         uri,
@@ -157,7 +157,7 @@ async fn test_a_delete_that_arrives_first_suppresses_a_late_create() {
     sqlx::query!(
         r#"INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         ctx.alice_id.parse::<i64>().unwrap(),
         actor_id,
     )
@@ -269,7 +269,7 @@ async fn test_a_remembered_delete_suppresses_a_create_without_a_tombstone() {
     // `delete_upon_arrival:{actor}:{uri}` — both fixed strings would mean a key
     // written by the previous run answers this one, and the test passes whether
     // or not the code still writes it. A unique domain per run avoids that.
-    let domain = format!("ingress-redis-{}.invalid", eunha::snowflake::next_id());
+    let domain = format!("ingress-redis-{}.invalid", eunha::db::snowflake::next_id());
     let actor_uri = seed_remote_actor(&ctx, "mallory", &domain).await;
     let note_uri = format!("https://{domain}/notes/remembered");
     let note_uri = note_uri.as_str();
@@ -281,7 +281,7 @@ async fn test_a_remembered_delete_suppresses_a_create_without_a_tombstone() {
     sqlx::query!(
         r#"INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         ctx.alice_id.parse::<i64>().unwrap(),
         actor_id,
     )

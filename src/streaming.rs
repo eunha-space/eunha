@@ -32,7 +32,7 @@ use futures::StreamExt as _;
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc, oneshot};
 
-use crate::redis_keys::RedisKeyspace;
+use crate::redis::keys::RedisKeyspace;
 
 /// How many messages a listener may fall behind on one channel before it
 /// misses some. A connection this far behind is not keeping up.

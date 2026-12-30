@@ -5,7 +5,7 @@
 use crate::{
     db::models::{quote_policy::ForAccount, Account, Status as DbStatus},
     error::{AppError, AppResult},
-    extractors::rails,
+    http::extractors::rails,
     push,
     state::AppState,
     statuses::{
@@ -472,7 +472,7 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     } else {
         0
     };
-    crate::rate_limit::record(&state, account.id, crate::rate_limit::STATUSES).await?;
+    crate::http::rate_limit::record(&state, account.id, crate::http::rate_limit::STATUSES).await?;
     let status = sqlx::query_as!(
         DbStatus,
         r#"INSERT INTO statuses
@@ -549,7 +549,7 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
                VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
                ON CONFLICT DO NOTHING
                RETURNING id"#,
-            crate::snowflake::next_id(),
+            crate::db::snowflake::next_id(),
             status.id,
             qid,
             account.id,

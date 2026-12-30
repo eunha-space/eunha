@@ -442,7 +442,7 @@ async fn featuring_a_hashtag_is_announced_to_followers() {
         .await
         .unwrap();
     let remote_inbox = "https://remote.invalid/users/rob/inbox";
-    let remote_id = eunha::snowflake::next_id();
+    let remote_id = eunha::db::snowflake::next_id();
     sqlx::query(
         "INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, shared_inbox_url, protocol, created_at, updated_at)
          VALUES ($1, 'rob', 'remote.invalid', 'rob', '', $2, $2, 'k', $3, $2, '', 1, now(), now())",
@@ -557,7 +557,7 @@ async fn a_remote_post_links_to_the_collections_it_tags() {
     )
     .unwrap();
     let rob = "https://remote.invalid/users/rob";
-    let rob_id = eunha::snowflake::next_id();
+    let rob_id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, outbox_url, protocol, created_at, updated_at)

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::AppResult,
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     moderation::role::flag,
     state::AppState,
 };
@@ -45,7 +45,7 @@ pub struct AdminInvite {
 pub struct InviteFilter {
     pub available: Option<String>,
     pub expired: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub page: Option<i64>,
 }
 

@@ -26,8 +26,8 @@ use crate::{
     api::eunha::two_factor::signed_in,
     email::subscriptions::ValidationErrors,
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

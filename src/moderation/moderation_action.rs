@@ -345,7 +345,7 @@ pub async fn save(
                    WHERE NOT EXISTS (
                      SELECT 1 FROM tombstones
                      WHERE uri = $3::text AND account_id = $2 AND by_moderator)"#,
-                crate::snowflake::next_id(),
+                crate::db::snowflake::next_id(),
                 target.id,
                 uri,
             )

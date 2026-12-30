@@ -2,6 +2,8 @@
 //!
 //! Mastodon: none
 
+mod tunnel;
+
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::json;
 use std::{path::PathBuf, process::Stdio};
@@ -35,7 +37,7 @@ pub struct Options {
     stop: bool,
 }
 
-pub(super) fn origin(value: &str) -> Result<String> {
+fn origin(value: &str) -> Result<String> {
     let url = url::Url::parse(value).context("expected a public HTTPS origin")?;
     ensure!(
         url.scheme() == "https"
@@ -197,8 +199,7 @@ pub async fn run(options: Options) -> Result<()> {
             std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
         }
         let (url, child) =
-            super::trial_tunnel::open(&dir, options.port, options.tunnel_service.as_deref())
-                .await?;
+            tunnel::open(&dir, options.port, options.tunnel_service.as_deref()).await?;
         automatic_tunnel = Some(child);
         Some(url)
     } else if options.tailscale {

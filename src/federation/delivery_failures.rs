@@ -72,7 +72,7 @@ pub struct DeliveryFailureTracker {
 pub struct Store {
     db: sqlx::PgPool,
     redis: ConnectionManager,
-    keys: crate::redis_keys::RedisKeyspace,
+    keys: crate::redis::keys::RedisKeyspace,
     unavailable: Arc<Unavailable>,
 }
 
@@ -185,7 +185,7 @@ impl DeliveryFailureTracker {
     pub fn new(
         db: sqlx::PgPool,
         redis: ConnectionManager,
-        keys: crate::redis_keys::RedisKeyspace,
+        keys: crate::redis::keys::RedisKeyspace,
     ) -> Self {
         let store = Store {
             db,

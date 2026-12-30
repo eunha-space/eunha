@@ -1753,7 +1753,7 @@ why = """
 Eunha's server-rendered text is written in those two locales, as its push \
 titles are (`push-titles-in-english-and-korean`); clients tell a rate limit \
 by its status and headers, not the message."""
-evidence = "src/rate_limit.rs"
+evidence = "src/http/rate_limit.rs"
 since = "4.7.2"
 reviewed_for = "5.0.4"
 
@@ -4022,7 +4022,7 @@ why = """
 The web client puts this HTML into its own pages, where a `javascript:` link \
 runs as the reader. Escaping the document's HTML says its author is not meant \
 to run script there; the link was the way around that."""
-evidence = "src/markdown.rs"
+evidence = "src/formatter/markdown.rs"
 since = "5.0.4"
 reviewed_for = "5.0.4"
 

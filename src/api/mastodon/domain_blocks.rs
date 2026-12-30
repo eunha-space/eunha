@@ -11,7 +11,7 @@ use crate::{
     accounts::domain_blocks::block_domain_for,
     entities::types::PaginationParams,
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{
@@ -72,14 +72,14 @@ pub async fn get_domain_blocks(
 
 #[derive(Debug, Deserialize)]
 pub struct DomainBlockForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::string")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::string")]
     pub domain: String,
 }
 
 pub async fn block_domain(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<DomainBlockForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<DomainBlockForm>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:blocks")?;
     // `AccountDomainBlock`: `DomainNormalizable`, then `validates :domain,
@@ -147,7 +147,7 @@ pub async fn preview_domain_block(
 pub async fn unblock_domain(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<DomainBlockForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<DomainBlockForm>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_scope("write:blocks")?;
     sqlx::query!(

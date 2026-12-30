@@ -32,7 +32,7 @@ pub async fn get_relationships(
 
     let with_suspended = pairs
         .iter()
-        .any(|(k, v)| k == "with_suspended" && crate::extractors::rails::truthy(v));
+        .any(|(k, v)| k == "with_suspended" && crate::http::extractors::rails::truthy(v));
 
     let mut ids: Vec<i64> = pairs
         .iter()
@@ -67,11 +67,14 @@ pub async fn get_relationships(
 
 #[derive(Debug, Deserialize, Default)]
 pub struct FollowParams {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub reblogs: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_bool")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub notify: Option<bool>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_strings")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_strings"
+    )]
     pub languages: Option<Vec<String>>,
     /// Where the follow was made from, for `FeatureUsageTracker`.
     #[serde(default, rename = "ref")]
@@ -82,7 +85,7 @@ pub async fn follow_account(
     state: AppState,
     Path(target_id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(params): crate::extractors::Params<FollowParams>,
+    crate::http::extractors::Params(params): crate::http::extractors::Params<FollowParams>,
 ) -> AppResult<Json<Relationship>> {
     auth.require_scope("write:follows")?;
     if auth.account_id == target_id {

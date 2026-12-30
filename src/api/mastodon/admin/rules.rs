@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{AppError, AppResult},
-    extractors::{FlexBool, FlexId, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, FlexId, Params},
+    http::middleware::AuthenticatedUser,
     moderation::role::flag,
     state::AppState,
 };

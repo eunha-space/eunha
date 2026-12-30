@@ -502,7 +502,7 @@ async fn create_locked(
     // written, so an old reply pulled in with its thread does not sort as
     // new in the timelines. An id of the past can meet one taken, so, as
     // there, it moves along a little and tries again.
-    let mut status_id = crate::snowflake::status_id(created_at, !create_options.fetched);
+    let mut status_id = crate::db::snowflake::status_id(created_at, !create_options.fetched);
     let mut tries = 0;
     let inserted = loop {
         let attempt = sqlx::query_scalar!(
@@ -608,7 +608,7 @@ async fn create_locked(
         } else {
             media
         };
-        let media_id = crate::snowflake::next_id();
+        let media_id = crate::db::snowflake::next_id();
         // `set_processing`: a remote attachment is `complete` (2).
         match sqlx::query_scalar!(
             r#"INSERT INTO media_attachments
@@ -806,7 +806,7 @@ async fn create_locked(
             None => continue,
         };
         let uri = tag.get("id").and_then(|v| v.as_str()).map(str::to_owned);
-        let emoji_id = crate::snowflake::next_id();
+        let emoji_id = crate::db::snowflake::next_id();
         let _ = sqlx::query!(
             r#"INSERT INTO custom_emojis
                  (id, shortcode, domain, image_remote_url, uri, created_at, updated_at)
@@ -838,7 +838,7 @@ async fn create_locked(
             expires_at,
             voters_count,
         } = poll;
-        let poll_id = crate::snowflake::next_id();
+        let poll_id = crate::db::snowflake::next_id();
         if let Ok(Some(_)) = sqlx::query_scalar!(
             r#"INSERT INTO polls
                  (id, status_id, account_id, options, cached_tallies, votes_count,

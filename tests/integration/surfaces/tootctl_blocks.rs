@@ -273,7 +273,7 @@ async fn storage_schema_moves_other_servers_files_under_cache() {
                    'a.gif', now(), now())
            RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .fetch_one(&ctx.db)
     .await
     .unwrap();

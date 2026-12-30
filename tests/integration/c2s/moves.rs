@@ -548,7 +548,7 @@ async fn test_a_move_is_sent_to_followers_and_blockers() {
 
     let mut inboxes = Vec::new();
     for (username, relation) in [("nina", "follows"), ("rob", "blocks")] {
-        let id = eunha::snowflake::next_id();
+        let id = eunha::db::snowflake::next_id();
         let uri = format!("https://{username}.invalid/users/{username}");
         sqlx::query(
             r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, inbox_url, outbox_url, protocol, created_at, updated_at)

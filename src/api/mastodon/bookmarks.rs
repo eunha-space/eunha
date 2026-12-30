@@ -13,7 +13,7 @@ use crate::{
     db::lookup,
     entities::{status_lists::build_status_list_with_filters, types::PaginationParams},
     error::AppResult,
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

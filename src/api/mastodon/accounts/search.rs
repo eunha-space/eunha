@@ -5,7 +5,7 @@
 //! Mastodon: app/services/account_search_service.rb
 
 use super::*;
-use crate::extractors::FlexBool;
+use crate::http::extractors::FlexBool;
 
 /// `DEFAULT_ACCOUNTS_LIMIT`.
 const DEFAULT_ACCOUNTS_LIMIT: i64 = 40;

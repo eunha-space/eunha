@@ -569,7 +569,7 @@ pub async fn account_reach_inboxes(
         "#,
         account_id,
         cutoff.naive_utc(),
-        crate::snowflake::id_at(cutoff),
+        crate::db::snowflake::id_at(cutoff),
     )
     .fetch_all(&state.db)
     .await?;
@@ -1217,7 +1217,7 @@ pub struct RedisBreakers(ojak_redis::RedisBreakers<redis::aio::ConnectionManager
 impl RedisBreakers {
     pub fn new(
         redis: redis::aio::ConnectionManager,
-        keys: crate::redis_keys::RedisKeyspace,
+        keys: crate::redis::keys::RedisKeyspace,
     ) -> Self {
         let release = if keys.is_shared() {
             ojak_redis::ProbeRelease::Function("eunha_compare_delete".into())

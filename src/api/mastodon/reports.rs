@@ -11,8 +11,8 @@ use crate::{
     db::lookup,
     entities::types::Report,
     error::{AppError, AppResult},
-    extractors::{FlexBool, FlexId, FlexIds, Params},
-    middleware::AuthenticatedUser,
+    http::extractors::{FlexBool, FlexId, FlexIds, Params},
+    http::middleware::AuthenticatedUser,
     moderation::report_service,
     state::AppState,
 };

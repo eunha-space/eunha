@@ -23,8 +23,8 @@ use serde_json::{json, Value};
 use super::{instances, perm, require_permission};
 use crate::{
     error::{AppError, AppResult},
-    extractors::{Params, RubyInt},
-    middleware::AuthenticatedUser,
+    http::extractors::{Params, RubyInt},
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 
@@ -96,7 +96,7 @@ impl Window {
 
 /// `Mastodon::Snowflake.id_at(datetime, with_random: false)`.
 fn snowflake_id(at: NaiveDateTime) -> i64 {
-    crate::snowflake::id_at(at.and_utc())
+    crate::db::snowflake::id_at(at.and_utc())
 }
 
 /// `String#to_datetime`: an ISO 8601 time, or a bare date at midnight UTC.
@@ -246,7 +246,7 @@ fn round_significant(number: f64, precision: i32) -> String {
 
 #[derive(Debug, Deserialize)]
 pub struct MeasuresRequest {
-    #[serde(default, deserialize_with = "crate::extractors::rails::strings")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::strings")]
     pub keys: Vec<String>,
     pub start_at: Option<String>,
     pub end_at: Option<String>,
@@ -518,7 +518,7 @@ async fn tag_servers_measure(
 
 #[derive(Debug, Deserialize)]
 pub struct DimensionsRequest {
-    #[serde(default, deserialize_with = "crate::extractors::rails::strings")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::strings")]
     pub keys: Vec<String>,
     pub start_at: Option<String>,
     pub end_at: Option<String>,

@@ -309,7 +309,7 @@ async fn create_registration(state: AppState, body: Bytes) -> Response {
 /// the provider sent back after a debug call, for the administrator to see.
 async fn create_debug_callback(
     state: AppState,
-    client_ip: Option<Extension<crate::remote_ip::ClientIp>>,
+    client_ip: Option<Extension<crate::http::remote_ip::ClientIp>>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,

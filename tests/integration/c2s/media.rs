@@ -468,7 +468,7 @@ async fn test_migration_033_swaps_only_the_media_types_eunha_wrote() {
     ];
     let mut ids = vec![];
     for (kind, content_type, job, remote_url, meta, _) in rows {
-        let id = eunha::snowflake::next_id();
+        let id = eunha::db::snowflake::next_id();
         sqlx::query(
             "INSERT INTO media_attachments
                (id, account_id, type, file_content_type, remote_url, file_meta, created_at, updated_at)
@@ -524,7 +524,7 @@ async fn test_audio_is_attached_alone() {
     let alice: i64 = ctx.alice_id.parse().unwrap();
     let mut ids = vec![];
     for kind in [0, 4, 3] {
-        let id = eunha::snowflake::next_id();
+        let id = eunha::db::snowflake::next_id();
         sqlx::query(
             "INSERT INTO media_attachments (id, account_id, type, file_file_name, processing, created_at, updated_at)
              VALUES ($1, $2, $3, 'a.bin', 2, now(), now())",
@@ -565,7 +565,7 @@ async fn test_media_types_are_mastodons() {
         (3, "unknown"),
         (4, "audio"),
     ] {
-        let id = eunha::snowflake::next_id();
+        let id = eunha::db::snowflake::next_id();
         sqlx::query(
             "INSERT INTO media_attachments (id, account_id, type, file_file_name, file_content_type, processing, created_at, updated_at)
              VALUES ($1, $2, $3, 'a.bin', 'application/octet-stream', 2, now(), now())",

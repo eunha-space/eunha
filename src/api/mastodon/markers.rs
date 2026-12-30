@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use crate::{
     entities::types::MarkerInfo,
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 
@@ -82,7 +82,7 @@ impl MarkerPosition {
 pub async fn set_markers(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::NestedParams(params): crate::extractors::NestedParams,
+    crate::http::extractors::NestedParams(params): crate::http::extractors::NestedParams,
 ) -> AppResult<Json<HashMap<String, MarkerInfo>>> {
     auth.require_scope("write:statuses")?;
     let user_id = auth.user_id.ok_or(AppError::Unauthorized)?;

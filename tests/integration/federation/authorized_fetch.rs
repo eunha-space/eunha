@@ -14,7 +14,7 @@ async fn remote_account(ctx: &TestContext, domain: &str, username: &str) -> (i64
     )
     .unwrap();
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key,
                                  inbox_url, outbox_url, protocol, created_at, updated_at)

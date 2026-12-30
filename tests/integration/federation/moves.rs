@@ -16,7 +16,7 @@ async fn seed_remote(ctx: &TestContext, username: &str) -> (i64, String, String)
     )
     .unwrap();
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4, $4, $5, $4 || '/inbox', $4 || '/outbox', 1, now(), now())"#,
@@ -35,7 +35,7 @@ async fn seed_remote(ctx: &TestContext, username: &str) -> (i64, String, String)
 fn move_activity(actor: &str, object: &str, target: &str) -> Value {
     json!({
         "@context": "https://www.w3.org/ns/activitystreams",
-        "id": format!("{actor}#moves/{}", eunha::snowflake::next_id()),
+        "id": format!("{actor}#moves/{}", eunha::db::snowflake::next_id()),
         "type": "Move",
         "actor": actor,
         "object": object,
@@ -289,7 +289,7 @@ async fn test_an_actor_update_keeps_also_known_as_and_moved_to() {
         }
         json!({
             "@context": "https://www.w3.org/ns/activitystreams",
-            "id": format!("{olga}#updates/{}", eunha::snowflake::next_id()),
+            "id": format!("{olga}#updates/{}", eunha::db::snowflake::next_id()),
             "type": "Update",
             "actor": olga,
             "object": actor,

@@ -13,8 +13,8 @@
 use crate::{
     db::models::domain_severity,
     error::{AppError, AppResult},
-    extractors::{Part, Parts},
-    middleware::AuthenticatedUser,
+    http::extractors::{Part, Parts},
+    http::middleware::AuthenticatedUser,
     moderation::{
         action_log::{self, Target},
         domain_purge::{purge_domain, DomainPurgeWorker},
@@ -156,7 +156,7 @@ pub struct InstanceFilter {
     pub limited: Option<String>,
     pub by_domain: Option<String>,
     pub availability: Option<String>,
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_int")]
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_int")]
     pub page: Option<i64>,
 }
 
@@ -481,7 +481,7 @@ pub async fn create_instance_moderation_note(
     state: AppState,
     Extension(auth): Extension<AuthenticatedUser>,
     Path(domain): Path<String>,
-    crate::extractors::Params(form): crate::extractors::Params<NoteForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<NoteForm>,
 ) -> AppResult<Json<AdminInstanceDetail>> {
     let domain = domain_param(&domain)?;
     authorize(&state, &auth, true).await?;

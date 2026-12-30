@@ -27,8 +27,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     auth::two_factor::{self, NoticeKind, OwnedNotice, UserTwoFactor},
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

@@ -11,7 +11,7 @@ use crate::helpers::TestContext;
 /// Seed a remote account and return its id and actor uri.
 async fn remote_actor(ctx: &TestContext, username: &str, domain: &str) -> (i64, String) {
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts
              (id, username, domain, display_name, note, url, uri, public_key,
@@ -125,7 +125,7 @@ async fn test_following_through_a_domain_block_still_notifies() {
     sqlx::query!(
         r#"INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         alice_id,
         sender_id,
     )
@@ -182,7 +182,7 @@ async fn test_a_mention_alongside_a_blocked_account_is_not_delivered() {
     sqlx::query!(
         r#"INSERT INTO blocks (id, account_id, target_account_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         alice_id,
         bob_id,
     )

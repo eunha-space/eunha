@@ -45,7 +45,7 @@ async fn test_an_account_that_blocked_me_is_kept_out() {
     sqlx::query!(
         r#"INSERT INTO blocks (id, account_id, target_account_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         ctx.bob_id.parse::<i64>().unwrap(),
         ctx.alice_id.parse::<i64>().unwrap(),
     )
@@ -73,7 +73,7 @@ async fn test_a_muted_account_is_kept_out() {
     sqlx::query!(
         r#"INSERT INTO mutes (id, account_id, target_account_id, hide_notifications, created_at, updated_at)
            VALUES ($1, $2, $3, false, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         ctx.alice_id.parse::<i64>().unwrap(),
         ctx.bob_id.parse::<i64>().unwrap(),
     )
@@ -101,7 +101,7 @@ async fn test_a_blocked_account_is_kept_out() {
     sqlx::query!(
         r#"INSERT INTO blocks (id, account_id, target_account_id, created_at, updated_at)
            VALUES ($1, $2, $3, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         ctx.alice_id.parse::<i64>().unwrap(),
         ctx.bob_id.parse::<i64>().unwrap(),
     )
@@ -128,7 +128,7 @@ async fn test_an_account_on_a_blocked_domain_is_kept_out() {
 
     let domain = "timeline-blocked.invalid";
     let actor_uri = format!("https://{domain}/users/stranger");
-    let stranger_id = eunha::snowflake::next_id();
+    let stranger_id = eunha::db::snowflake::next_id();
     sqlx::query!(
         r#"INSERT INTO accounts
              (id, username, domain, display_name, note, url, uri, public_key,
@@ -146,7 +146,7 @@ async fn test_an_account_on_a_blocked_domain_is_kept_out() {
     sqlx::query!(
         r#"INSERT INTO statuses (id, account_id, text, visibility, uri, url, local, created_at, updated_at)
            VALUES ($1, $2, 'a post from elsewhere', 0, $3, $3, false, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         stranger_id,
         format!("https://{domain}/notes/1"),
     )

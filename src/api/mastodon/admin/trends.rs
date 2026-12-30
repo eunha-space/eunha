@@ -17,8 +17,8 @@ use super::{perm, PageParams};
 use crate::{
     db::lookup,
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::{AuthenticatedUser, ResolvedInstance},
+    http::extractors::Params,
+    http::middleware::{AuthenticatedUser, ResolvedInstance},
     moderation::role,
     state::AppState,
 };

@@ -11,7 +11,7 @@
 use crate::{
     crypto,
     error::{AppError, AppResult},
-    middleware::ResolvedInstance,
+    http::middleware::ResolvedInstance,
     state::AppState,
     templates,
 };
@@ -68,7 +68,7 @@ pub async fn public_invite(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
     axum::extract::Path(code): axum::extract::Path<String>,
-    client_ip: Option<Extension<crate::remote_ip::ClientIp>>,
+    client_ip: Option<Extension<crate::http::remote_ip::ClientIp>>,
     request: axum::extract::Request,
 ) -> Response {
     let accepts_json = request
@@ -122,7 +122,7 @@ async fn invite_show(
     // here) refuses.
     if instance.oidc.only()
         || !state.growth_limits.registrations()
-        || crate::remote_ip::sign_up_blocked(state, ip).await
+        || crate::http::remote_ip::sign_up_blocked(state, ip).await
     {
         return Err(AppError::Forbidden);
     }
@@ -685,7 +685,7 @@ async fn register_once(
     // `omniauth_only?`: no one signs up but through the provider.
     if instance.oidc.only()
         || !(instance.registrations_open || valid_invitation)
-        || crate::remote_ip::sign_up_blocked(state, sign_up_ip).await
+        || crate::http::remote_ip::sign_up_blocked(state, sign_up_ip).await
     {
         return Err(AppError::Forbidden.into());
     }
@@ -941,9 +941,9 @@ fn grants_write_accounts(scopes: &str) -> bool {
 pub async fn api_create_account(
     state: AppState,
     Extension(ResolvedInstance(instance)): Extension<ResolvedInstance>,
-    client_ip: Option<Extension<crate::remote_ip::ClientIp>>,
-    bearer: Option<Extension<crate::middleware::BearerToken>>,
-    crate::extractors::Params(form): crate::extractors::Params<ApiCreateAccountForm>,
+    client_ip: Option<Extension<crate::http::remote_ip::ClientIp>>,
+    bearer: Option<Extension<crate::http::middleware::BearerToken>>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<ApiCreateAccountForm>,
 ) -> Result<
     (
         [(axum::http::HeaderName, &'static str); 1],
@@ -1118,8 +1118,8 @@ pub struct ResendConfirmationForm {
 /// (`resend_confirmation_instructions`).
 pub async fn resend_email_confirmation(
     state: AppState,
-    auth: Option<Extension<crate::middleware::AuthenticatedUser>>,
-    crate::extractors::Params(form): crate::extractors::Params<ResendConfirmationForm>,
+    auth: Option<Extension<crate::http::middleware::AuthenticatedUser>>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<ResendConfirmationForm>,
 ) -> AppResult<Json<serde_json::Value>> {
     // `doorkeeper_authorize! :write, :'write:accounts'`.
     let Some(Extension(auth)) = auth else {
@@ -1207,7 +1207,7 @@ pub async fn resend_email_confirmation(
 /// `read:accounts`.
 pub async fn check_email_confirmation(
     state: AppState,
-    auth: Option<Extension<crate::middleware::AuthenticatedUser>>,
+    auth: Option<Extension<crate::http::middleware::AuthenticatedUser>>,
 ) -> AppResult<Json<bool>> {
     // `require_authenticated_user!`.
     let Some(Extension(auth)) = auth.filter(|Extension(a)| a.user_id.is_some()) else {

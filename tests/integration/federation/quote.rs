@@ -22,7 +22,7 @@ async fn seed_remote_account(db: &PgPool, username: &str, domain: &str) -> (i64,
               inbox_url, outbox_url, shared_inbox_url, discoverable, protocol, created_at, updated_at)
            VALUES ($1,$2,$3,$2,'',$4::text,$4::text,'remote-key',$5,$4::text||'/outbox',''::text,true, 1, now(), now())
            RETURNING id"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         username,
         domain,
         uri,
@@ -40,7 +40,7 @@ async fn seed_remote_status(db: &PgPool, account_id: i64, uri: &str) -> i64 {
         r#"INSERT INTO statuses (id, account_id, text, visibility, uri, quote_approval_policy, created_at, updated_at)
            VALUES ($1, $2, 'remote post', 0, $3, 131072, now(), now())
            RETURNING id"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         account_id,
         uri,
     )
@@ -174,7 +174,7 @@ async fn test_quote_consent_handshake_between_instances() {
     sqlx::query!(
         r#"INSERT INTO quotes (id, status_id, quoted_status_id, account_id, quoted_account_id, state, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, 0, now(), now())"#,
-        eunha::snowflake::next_id(),
+        eunha::db::snowflake::next_id(),
         quote_post_in_b,
         s_id,
         alice_in_b,
@@ -433,7 +433,7 @@ async fn seed_remote_with_key(
     )
     .unwrap();
     let uri = format!("https://{domain}/users/{username}");
-    let id = eunha::snowflake::next_id();
+    let id = eunha::db::snowflake::next_id();
     sqlx::query(
         r#"INSERT INTO accounts (id, username, domain, display_name, note, url, uri, public_key, inbox_url, outbox_url, protocol, created_at, updated_at)
            VALUES ($1, $2, $3, $2, '', $4, $4, $5, $4 || '/inbox', $4 || '/outbox', 1, now(), now())"#,
@@ -466,7 +466,7 @@ async fn follow(ctx: &TestContext, follower: i64, target: i64) {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(follower)
     .bind(target)
     .execute(&ctx.db)
@@ -920,7 +920,7 @@ async fn test_remote_quotes_wait_for_their_stamp() {
     let answer = |kind: &str, result: Option<String>| {
         let mut activity = json!({
             "@context": "https://www.w3.org/ns/activitystreams",
-            "id": format!("{dave_uri}#{kind}/{}", eunha::snowflake::next_id()),
+            "id": format!("{dave_uri}#{kind}/{}", eunha::db::snowflake::next_id()),
             "type": kind,
             "actor": dave_uri,
             "object": request_id,
@@ -1212,7 +1212,7 @@ async fn test_a_stamp_delete_is_forwarded_to_the_boosters_followers() {
             r#"INSERT INTO quotes (id, status_id, quoted_status_id, account_id, quoted_account_id, state, approval_uri, created_at, updated_at)
                VALUES ($1, $2, $3, $4, $5, 1, $6, now(), now())"#,
         )
-        .bind(eunha::snowflake::next_id())
+        .bind(eunha::db::snowflake::next_id())
         .bind(carols)
         .bind(daves)
         .bind(carol_id)
@@ -2048,7 +2048,7 @@ async fn test_a_followers_only_post_never_reaches_who_does_not_follow() {
         "INSERT INTO quotes (id, status_id, account_id, quoted_status_id, quoted_account_id, state, legacy, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, 1, false, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(post_id)
     .bind(bob_id)
     .bind(original_id.parse::<i64>().unwrap())

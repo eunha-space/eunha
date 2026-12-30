@@ -185,10 +185,10 @@ pub async fn fetch_link_card(
         return None;
     }
 
-    let lock = crate::redis_lock::try_acquire_lockable(
+    let lock = crate::redis::lock::try_acquire_lockable(
         state,
         &format!("fetch:{original_url}"),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await?;
     let card = find_or_fetch(state, &original_url).await;
@@ -218,10 +218,10 @@ pub fn draft_link(state: &AppState, text: &str) -> Option<String> {
 /// kept, so the post finds it rather than fetching the page again. `None`
 /// when the page gives none, or another fetch of it is running.
 pub async fn preview(state: &AppState, url: &str) -> Option<i64> {
-    let lock = crate::redis_lock::try_acquire_lockable(
+    let lock = crate::redis::lock::try_acquire_lockable(
         state,
         &format!("fetch:{url}"),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await?;
     let card = find_or_fetch(state, url).await;
@@ -264,10 +264,10 @@ async fn attach_card(
     card_id: i64,
     original_url: &str,
 ) -> Option<()> {
-    let _lock = crate::redis_lock::try_acquire_lockable(
+    let _lock = crate::redis::lock::try_acquire_lockable(
         state,
         &format!("attach_card:{status_id}"),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await?;
     let has_card: bool = sqlx::query_scalar!(

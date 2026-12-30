@@ -492,7 +492,7 @@ async fn known_account(ctx: &TestContext, username: &str) -> String {
          VALUES ($1, $2, 'elsewhere.example', $2, '', $3, $3, '', $3 || '/inbox', '', '', 1,
                  now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(username)
     .bind(&uri)
     .execute(&ctx.db)
@@ -655,7 +655,7 @@ async fn test_context_refresh_conditions() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          SELECT $1, $2, account_id, now(), now() FROM statuses WHERE id = $3",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(ctx.alice_id.parse::<i64>().unwrap())
     .bind(private)
     .execute(&ctx.db)
@@ -760,7 +760,7 @@ async fn test_create_fetches_first_page_of_replies() {
         "INSERT INTO follows (id, account_id, target_account_id, created_at, updated_at)
          VALUES ($1, $2, $3, now(), now())",
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(ctx.alice_id.parse::<i64>().unwrap())
     .bind(eve)
     .execute(&ctx.db)

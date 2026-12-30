@@ -53,7 +53,7 @@ pub(crate) async fn handle_delete(
     // held two hours, and skipped by whoever finds it held): purged
     // outright, without announcing anything back over ActivityPub.
     if uri == actor_uri {
-        let Some(lock) = crate::redis_lock::try_acquire_lockable(
+        let Some(lock) = crate::redis::lock::try_acquire_lockable(
             state,
             &format!("delete_in_progress:{account_id}"),
             2 * 60 * 60 * 1000,
@@ -99,10 +99,10 @@ pub(crate) async fn handle_delete(
 
     // `delete_object`, once at a time for a URI
     // (`delete_status_in_progress:#{object_uri}`, skipped when held).
-    let Some(lock) = crate::redis_lock::try_acquire_lockable(
+    let Some(lock) = crate::redis::lock::try_acquire_lockable(
         state,
         &format!("delete_status_in_progress:{uri}"),
-        crate::redis_lock::DEFAULT_TTL_MS,
+        crate::redis::lock::DEFAULT_TTL_MS,
     )
     .await
     else {
@@ -137,7 +137,7 @@ async fn delete_object(
             r#"INSERT INTO tombstones (id, account_id, uri, created_at, updated_at)
                SELECT $1, $2, $3::text, now(), now()
                WHERE NOT EXISTS (SELECT 1 FROM tombstones WHERE uri = $3::text AND account_id = $2)"#,
-            crate::snowflake::next_id(),
+            crate::db::snowflake::next_id(),
             account_id,
             uri,
         )
@@ -503,7 +503,7 @@ async fn store_boost(state: &AppState, activity: &Value, announce: Announce<'_>)
     let visibility =
         crate::db::models::vis::of_remote(&announce_to, &announce_cc, &booster_followers);
 
-    let boost_id = crate::snowflake::next_id();
+    let boost_id = crate::db::snowflake::next_id();
     let inserted = sqlx::query_scalar!(
         r#"INSERT INTO statuses
              (id, account_id, reblog_of_id, visibility, uri, url, local, created_at, updated_at)
@@ -1050,7 +1050,7 @@ pub(crate) async fn handle_update(
                     media_ids.push(previous.id);
                     continue;
                 }
-                let media_id = crate::snowflake::next_id();
+                let media_id = crate::db::snowflake::next_id();
                 if let Ok(id) = sqlx::query_scalar!(
                     r#"INSERT INTO media_attachments (id, account_id, status_id, remote_url, description, blurhash, type, thumbnail_remote_url, file_content_type, file_meta, processing, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, 2, now(), now()) RETURNING id"#,
                     media_id, row.account_id, row.id, media.remote_url, media.description, media.blurhash, media.kind, media.thumbnail_remote_url, media.file_content_type, media.file_meta,

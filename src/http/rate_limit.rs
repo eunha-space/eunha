@@ -27,7 +27,7 @@ use regex::Regex;
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 
@@ -713,7 +713,7 @@ fn request_facts(req: &Request, form: &[(String, String)]) -> Facts {
         token_id: token.map(|t| t.id),
         ip: req
             .extensions()
-            .get::<crate::remote_ip::ClientIp>()
+            .get::<crate::http::remote_ip::ClientIp>()
             .and_then(|c| c.0)
             .map(throttleable),
         paging,

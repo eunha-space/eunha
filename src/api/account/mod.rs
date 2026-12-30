@@ -23,8 +23,8 @@ pub mod sign_in;
 
 use crate::{
     crypto::{hash_password, verify_password},
+    http::middleware::ResolvedInstance,
     i18n::locale::Locale,
-    middleware::ResolvedInstance,
     state::AppState,
     templates,
 };
@@ -83,7 +83,7 @@ pub fn router() -> Router {
             axum::routing::put(password_reset::update),
         )
         .route_layer(axum::middleware::map_response(
-            crate::middleware::deny_framing,
+            crate::http::middleware::deny_framing,
         ))
 }
 
@@ -107,7 +107,7 @@ fn extract_session_token(headers: &HeaderMap) -> Option<String> {
     None
 }
 
-type ClientIpExt = Option<axum::extract::Extension<crate::remote_ip::ClientIp>>;
+type ClientIpExt = Option<axum::extract::Extension<crate::http::remote_ip::ClientIp>>;
 
 fn client_addr(client_ip: ClientIpExt) -> Option<std::net::IpAddr> {
     client_ip.and_then(|axum::extract::Extension(c)| c.0)
@@ -1137,7 +1137,7 @@ pub async fn registration_post(
     client_ip: ClientIpExt,
     headers: HeaderMap,
     uri: axum::http::Uri,
-    crate::extractors::Params(mut form): crate::extractors::Params<
+    crate::http::extractors::Params(mut form): crate::http::extractors::Params<
         crate::api::mastodon::signup::ApiCreateAccountForm,
     >,
 ) -> Response {

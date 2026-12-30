@@ -5,7 +5,7 @@
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 use axum::{
@@ -194,7 +194,10 @@ pub(crate) async fn load(
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateScheduledStatusForm {
-    #[serde(default, deserialize_with = "crate::extractors::rails::opt_string")]
+    #[serde(
+        default,
+        deserialize_with = "crate::http::extractors::rails::opt_string"
+    )]
     pub scheduled_at: Option<String>,
 }
 
@@ -202,7 +205,9 @@ pub async fn update_scheduled_status(
     state: AppState,
     Path(id): Path<i64>,
     Extension(auth): Extension<AuthenticatedUser>,
-    crate::extractors::Params(form): crate::extractors::Params<UpdateScheduledStatusForm>,
+    crate::http::extractors::Params(form): crate::http::extractors::Params<
+        UpdateScheduledStatusForm,
+    >,
 ) -> AppResult<Json<ScheduledStatus>> {
     auth.require_scope("write:statuses")?;
     let scheduled_at = form

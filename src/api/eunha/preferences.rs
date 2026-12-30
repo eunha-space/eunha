@@ -24,8 +24,8 @@ use crate::{
     accounts::user_setting_bool,
     api::eunha::two_factor::signed_in,
     error::{AppError, AppResult},
-    extractors::Params,
-    middleware::AuthenticatedUser,
+    http::extractors::Params,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 

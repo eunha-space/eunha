@@ -16,7 +16,7 @@ async fn remote(ctx: &TestContext, username: &str, domain: &str) -> i64 {
            VALUES ($1, $2, $3, $2, '', $4, $4, 'remote-key', $4 || '/inbox', $4 || '/outbox', '', true, 1, now(), now())
            RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(username)
     .bind(domain)
     .bind(uri)
@@ -30,7 +30,7 @@ async fn remote_status(ctx: &TestContext, account_id: i64, uri: &str) -> i64 {
         r#"INSERT INTO statuses (id, account_id, text, visibility, uri, created_at, updated_at)
            VALUES ($1, $2, 'remote post', 0, $3, now(), now()) RETURNING id"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(account_id)
     .bind(uri)
     .fetch_one(&ctx.db)

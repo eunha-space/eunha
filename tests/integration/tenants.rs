@@ -190,7 +190,7 @@ async fn seed_remote_actor(db: &sqlx::PgPool, uri: &str, public_key: &str) {
            VALUES ($1, 'carol', 'remote-tenant.invalid', 'carol', '', $2, $2, $3,
                    $2 || '/inbox', $2 || '/outbox', 1, now(), now())"#,
     )
-    .bind(eunha::snowflake::next_id())
+    .bind(eunha::db::snowflake::next_id())
     .bind(uri)
     .bind(public_key)
     .execute(db)

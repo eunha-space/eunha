@@ -14,7 +14,7 @@ use serde::Deserialize;
 
 use crate::{
     error::{AppError, AppResult},
-    middleware::AuthenticatedUser,
+    http::middleware::AuthenticatedUser,
     state::AppState,
 };
 
@@ -51,7 +51,7 @@ pub async fn index(
     Query(params): Query<Params>,
 ) -> AppResult<Response> {
     // `before_action :require_user!`.
-    crate::middleware::require_user(auth.as_ref().map(|Extension(a)| a))?;
+    crate::http::middleware::require_user(auth.as_ref().map(|Extension(a)| a))?;
     let Some(Extension(auth)) = auth else {
         return Err(AppError::Unauthorized);
     };
