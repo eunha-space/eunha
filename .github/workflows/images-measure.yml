@@ -1,0 +1,35 @@
+# Only on this branch: what is drawn as the timelines are swiped.
+name: Images measure
+on:
+  push:
+    branches: [images-measure]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - working-directory: frontend
+        run: |
+          (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /tmp/apt.log 2>&1 &
+          pnpm exec vite build --outDir dist-measure --emptyOutDir --logLevel warn
+          wait
+          pnpm exec playwright install --with-deps ${{ matrix.browser }} > /tmp/pw.log 2>&1
+      - working-directory: frontend
+        run: node measure/swipe.mjs ${{ matrix.browser }} dist-measure
