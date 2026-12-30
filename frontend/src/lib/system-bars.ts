@@ -4,7 +4,8 @@
 // tag on the colour the page is drawn on now, so the bar runs into the page
 // whichever theme the reader picked in eunha, whichever palette or contrast,
 // and whatever ground the administrator or the custom stylesheet gave it. What
-// dims the page, under a sheet, a window or the drawer, dims the bar with it.
+// dims the page, under a sheet or a window, dims the bar with it; but not the
+// drawer, which is right under the bar and is not dim itself.
 
 const SELECTOR = 'meta[name="theme-color"]'
 
@@ -36,7 +37,7 @@ export function hexColour(colour: string, over?: string): string | null {
 }
 
 // What dims the page (styles.css), while it is not on its way out.
-const SHADE = '.phone-sheet-shade, .phone-sheet-dims'
+const SHADE = ".phone-sheet-shade, .phone-sheet-dims:not([data-slot='sheet-overlay'])"
 const DIMMING = `:is(${SHADE}):not([data-closed], [data-ending-style])`
 
 /** The page's ground now: the body's, which the window's canvas takes, as dim
@@ -44,11 +45,9 @@ const DIMMING = `:is(${SHADE}):not([data-closed], [data-ending-style])`
 function ground(): string | null {
   if (!document.body) return null
   // One at most: another over it, as a question's, would leave a light page's
-  // bar too dark for an app's dark letters. None while a finger brings the
-  // drawer in, which dims the page as it goes (`useDrawerSwipe`).
-  const shade = document.documentElement.hasAttribute('data-drawer-held')
-    ? undefined
-    : [...document.querySelectorAll(DIMMING)].map((el) => getComputedStyle(el)).find((style) => style.display !== 'none')
+  // bar too dark for an app's dark letters.
+  const shade = [...document.querySelectorAll(DIMMING)].map((el) => getComputedStyle(el))
+    .find((style) => style.display !== 'none')
   return hexColour(getComputedStyle(document.body).backgroundColor, shade?.backgroundColor)
 }
 
@@ -85,7 +84,7 @@ export function followPageGround() {
   // the custom stylesheet and the site's own look arrive in the head.
   new MutationObserver(schedule).observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class', 'data-palette', 'data-contrast', 'data-drawer-held'],
+    attributeFilter: ['class', 'data-palette', 'data-contrast'],
   })
   new MutationObserver(schedule).observe(document.head, { childList: true })
   // What is opened over the page is put at the end of the body, and starts to
@@ -95,7 +94,6 @@ export function followPageGround() {
     if (event.target instanceof Element && event.target.matches(SHADE)) schedule()
   }
   document.addEventListener('animationstart', fades)
-  document.addEventListener('transitionrun', fades)
   // A stylesheet that was still loading when the app started.
   window.addEventListener('load', schedule)
 }
