@@ -18,6 +18,7 @@ import { useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { Blurhash } from '@/components/blurhash.tsx'
 import { DisplayName } from '@/components/emoji.tsx'
 import { RelativeTime } from '@/components/relative-time.tsx'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { decodeIdna } from '@/lib/punycode.ts'
 import { notePictureLoaded, pictureLoaded } from '@/lib/loaded-pictures.ts'
 import { cn } from '@/lib/utils.ts'
@@ -81,7 +82,10 @@ function MoreFromAuthor({ account }: { account: mastodon.v1.Account }) {
               className="text-foreground inline-flex min-w-0 items-center gap-1 font-medium no-underline hover:underline"
               {...avatar.hover}
             >
-              {avatar.src && <img src={avatar.src} alt="" className="size-4 shrink-0 rounded-sm" />}
+              <Avatar className="size-4 rounded-sm">
+                <AvatarImage src={avatar.src} alt="" />
+                <AvatarFallback />
+              </Avatar>
               <DisplayName account={account} className="truncate" />
             </Link>
           ),

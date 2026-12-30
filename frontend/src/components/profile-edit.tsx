@@ -406,9 +406,7 @@ export function ProfileEditModal({
         <div className="relative -mt-10 ml-4 size-20">
           <Avatar className="ring-popover size-20 ring-4">
             <AvatarImage src={shownAvatar} alt="" />
-            <AvatarFallback>
-              {(account.displayName || account.username).slice(0, 1).toUpperCase()}
-            </AvatarFallback>
+            <AvatarFallback />
           </Avatar>
           <div className="absolute inset-0 flex items-center justify-center gap-1 rounded-full bg-black/25">
             <ImageOverlayButton

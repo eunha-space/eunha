@@ -174,6 +174,32 @@ async fn test_a_gif_avatar_is_cropped_and_given_a_static_png() {
     assert_eq!((png.width(), png.height()), (400, 400));
 }
 
+/// An account without pictures is given the server's own, which it serves
+/// itself: they need not be in the bucket.
+#[tokio::test]
+async fn test_the_default_pictures_are_served_by_the_server() {
+    let ctx = TestContext::new("avatar-missing").await;
+    let account: Value = ctx
+        .api
+        .get(&format!("/api/v1/accounts/{}", ctx.alice_id), None)
+        .await
+        .json()
+        .await
+        .unwrap();
+    for (field, path) in [
+        ("avatar", "/avatars/original/missing.png"),
+        ("header", "/headers/original/missing.png"),
+    ] {
+        let url = account[field].as_str().unwrap();
+        assert_eq!(url, format!("https://{}{path}", ctx.domain));
+        assert_eq!(account[format!("{field}_static")], url);
+        let resp = ctx.api.get(path, None).await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(resp.headers()["content-type"], "image/png");
+        assert!(resp.bytes().await.unwrap().starts_with(b"\x89PNG"));
+    }
+}
+
 /// Any other avatar is its own static one.
 #[tokio::test]
 async fn test_a_png_avatar_is_its_own_static_one() {

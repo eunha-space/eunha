@@ -62,9 +62,7 @@ export function FamiliarFollowers({ accountId, token }: { accountId: string; tok
         {accounts.slice(0, AVATARS).map((account) => (
           <Avatar key={account.id} size="sm">
             <AvatarImage src={account.avatarStatic} alt="" />
-            <AvatarFallback>
-              {(account.displayName || account.username).slice(0, 1).toUpperCase()}
-            </AvatarFallback>
+            <AvatarFallback />
           </Avatar>
         ))}
       </AvatarGroup>

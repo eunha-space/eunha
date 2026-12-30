@@ -104,7 +104,6 @@ export default function StatusHistory() {
   // first thing on the page rather than something to scroll for.
   const newestFirst = edits ? [...edits].reverse() : null
   const author = edits?.[0]?.account
-  const name = author ? author.displayName || author.username : handle
   const avatar = useAnimatedImage(author?.avatar, author?.avatarStatic)
 
   return (
@@ -116,7 +115,7 @@ export default function StatusHistory() {
           {author && (
             <Avatar className="size-5" {...avatar.hover}>
               <AvatarImage src={avatar.src} alt="" />
-              <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+              <AvatarFallback />
             </Avatar>
           )}
           <Link

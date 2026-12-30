@@ -5,6 +5,7 @@ import { emojiPictures, type EmojiList } from '@/components/emoji.tsx'
 import type { LinkedMention } from '@/lib/content.ts'
 import { mediaBox } from '@/lib/media-shape.ts'
 import { notePictureLoaded, pictureLoaded } from '@/lib/loaded-pictures.ts'
+import { hasCustomAvatar } from '@/lib/profile-images.ts'
 import { responsiveSource } from '@/lib/responsive-source.ts'
 import { aboveOf } from '@/lib/posts-above.ts'
 
@@ -21,6 +22,8 @@ const BESIDE = 32 + 52
 const AROUND_QUOTE = 18
 
 const plain = (src: string | null | undefined): Picture[] => (src ? [{ key: src, src }] : [])
+// An avatar that is not set is drawn as an icon.
+const face = (src: string | null | undefined): Picture[] => (hasCustomAvatar(src) ? plain(src) : [])
 
 function emoji(emojis: EmojiList, prefs: ReadingPreferences): Picture[] {
   return emojiPictures(emojis, prefs.autoPlayGif).flatMap(plain)
@@ -29,7 +32,7 @@ function emoji(emojis: EmojiList, prefs: ReadingPreferences): Picture[] {
 function author(account: mastodon.v1.Account, prefs: ReadingPreferences): Picture[] {
   const { avatar, avatarStatic } = account
   return [
-    ...plain(prefs.autoPlayGif ? avatar || avatarStatic : avatarStatic || avatar),
+    ...face(prefs.autoPlayGif ? avatar || avatarStatic : avatarStatic || avatar),
     ...emoji(account.emojis, prefs),
   ]
 }
@@ -40,7 +43,7 @@ const MENTION_AVATARS = 5
 function mentioned(status: mastodon.v1.Status): Picture[] {
   return (status.mentions as LinkedMention[])
     .slice(0, MENTION_AVATARS)
-    .flatMap((mention) => plain(mention.avatarStatic))
+    .flatMap((mention) => face(mention.avatarStatic))
 }
 
 function media(status: mastodon.v1.Status, width: number, prefs: ReadingPreferences): Picture[] {
@@ -139,7 +142,7 @@ export function loadPostPictures(posts: mastodon.v1.Status[], width: number): Pr
 
 /** The same for the avatars `NewPostsButton` shows for `posts`. */
 export function loadButtonAvatars(posts: mastodon.v1.Status[]): Promise<void> | null {
-  return loadAll(buttonAuthors(posts).flatMap((account) => plain(account.avatarStatic)))
+  return loadAll(buttonAuthors(posts).flatMap((account) => face(account.avatarStatic)))
 }
 
 const BUTTON_AVATARS = 3

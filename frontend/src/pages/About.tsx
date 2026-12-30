@@ -48,7 +48,6 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 // The contact account, the list's first row: who runs the server, a link to
 // their profile.
 function Operator({ account }: { account: mastodon.v1.Account }) {
-  const name = account.displayName || account.username
   const avatar = useAnimatedImage(account.avatar, account.avatarStatic)
   return (
     <Link
@@ -57,7 +56,7 @@ function Operator({ account }: { account: mastodon.v1.Account }) {
     >
       <Avatar className="size-10" {...avatar.hover}>
         <AvatarImage src={avatar.src} alt="" />
-        <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
+        <AvatarFallback />
       </Avatar>
       <div className="min-w-0 flex-1">
         <DisplayName account={account} className="block truncate font-medium" />

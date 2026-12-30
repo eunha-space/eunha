@@ -40,6 +40,16 @@ const DIST: &str = "frontend/dist";
 /// leaves it empty. A *frontend/dist* on disk always comes first.
 static EMBEDDED_DIST: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/frontend_dist.rs"));
 
+static AVATAR_MISSING: &[u8] = include_bytes!("../assets/avatar_missing.png");
+static HEADER_MISSING: &[u8] = include_bytes!("../assets/header_missing.png");
+
+fn missing_picture(bytes: &'static [u8]) -> Response {
+    with_cache(
+        ([(header::CONTENT_TYPE, "image/png")], bytes).into_response(),
+        "public, max-age=2419200, must-revalidate",
+    )
+}
+
 /// A file of the built SPA: from *frontend/dist* beside the running process,
 /// or else from the copy built into the executable.
 async fn dist_file(path: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
@@ -107,6 +117,10 @@ pub async fn serve(state: AppState, uri: Uri, headers: &HeaderMap) -> Response {
             return redirect(StatusCode::FOUND, "/explore/directory".to_owned());
         }
         "remote_interaction_helper" => return remote_interaction_helper().await,
+        // Mastodon's *public/avatars* and *public/headers*: what an account
+        // without a picture of its own has as one.
+        "avatars/original/missing.png" => return missing_picture(AVATAR_MISSING),
+        "headers/original/missing.png" => return missing_picture(HEADER_MISSING),
         _ => {}
     }
 
