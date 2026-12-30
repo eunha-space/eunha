@@ -34,12 +34,19 @@ async function setup(page: Page, changes: Partial<typeof post> = {}) {
   await page.goto('/@alice/10')
 }
 
-async function swipe(picture: Locator, from: number, to: number) {
-  await picture.evaluate((element, { from, to }) => {
-    const touch = (x: number) => new Touch({ identifier: 1, target: element, clientX: x, clientY: 300 })
-    element.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(from)] }))
-    element.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [touch(to)] }))
-  }, { from, to })
+/** A finger across the picture, `halfway` while it is still down. */
+async function swipe(picture: Locator, from: number, to: number, halfway?: () => Promise<void>) {
+  const target = (await picture.elementHandle())!
+  const send = (type: string, x: number) => target.evaluate((element, { type, x }) => {
+    const touch = new Touch({ identifier: 1, target: element, clientX: x, clientY: 300 })
+    element.dispatchEvent(new TouchEvent(type, {
+      bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch], changedTouches: [touch],
+    }))
+  }, { type, x })
+  await send('touchstart', from)
+  for (let step = 1; step <= 4; step++) await send('touchmove', from + ((to - from) * step) / 4)
+  await halfway?.()
+  await send('touchend', to)
 }
 
 test('images open in-app with gallery navigation and return keyboard focus', async ({ page, context }) => {
@@ -164,6 +171,37 @@ test('mobile viewer fits tall images, swipes between images and zooms in', async
   await viewer.getByRole('button', { name: 'Fit image to screen' }).click()
   await expect(viewer.getByRole('button', { name: 'Zoom in' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('image-viewer-mobile.png') })
+})
+
+test('the next picture comes in under the finger, and goes back if it is not let go far enough', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  await page.getByRole('button', { name: 'View image: A blue portrait' }).click()
+  const viewer = page.getByRole('dialog')
+  const first = viewer.getByAltText('A blue portrait')
+  const second = viewer.getByAltText('A green landscape')
+  await expect(first).toHaveCSS('opacity', '1')
+  await expect(second).not.toBeInViewport()
+
+  // Both are seen while the finger is down.
+  await swipe(first, 340, 120, async () => {
+    await expect(first).toBeInViewport()
+    await expect(second).toBeInViewport()
+    await expect(viewer.getByText('Image 1 of 2')).toBeVisible()
+  })
+  await expect(viewer.getByText('Image 2 of 2')).toBeVisible()
+  await expect(second).toBeInViewport({ ratio: 1 })
+  await expect(first).not.toBeInViewport()
+
+  // Nothing after the last one.
+  await swipe(second, 340, 120)
+  await expect(viewer.getByText('Image 2 of 2')).toBeVisible()
+  await expect(second).toBeInViewport({ ratio: 1 })
+
+  await swipe(second, 100, 140, () => page.waitForTimeout(200))
+  await expect(viewer.getByText('Image 2 of 2')).toBeVisible()
+  await expect(second).toBeInViewport({ ratio: 1 })
+  await expect(first).not.toBeInViewport()
 })
 
 for (const [kind, width, height] of [

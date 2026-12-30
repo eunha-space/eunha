@@ -4,6 +4,7 @@ import { afterOverlay, isOverlayEntry, useBackDismiss } from '@/hooks/use-back-d
 import { useMediaQuery } from '@/hooks/use-media-query.ts'
 import { OverlayContext } from '@/hooks/use-open-page.ts'
 import { usePictureGestures, type ZoomSize } from '@/hooks/use-picture-gestures.ts'
+import { isClearOfEdges, useSwipe } from '@/hooks/use-swipe.ts'
 import { ChevronLeft, ChevronRight, ExternalLink, MessageSquareText, Minimize, ZoomIn } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
@@ -60,12 +61,26 @@ const BESIDE = '(min-width: 64rem)'
 // through the video and not on to the next.
 const CONTROLS = 64
 
+// Let go this far across, the next one comes; or, flicked, at this speed in
+// pixels a millisecond.
+const ACROSS = 60
+const FLICK = 0.3
+// How much of the finger's way the media goes where there is no next one.
+const GIVE = 0.3
+
+/** Whether a finger here is on a player's own controls. */
+function onControls(touch: Touch, target: Element | null) {
+  const player = target?.closest('video, audio')
+  return !!player && touch.clientY > player.getBoundingClientRect().bottom - CONTROLS
+}
+
 // The size the button, two fingers or two taps left the picture at, which
 // scrolls where it is larger than the screen. Null fits the screen.
 type Zoom = ZoomSize | null
 
-function ImageSlide({ image, zoom, stage, toggle, onSize, onClose }: {
+function ImageSlide({ image, active, zoom, stage, toggle, onSize, onClose }: {
   image: ViewerImage
+  active: boolean
   zoom: Zoom
   stage: RefObject<HTMLDivElement | null>
   toggle: RefObject<(() => void) | null>
@@ -73,7 +88,7 @@ function ImageSlide({ image, zoom, stage, toggle, onSize, onClose }: {
   onClose: () => void
 }) {
   const picture = useRef<HTMLImageElement>(null)
-  usePictureGestures(stage, picture, { fitted: zoom === null, onSize, onClose, toggle })
+  usePictureGestures(stage, picture, { fitted: zoom === null, onSize, onClose, toggle }, active)
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   return (
@@ -101,8 +116,15 @@ const fitted = (aspect = 16 / 9): CSSProperties => ({
 })
 
 /** A video, a GIF or a sound, with the browser's own controls. */
-function PlayerSlide({ image }: { image: ViewerImage }) {
+function PlayerSlide({ image, active }: { image: ViewerImage; active: boolean }) {
   const [failed, setFailed] = useState(false)
+  const player = useRef<HTMLMediaElement | null>(null)
+  const gif = image.type === 'gifv'
+  // Beside the one shown it waits, and stops once it is left.
+  useEffect(() => {
+    if (!active) player.current?.pause()
+    else if (gif) void player.current?.play().catch(() => {})
+  }, [active, gif])
   if (failed) {
     return (
       <div className="flex size-full items-center justify-center">
@@ -111,6 +133,7 @@ function PlayerSlide({ image }: { image: ViewerImage }) {
     )
   }
   const shared = {
+    ref: (element: HTMLMediaElement | null) => { player.current = element },
     src: image.url,
     'data-viewer-media': '',
     'aria-label': image.description || undefined,
@@ -119,16 +142,16 @@ function PlayerSlide({ image }: { image: ViewerImage }) {
   if (image.type === 'audio') {
     return (
       <div className="flex size-full items-center justify-center">
-        <audio {...shared} controls className="w-full max-w-md" />
+        <audio {...shared} controls preload={active ? 'metadata' : 'none'} className="w-full max-w-md" />
       </div>
     )
   }
   return (
     <div className={FITTER}>
-      {image.type === 'gifv' ? (
+      {gif ? (
         // Opened to be seen, so it plays whatever the setting for GIFs in a
         // timeline, as in Mastodon's viewer; a press stops it.
-        <video {...shared} poster={image.previewUrl ?? undefined} autoPlay loop muted playsInline
+        <video {...shared} poster={image.previewUrl ?? undefined} autoPlay={active} loop muted playsInline
           onClick={event => {
             const video = event.currentTarget
             if (video.paused) void video.play().catch(() => {})
@@ -136,7 +159,7 @@ function PlayerSlide({ image }: { image: ViewerImage }) {
           }}
           className="object-contain" style={fitted(image.aspect)} />
       ) : (
-        <video {...shared} poster={image.previewUrl ?? undefined} controls playsInline preload="metadata"
+        <video {...shared} poster={image.previewUrl ?? undefined} controls playsInline preload={active ? 'metadata' : 'none'}
           className="object-contain" style={fitted(image.aspect)} />
       )}
     </div>
@@ -159,6 +182,44 @@ function CoveredSlide({ image, cover, onShow }: {
   )
 }
 
+/**
+ * One of the media in its place on the track. Those beside the one shown are
+ * there for a swipe to bring in, and out of reach until it has.
+ */
+function Slide({ image, at, active, zoom, cover, toggle, onSize, onShow, onClose }: {
+  image: ViewerImage
+  /** Its place in the gallery. */
+  at: number
+  active: boolean
+  zoom: Zoom
+  cover: ViewerImage['cover'] | null
+  toggle: RefObject<(() => void) | null>
+  onSize: (size: ZoomSize | null) => void
+  onShow: () => void
+  onClose: () => void
+}) {
+  const stage = useRef<HTMLDivElement>(null)
+  return (
+    // The browser never zooms the page from here: two fingers zoom the picture
+    // (`usePictureGestures`), and one scrolls it once it is zoomed.
+    <div ref={stage} inert={!active} aria-hidden={!active || undefined}
+      className={`absolute inset-y-0 flex w-full overscroll-contain p-2 sm:p-4 ${zoom ? 'touch-pan-x touch-pan-y overflow-auto' : 'touch-none overflow-hidden'}`}
+      style={{ left: `${at * 100}%` }}
+      onClick={event => {
+        // The picture fills the screen, so the space around it stands in for a backdrop.
+        if (!(event.target as Element).closest('[data-viewer-media]')) onClose()
+      }}>
+      {cover ? (
+        <CoveredSlide image={image} cover={cover} onShow={onShow} />
+      ) : isPicture(image) ? (
+        <ImageSlide image={image} active={active} zoom={zoom} stage={stage} toggle={toggle} onSize={onSize} onClose={onClose} />
+      ) : (
+        <PlayerSlide image={image} active={active} />
+      )}
+    </div>
+  )
+}
+
 // Where the arrow keys are something else's than the viewer's.
 const TAKES_ARROWS = 'input, textarea, select, video, audio, iframe, [contenteditable], [role="radio"], [role="slider"], [role="tab"]'
 
@@ -177,9 +238,12 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
   const [zoomed, setZoomed] = useState<{ id: string; zoom: Zoom } | null>(null)
   // The posts whose hidden media the reader has asked for here.
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
-  const touch = useRef<{ x: number; y: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
-  const stage = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
+  // How far off its place the track was as a finger took it, or null while
+  // none has it.
+  const caught = useRef<number | null>(null)
   const toggle = useRef<(() => void) | null>(null)
   const close = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
@@ -205,7 +269,6 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
       const next = selected + (event.key === 'ArrowRight' ? 1 : -1)
       if (next < 0 || next >= images.length) return
       setZoomed(null)
-      stage.current?.scrollTo(0, 0)
       onSelect(next)
     }
     document.addEventListener('keydown', move, true)
@@ -213,22 +276,49 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
   }, [selected, images.length, onSelect])
   // A back swipe closes the viewer, not the page under it.
   useBackDismiss(selected !== null, () => { setZoomed(null); onClose() })
-  if (!image) return null
-  const zoom = zoomed?.id === image.id ? zoomed.zoom : null
-  const dismiss = () => { setZoomed(null); onClose() }
+  const zoom = image && zoomed?.id === image.id ? zoomed.zoom : null
   const change = (next: number) => {
     if (next < 0 || next >= images.length) return
     setZoomed(null)
-    if (stage.current) stage.current.scrollTo(0, 0)
     onSelect(next)
   }
+  // The track rests with the one shown in the frame (`transform`), and a finger
+  // moves it from there (`translate`). Let go, both glide to where it rests next.
+  const letGo = () => {
+    caught.current = null
+    track.current?.style.removeProperty('transition')
+    track.current?.style.removeProperty('translate')
+  }
+  useSwipe(selected !== null && images.length > 1 && !zoom, {
+    onMove: moved => {
+      const moving = track.current
+      if (!moving || !frame.current) return
+      if (caught.current === null) {
+        // Taken from where it is, which may be still on its way.
+        caught.current = moving.getBoundingClientRect().left - frame.current.getBoundingClientRect().left + index * frame.current.clientWidth
+        moving.style.transition = 'none'
+      }
+      const dx = caught.current + moved
+      moving.style.translate = `${images[index + (dx < 0 ? 1 : -1)] ? dx : dx * GIVE}px`
+    },
+    onEnd: (moved, velocity) => {
+      letGo()
+      const way = Math.sign(moved)
+      const along = velocity * way
+      if (along > FLICK || (along > -FLICK && Math.abs(moved) > ACROSS)) change(index - way)
+    },
+    onCancel: letGo,
+  }, frame, { from: (touch, target) => isClearOfEdges(touch) && !onControls(touch, target) })
+  if (!image) return null
+  const dismiss = () => { setZoomed(null); onClose() }
   const { post } = image
   const picture = isPicture(image)
   // Numbered within its post: an account's media goes on for as long as there
   // is more of it.
   const siblings = images.filter(other => other.post?.status.id === post?.status.id)
   const position = { number: siblings.indexOf(image) + 1, total: siblings.length }
-  const cover = image.cover && !revealed.has(post?.status.id ?? image.id) ? image.cover : null
+  const coverOf = (one: ViewerImage) => one.cover && !revealed.has(one.post?.status.id ?? one.id) ? one.cover : null
+  const cover = coverOf(image)
   const caption = cover ? null : image.description
   const link = post?.linked && !beside ? `/@${post.status.account.acct}/${post.status.id}` : null
   // A link to a page of the web client goes in place of the viewer's history
@@ -278,41 +368,20 @@ export function ImageViewer({ images, selected, onSelect, onClose, returnFocus }
                 <DialogClose render={<XButton ref={close} className="max-md:-my-0.5 pointer-coarse:after:-left-0.5" aria-label={t({ id: 'eunha.image_viewer.close_image_viewer', defaultMessage: 'Close image viewer' })} />} />
               </div>
             </header>
-            <div className="relative min-h-0 flex-1">
-              {/* The browser never zooms the page from here: two fingers zoom the
-                  picture (`usePictureGestures`), and one scrolls it once it is zoomed. */}
-              <div ref={stage} className={`absolute inset-0 flex overscroll-contain p-2 sm:p-4 ${zoom ? 'touch-pan-x touch-pan-y overflow-auto' : 'touch-none overflow-hidden'}`}
-                onClick={event => {
-                  // The picture fills the screen, so the space around it stands in for a backdrop.
-                  if (!(event.target as Element).closest('[data-viewer-media]')) dismiss()
-                }}
-                onTouchStart={event => {
-                  const point = event.touches[0]
-                  const player = (event.target as Element).closest('video, audio')
-                  const controls = !!player && !!point && point.clientY > player.getBoundingClientRect().bottom - CONTROLS
-                  touch.current = event.touches.length === 1 && point && !controls ? { x: point.clientX, y: point.clientY } : null
-                }}
-                onTouchCancel={() => { touch.current = null }}
-                onTouchEnd={event => {
-                  const point = event.changedTouches[0]
-                  const start = touch.current
-                  touch.current = null
-                  if (zoom || !point || !start) return
-                  const dx = point.clientX - start.x
-                  if (Math.abs(dx) > 60 && Math.abs(point.clientY - start.y) < Math.abs(dx) / 2) change(index + (dx < 0 ? 1 : -1))
-                }}>
-                {cover ? (
-                  <CoveredSlide key={image.id} image={image} cover={cover} onShow={() => {
-                    setRevealed(held => new Set(held).add(post?.status.id ?? image.id))
-                    // The button pressed is gone with the cover.
-                    close.current?.focus()
-                  }} />
-                ) : picture ? (
-                  <ImageSlide key={image.id} image={image} zoom={zoom} stage={stage} toggle={toggle}
-                    onSize={size => setZoomed(size && { id: image.id, zoom: size })} onClose={dismiss} />
-                ) : (
-                  <PlayerSlide key={image.id} image={image} />
-                )}
+            <div ref={frame} className={`relative min-h-0 flex-1 overflow-clip ${zoom ? '' : 'touch-none'}`}>
+              <div ref={track} className="absolute inset-0 transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+                style={{ transform: `translateX(${-index * 100}%)` }}>
+                {images.slice(Math.max(0, index - 1), index + 2).map(one => (
+                  <Slide key={one.id} image={one} at={images.indexOf(one)} active={one === image}
+                    zoom={one === image ? zoom : null} cover={coverOf(one)} toggle={toggle}
+                    onSize={size => setZoomed(size && { id: one.id, zoom: size })}
+                    onShow={() => {
+                      setRevealed(held => new Set(held).add(one.post?.status.id ?? one.id))
+                      // The button pressed is gone with the cover.
+                      close.current?.focus()
+                    }}
+                    onClose={dismiss} />
+                ))}
               </div>
             </div>
             {(images.length > 1 || caption || link) && <footer className="flex shrink-0 flex-col gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onClickCapture={follow}>

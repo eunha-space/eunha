@@ -72,13 +72,15 @@ export function usePictureGestures(
   stage: RefObject<HTMLElement | null>,
   picture: RefObject<HTMLImageElement | null>,
   gestures: PictureGestures,
+  /** Not for a picture waiting beside the one shown. */
+  enabled = true,
 ) {
   const latest = useRef(gestures)
   latest.current = gestures
 
   useEffect(() => {
     const area = stage.current
-    if (!area) return
+    if (!area || !enabled) return
     // Where the fingers came down, and the picture as it then was. `wanted` is
     // the width they ask for, which past the limits is not the width drawn.
     let grip: { points: Point[]; middle: Point; box: Box; wanted: number } | null = null
@@ -216,6 +218,8 @@ export function usePictureGestures(
       }
       if (!pull) return
       take(event)
+      // Nor a swipe sideways (`useSwipe`), however it goes on.
+      event.stopPropagation()
       const { from, box, trail } = pull
       pull.trail = [...trail.filter((p) => event.timeStamp - p.at < RECENT), { y: point.y, at: event.timeStamp }]
       const down = Math.max(0, point.y - from.y)
@@ -326,5 +330,5 @@ export function usePictureGestures(
       area.removeEventListener('touchend', onEnd)
       area.removeEventListener('touchcancel', onCancel)
     }
-  }, [stage, picture])
+  }, [stage, picture, enabled])
 }
