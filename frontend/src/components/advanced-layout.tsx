@@ -97,7 +97,7 @@ function Pane({
         {id === 'messages' && <NewMessageButton />}
         <XButton
           size="row"
-          className="pointer-coarse:after:-left-0.5"
+          className="my-0.75 ml-0.5 pointer-coarse:after:-left-0.5"
           aria-label={t({ id: 'eunha.advanced_layout.close_column', defaultMessage: 'Close {title}' }, { title: paneTitle(id) })}
           title={
             canClose ? t({ id: 'eunha.advanced_layout.close_column', defaultMessage: 'Close {title}' }, { title: paneTitle(id) }) : t({ id: 'eunha.advanced_layout.the_last_column_cannot_be_closed', defaultMessage: 'The last column cannot be closed' })

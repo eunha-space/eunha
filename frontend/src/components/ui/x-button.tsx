@@ -19,8 +19,9 @@ const xButtonVariants = cva(
         // In the corner or the bar of a window, which on a phone fills the
         // screen.
         window: "size-9 [--reach:--spacing(1)] md:size-8 md:[--reach:--spacing(1.5)] [&_svg:not([class*='size-'])]:size-5 md:[&_svg:not([class*='size-'])]:size-4.5",
-        // In a row, beside other buttons.
-        row: "size-8 [--reach:--spacing(1.5)] [&_svg:not([class*='size-'])]:size-4.5",
+        // In a row, beside other buttons: as tall as a small one is drawn, whose
+        // border is clear.
+        row: 'size-6.5 [--reach:--spacing(2.25)]',
         // In the corner of a picture, and of a small one.
         picture: 'size-7 [--reach:--spacing(2)]',
         thumbnail: "size-6 [--reach:--spacing(1)] [&_svg:not([class*='size-'])]:size-3.5",

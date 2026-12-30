@@ -92,7 +92,7 @@ export function PushPrompt({ token }: { token: string }) {
         </div>
         <XButton
           size="row"
-          className="-mt-0.5"
+          className="-mt-0.75"
           disabled={busy}
           aria-label={t({ id: 'dismissable_banner.dismiss', defaultMessage: 'Dismiss' })}
           onClick={() => {

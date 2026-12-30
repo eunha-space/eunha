@@ -240,7 +240,7 @@ export function FollowSuggestions({
               account={account}
               line={i > 0 && !(because && first)}
               action={
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   {/* An account an administrator named is suggested even when
                       it is kept out of the recommendations. */}
                   {mayHide && !suggestion.sources?.includes('featured') ? (

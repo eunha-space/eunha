@@ -152,6 +152,9 @@ test('a moderator reviews trending hashtags in the sidebar', async ({ page }) =>
   const pending = trends.getByRole('group', { name: 'Pending review' })
   await expect(pending.getByRole('link', { name: /#seoul/ })).toBeVisible()
   await expect(trends.getByText('#spam')).toHaveCount(0)
+  // Each of the two decisions has its icon.
+  for (const name of ['Allow #seoul to trend', 'Keep #seoul from trending'])
+    await expect(pending.getByRole('button', { name }).locator('svg')).toBeVisible()
 
   await pending.getByRole('button', { name: 'Allow #seoul to trend' }).click()
   await expect(pending).toHaveCount(0)

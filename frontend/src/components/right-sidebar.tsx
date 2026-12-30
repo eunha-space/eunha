@@ -170,7 +170,7 @@ function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }
   return (
     <XButton
       size="row"
-      className="pointer-coarse:after:-inset-x-0.5"
+      className="pointer-coarse:after:-inset-x-1"
       aria-label={label}
       title={label}
       disabled={busy}
@@ -179,7 +179,7 @@ function ReviewButton({ tag, token, allow }: { tag: { id: string; name: string }
         void reviewTag(tag, token, allow).finally(() => setBusy(false))
       }}
     >
-      {allow && <Check aria-hidden />}
+      {allow ? <Check aria-hidden /> : undefined}
     </XButton>
   )
 }
@@ -278,8 +278,11 @@ export function RightSidebar({ token }: { token: string | null }) {
               </div>
               {pending.map((tag) => (
                 <TrendRow key={tag.id} tag={tag}>
-                  <ReviewButton tag={tag} token={token} allow />
-                  <ReviewButton tag={tag} token={token} allow={false} />
+                  {/* Ending where the text above them does. */}
+                  <div className="mr-3 flex items-center gap-2">
+                    <ReviewButton tag={tag} token={token} allow />
+                    <ReviewButton tag={tag} token={token} allow={false} />
+                  </div>
                 </TrendRow>
               ))}
             </div>
