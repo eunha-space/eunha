@@ -1,8 +1,8 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 
-// What comes in while a timeline is open: posts that arrive while the reader
-// is further down wait behind a button, and posts sent while the connection
-// was down are fetched once it is back.
+// What comes in while a timeline is open: posts that arrive wait behind a
+// button, wherever the reader is, and posts sent while the connection was down
+// are fetched once it is back.
 const account = (id: string, name: string) => ({
   id, username: name, acct: name, display_name: name, note: '',
   url: `https://example.invalid/@${name}`, uri: `https://example.invalid/users/${name}`,
@@ -38,7 +38,7 @@ async function serve(page: Page, posts: Post[]) {
     })
   })
   await page.goto('/')
-  await expect(page.locator('[data-post]').first()).toBeVisible()
+  if (posts.length) await expect(page.locator('[data-post]').first()).toBeVisible()
   await expect.poll(() => sockets.length).toBeGreaterThan(0)
   return {
     connected: () => sockets.length,
@@ -63,10 +63,35 @@ async function scrollDown(page: Page) {
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400)
 }
 
-test('a post arriving at the top is drawn at once', async ({ page }) => {
+test('posts arriving at the top wait behind a button too', async ({ page }) => {
   const server = await serve(page, many(120, 20))
   server.send('update', post(121))
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  await expect(button(page)).toBeInViewport({ ratio: 1 })
+  await expect(text(page, 121)).toHaveCount(0)
+  await button(page).click()
+  await expect(text(page, 121)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('a post arriving on an empty timeline is drawn at once', async ({ page }) => {
+  const server = await serve(page, [])
+  server.send('update', post(121))
   await expect(text(page, 121)).toBeVisible()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('loading the timeline anew leaves nothing behind the button', async ({ page }) => {
+  const posts = many(120, 20)
+  const server = await serve(page, posts)
+  // More than the first page holds.
+  for (const p of many(145, 25).reverse()) {
+    posts.unshift(p)
+    server.send('update', p)
+  }
+  await expect(button(page)).toHaveText(/Show 25 new posts$/)
+  await page.keyboard.press('.')
+  await expect(text(page, 145)).toBeVisible()
   await expect(button(page)).toHaveCount(0)
 })
 
@@ -149,12 +174,16 @@ test('the button jumps straight to the top for less motion', async ({ page }) =>
   expect((await stops()).filter((y) => y > 0)).toEqual([])
 })
 
-test('scrolling back to the top shows the posts that waited', async ({ page }) => {
+test('scrolling back to the top leaves the posts behind the button', async ({ page }) => {
   const server = await serve(page, many(120, 20))
   await scrollDown(page)
   server.send('update', post(121))
   await expect(button(page)).toBeVisible()
   await page.mouse.wheel(0, -3000)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  await page.waitForTimeout(200)
+  await expect(text(page, 121)).toHaveCount(0)
+  await button(page).click()
   await expect(text(page, 121)).toBeVisible()
   await expect(button(page)).toHaveCount(0)
 })
@@ -165,13 +194,16 @@ test('posts sent while the connection was down are fetched', async ({ page }) =>
   posts.unshift(...many(145, 25))
   await server.drop()
   await expect.poll(server.connected, { timeout: 15_000 }).toBeGreaterThan(0)
-  await expect(text(page, 145)).toBeVisible({ timeout: 10_000 })
+  await expect(button(page)).toHaveText(/Show 25 new posts$/, { timeout: 10_000 })
+  await button(page).click()
+  await expect(text(page, 145)).toBeVisible()
   // All of them, over two pages, with nothing left out or drawn twice.
   await expect(text(page, 121)).toHaveCount(1)
   await expect(text(page, 125)).toHaveCount(1)
   await expect(text(page, 120)).toHaveCount(1)
   // And the new connection carries on.
   server.send('update', post(146))
+  await button(page).click()
   await expect(text(page, 146)).toBeVisible()
 })
 
@@ -217,6 +249,8 @@ test('one’s own post is drawn without waiting for the stream', async ({ page }
   // The stream then has nothing to add.
   server.send('update', post(121, mine))
   server.send('update', post(122))
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  await button(page).click()
   await expect(text(page, 122)).toBeVisible()
   await expect(text(page, 121)).toHaveCount(1)
   // Deleted elsewhere, it is not put back.
@@ -260,16 +294,18 @@ async function replyAbove(page: Page) {
   return { reply, answer: () => answer(), asked: () => asked }
 }
 
-test('a reply arriving is drawn once the posts above it are here', async ({ page }) => {
+test('a reply arriving is offered once the posts above it are here', async ({ page }) => {
   const above = await replyAbove(page)
   const server = await serve(page, many(120, 20))
   server.send('update', above.reply)
   await expect.poll(above.asked).toBe(1)
   // Posts with nothing to wait for do not wait for it.
   server.send('update', post(122))
+  await button(page).click()
   await expect(text(page, 122)).toBeVisible()
   await expect(text(page, 121)).toHaveCount(0)
   above.answer()
+  await button(page).click()
   await expect(page.locator('[data-post]').first()).toContainText('post 50.')
   await expect(page.locator('[data-post]').nth(1)).toContainText('post 121.')
 })
@@ -281,11 +317,13 @@ test('a reply deleted while it waits is not drawn', async ({ page }) => {
   await expect.poll(above.asked).toBe(1)
   server.send('delete', '121')
   server.send('update', post(122))
-  await expect(text(page, 122)).toBeVisible()
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/statuses')
   above.answer()
   await answered
   server.send('update', post(123))
+  await expect(button(page)).toHaveText(/Show 2 new posts$/)
+  await button(page).click()
   await expect(text(page, 123)).toBeVisible()
   await expect(text(page, 121)).toHaveCount(0)
 })
@@ -295,6 +333,7 @@ test('a reply keeps the posts above it when it is edited', async ({ page }) => {
   above.answer()
   const server = await serve(page, many(120, 20))
   server.send('update', above.reply)
+  await button(page).click()
   await expect(text(page, 50)).toBeVisible()
   server.send('status.update', { ...above.reply, content: '<p>edited.</p>' })
   await expect(page.getByText('edited.', { exact: true })).toBeVisible()
@@ -326,13 +365,19 @@ const pictured = (id: number, name = 'dave') => ({
   emojis: [{ shortcode: 'blob', url: '/media/blob.png', static_url: '/media/blob.png', visible_in_picker: true }],
 })
 
-test('a post arriving is drawn once its avatar and emoji are here', async ({ page }) => {
+test('a post asked for is drawn once its avatar and emoji are here', async ({ page }) => {
   const { answer, asked } = await pictures(page)
+  // The button waits for the avatar, so only the emoji is kept back.
+  await page.route('**/media/dave.png', (r) => r.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" />',
+  }))
   const server = await serve(page, many(120, 20))
   server.send('update', pictured(121))
-  await expect.poll(() => [...asked].sort()).toEqual(['/media/blob.png', '/media/dave.png'])
   // The one after it has nothing to wait for but its turn.
   server.send('update', post(122))
+  await expect(button(page)).toHaveText(/Show 2 new posts$/)
+  await button(page).click()
+  await expect.poll(() => asked).toContain('/media/blob.png')
   await page.waitForTimeout(200)
   await expect(text(page, 121)).toHaveCount(0)
   await expect(text(page, 122)).toHaveCount(0)
@@ -355,7 +400,8 @@ test('a post whose pictures do not come is drawn without them', async ({ page })
   const { asked } = await pictures(page)
   const server = await serve(page, many(120, 20))
   server.send('update', pictured(121, 'missing'))
-  await expect.poll(() => asked.length).toBe(2)
+  await button(page).click()
+  await expect.poll(() => asked).toContain('/media/blob.png')
   // Its avatar is gone and its emoji never answers.
   await expect(text(page, 121)).toBeVisible({ timeout: 10_000 })
 })
@@ -372,6 +418,7 @@ test('a post’s hidden media is not fetched as it arrives', async ({ page }) =>
       description: null, blurhash: null, meta: {},
     }],
   })
+  await button(page).click()
   await expect(text(page, 121)).toBeVisible()
   expect(asked.filter((path) => path.includes('secret'))).toEqual([])
 })

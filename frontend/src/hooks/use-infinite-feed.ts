@@ -94,6 +94,8 @@ export function useInfiniteFeed<T extends { id: string }>(
   // Goes up with each page that lands, and `loadMore` with it: see
   // `InfiniteScroll`.
   const [landed, setLanded] = useState(0)
+  // Goes up with each first page alone.
+  const [loads, setLoads] = useState(0)
 
   const fetchRef = useRef<(maxId?: string) => Promise<Page<T>>>(null!)
   fetchRef.current = (maxId) => fetchPage(maxId).then((page) => toPage<T>(page))
@@ -184,6 +186,7 @@ export function useInfiniteFeed<T extends { id: string }>(
         landedRun.current = run
         const land = () => {
           setItems(page.items)
+          setLoads((n) => n + 1)
           setLanded((n) => n + 1)
           setDone(page.items.length === 0 || page.next === null)
         }
@@ -254,5 +257,5 @@ export function useInfiniteFeed<T extends { id: string }>(
   const peekPage = useCallback((maxId?: string) => fetchRef.current(maxId).then((page) => page.items), [])
 
   // `restored`: brought back as it was left, so it lacks whatever came since.
-  return { items, error, loadingMore, done, loadMore, mutate, reload, peek: peekPage, restored: !!restored }
+  return { items, error, loadingMore, done, loadMore, mutate, reload, loads, peek: peekPage, restored: !!restored }
 }

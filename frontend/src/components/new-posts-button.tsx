@@ -10,8 +10,8 @@ import { buttonAuthors } from '@/lib/post-pictures.ts'
 import { t } from '@/i18n.tsx'
 
 /**
- * The way to the posts that came in while the reader was further down a
- * timeline, over its top, with who wrote them, as X has it: at most three,
+ * The way to the posts that came in while a timeline was open, over its
+ * top, with who wrote them, as X has it: at most three,
  * and no one for a boost. Goes before the timeline, in what scrolls with it.
  * It comes down from above the window as it appears, with their avatars loaded
  * (`useStatusStreaming`).

@@ -205,11 +205,12 @@ Web client timelines
 --------------------
 
 The web client's home, local, federated and hashtag timelines follow their
-streams. A post that arrives while the reader is at the top is drawn there.
-While they are further down it is held back, so the page does not move under
-them, behind a **Show N new posts** button over the timeline with the faces of
-up to three authors. Pressing it, or scrolling up to the top, shows them.
-Pressing it glides the timeline back up to the top in a quarter of a second,
+streams. A post that arrives is held back, so the page does not move under the
+reader, behind a **Show N new posts** button over the timeline with the faces of
+up to three authors. That goes for the top of the timeline as well as further
+down: only pressing the button, or loading the timeline anew, shows them. A
+timeline with no posts yet draws the first to arrive at once.
+Pressing the button glides the timeline to the top in a quarter of a second,
 as X's does, and the posts come in there once it arrives. So does going to the
 top any other way: clicking the navigation's row for the page already open, or
 pressing `.`, both of which load it anew, and clicking a column's title. From
@@ -234,8 +235,8 @@ Events sent while the connection was down are not sent again. Each time the
 connection is made again, and when a timeline is brought back by Back or
 Forward, the client fetches the timeline's newest pages, one to three seconds
 later, until a page reaches a post it already had. If five pages do not get
-that far, or a page cannot be fetched, the timeline is loaded anew: at once at
-the top, or by the button, which then gives no count.
+that far, or a page cannot be fetched, the button gives no count, and pressing
+it loads the timeline anew.
 
 
 Differences

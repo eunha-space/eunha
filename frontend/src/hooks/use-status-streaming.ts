@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
@@ -12,6 +12,8 @@ type StatusFeed = {
   items: mastodon.v1.Status[] | null
   restored: boolean
   reload: () => void
+  // How many times its first page has been fetched and drawn.
+  loads: number
   peek: (maxId?: string) => Promise<mastodon.v1.Status[]>
   mutate: (fn: (items: mastodon.v1.Status[]) => mastodon.v1.Status[]) => void
 }
@@ -43,7 +45,7 @@ function withoutQuoteApproval(status: mastodon.v1.Status): mastodon.v1.Status {
   return bare
 }
 
-/** Posts held back while the reader is further down (`NewPostsButton`). */
+/** Posts that came in, held back until asked for (`NewPostsButton`). */
 export interface FreshPosts {
   posts: mastodon.v1.Status[]
   // There are more than were fetched; showing them loads the feed anew.
@@ -89,11 +91,11 @@ function withHeld(items: mastodon.v1.Status[], held: Held) {
 }
 
 /**
- * Keeps a timeline up to date from its stream. A post that arrives while the
- * reader is at the top is drawn there; further down it is held back, so the
- * page does not move under them, until they ask for it (`NewPostsButton`) or
- * scroll up to the top. Either way it is drawn once its pictures are here, or
- * have taken too long, so that it comes in whole.
+ * Keeps a timeline up to date from its stream. A post that arrives is held
+ * back, so the page does not move under the reader, until they ask for it
+ * (`NewPostsButton`), at the top as well as further down. It is then drawn once
+ * its pictures are here, or have taken too long, so that it comes in whole. A
+ * timeline with nothing in it draws the post at once.
  *
  * Events sent while the connection was down are gone, so each time it is made
  * again the newest pages are fetched, until one reaches a post the feed had.
@@ -135,7 +137,7 @@ export function useStatusStreaming({
   const run = useRef(0)
   // Posts from the stream still being prepared, as they are now.
   const preparing = useRef(new Map<string, mastodon.v1.Status>())
-  // Posts waiting for their pictures are drawn in the order they came, so one
+  // Posts waiting for their pictures are taken in the order they came, so one
   // that is slow holds back the ones after it, which wait no longer for it
   // than for their own.
   const line = useRef({ length: 0, end: Promise.resolve() })
@@ -173,8 +175,8 @@ export function useStatusStreaming({
         const add = (status: mastodon.v1.Status) => {
           const has = (list: mastodon.v1.Status[]) => list.some((item) => hasStatusId(item, status.id))
           const merged = (list: mastodon.v1.Status[]) => list.map((item) => mergeStatus(item, status))
-          // While those held are about to go in, it joins them, to stay above.
-          if (has(latest.current.items ?? []) || (atTop(top.current) && !taking.current)) {
+          const items = latest.current.items ?? []
+          if (!items.length || has(items)) {
             mutate((list) => (has(list) ? merged(list) : [status, ...list]))
             return
           }
@@ -196,11 +198,11 @@ export function useStatusStreaming({
         }
         const draw = (prepared: mastodon.v1.Status) => {
           if (mine !== run.current || !waiting.has(status.id)) return
-          // One to be held back may never be looked at: only what the button
-          // shows of it is loaded now, and the rest when it is asked for
-          // (`show`).
-          const seen = atTop(top.current)
-          const loading = seen ? loadPictures([prepared]) : loadButtonAvatars([prepared])
+          // One held back may never be looked at: only what the button shows
+          // of it is loaded now, and the rest when it is asked for (`show`).
+          const loading = latest.current.items?.length
+            ? loadButtonAvatars([prepared])
+            : loadPictures([prepared])
           const queue = line.current
           if (!loading && !queue.length) {
             finish(prepared)
@@ -209,8 +211,6 @@ export function useStatusStreaming({
           queue.length++
           queue.end = queue.end
             .then(() => loading)
-            // The reader may have come up to the top meanwhile.
-            .then(() => (!seen && atTop(top.current) ? loadPictures([prepared]) : null))
             .then(() => {
               queue.length--
               finish(prepared)
@@ -235,7 +235,7 @@ export function useStatusStreaming({
         everywhere((items) => items.filter((item) => !hasStatusId(item, event.payload)))
       }
     },
-    [mutate, hold, bogusQuotePolicy, top, prepare, loadPictures],
+    [mutate, hold, bogusQuotePolicy, prepare, loadPictures],
   )
 
   const take = useCallback(
@@ -277,8 +277,25 @@ export function useStatusStreaming({
     [subscribe, token, hold],
   )
 
+  // A first page fetched anew has what was held, or its next pages do, but for
+  // what came after it was sent.
+  const { loads } = feed
+  useLayoutEffect(() => {
+    const newest = latest.current.items?.[0]?.id
+    if (now.current === NONE || !newest) return
+    const after = (s: mastodon.v1.Status) => BigInt(s.id) > BigInt(newest)
+    hold((h) => {
+      const live = h.live.filter(after)
+      const missed = h.missed.filter(after)
+      return live.length || missed.length ? { live, missed, more: false } : NONE
+    })
+  }, [loads, hold])
+
   const catchUp = useCallback(async () => {
     const mine = run.current
+    const loaded = latest.current.loads
+    // Loaded anew meanwhile, it has nothing to catch up on.
+    const stale = () => mine !== run.current || loaded !== latest.current.loads
     const had = latest.current.items
     if (!had) return
     const known = new Set(
@@ -291,7 +308,7 @@ export function useStatusStreaming({
     let more = true
     let maxId: string | undefined
     for (let i = 0; more && i < CATCH_UP_PAGES; i++) {
-      if (mine !== run.current) return
+      if (stale()) return
       // Failing to ask leaves `more` true, so the reader is offered a reload
       // rather than left with a gap that nothing shows.
       const page = await peek(maxId).catch(() => null)
@@ -300,16 +317,13 @@ export function useStatusStreaming({
       more = page.length > 0 && !page.some((s) => known.has(s.id))
       maxId = page.at(-1)?.id
     }
-    if (mine !== run.current || (!missed.length && !more)) return
+    if (stale() || (!missed.length && !more)) return
     const found = { live: [], missed: bogusQuotePolicy ? missed.map(withoutQuoteApproval) : missed, more }
-    await (atTop(top.current) && !more
-      ? loadPictures(found.missed.slice(0, IN_VIEW))
-      : loadButtonAvatars(found.missed))
-    if (mine !== run.current) return
-    // Any held at the top are about to go in, and these go with them.
-    if (atTop(top.current) && now.current === NONE) take(found)
+    await loadButtonAvatars(found.missed)
+    if (stale()) return
+    if (!latest.current.items?.length) take(found)
     else hold((h) => ({ live: h.live, missed: [...found.missed, ...h.missed], more: h.more || more }))
-  }, [peek, take, hold, top, bogusQuotePolicy, loadPictures])
+  }, [peek, take, hold, bogusQuotePolicy])
 
   const onOpen = useCallback(
     (again: boolean) => {
@@ -331,21 +345,8 @@ export function useStatusStreaming({
     return withHeld(items, held).filter((s) => !known.has(s.id))
   }, [held, feed.items])
 
-  // Reaching the top is asking for them.
-  const waiting = posts.length > 0 || held.more
-  useEffect(() => {
-    if (!waiting) return
-    const target: HTMLElement | Window = scrollerOf(top.current) ?? window
-    const onScroll = () => {
-      if (atTop(top.current)) takeHeld()
-    }
-    target.addEventListener('scroll', onScroll, { passive: true })
-    return () => target.removeEventListener('scroll', onScroll)
-  }, [waiting, takeHeld, top])
-
   // Glides up first and shows them once there, so they come in at the top,
-  // in view, as X has it. Reaching the top on the way may have shown them
-  // already.
+  // in view, as X has it.
   const show = useCallback(() => {
     // Loading on the way up, they have less to wait for there.
     const { live, missed, more } = now.current

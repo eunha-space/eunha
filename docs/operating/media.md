@@ -121,11 +121,11 @@ with how many more there are. Pressing it opens the viewer, which also plays a
 video. In a post drawn whole, audio keeps its player, and a file of an unknown
 kind its link.
 
-A post that streams into the top of a timeline is put there once its avatar,
-custom emoji and media have loaded, or after three seconds without them, so
-that it comes in whole. **Show new posts** waits the same way for the avatars it
-shows, the posts behind it load the rest when they are asked for, and media
-behind a cover is not fetched until it is shown.
+A post that streamed in is put at the top of its timeline, when the reader asks
+for it, once its avatar, custom emoji and media have loaded, or after three
+seconds without them, so that it comes in whole. **Show new posts** waits the
+same way for the avatars it shows, the posts behind it load the rest when they
+are asked for, and media behind a cover is not fetched until it is shown.
 
 `meta.original` is `image_geometry` for an image and `video_metadata` for
 the rest — width, height, the frame rate as Ruby writes a rational

@@ -148,7 +148,7 @@ export function StatusFeed({
     const posts = withoutMessages(feed.items)
     return after && posts ? posts.filter((s) => !after.has((s.reblog ?? s).id)) : posts
   }, [feed.items, after])
-  // Posts that come in at the top while the reader is there settle into
+  // Posts put in at the top while the reader is there settle into
   // place; the first page takes its placeholder's place with a fade.
   const ids = useMemo(() => statuses?.map((s) => s.id) ?? null, [statuses])
   const arrived = useArrivedIds(ids, top)
