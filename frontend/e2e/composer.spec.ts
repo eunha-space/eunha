@@ -371,7 +371,7 @@ test('the focused field has no outline and keeps its placeholder', async ({ page
   expect(placeholder).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/)
 })
 
-test('the writing area grows with its content and then scrolls', async ({ page }) => {
+test('the writing area grows with its content, which the window then scrolls', async ({ page }) => {
   await signedIn(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'New post', exact: true }).click()
@@ -393,7 +393,9 @@ test('the writing area grows with its content and then scrolls', async ({ page }
       const textarea = panel.querySelector('textarea')!
       return {
         textarea: textarea.getBoundingClientRect().height,
-        textareaScrolls: textarea.scrollHeight > textarea.clientHeight,
+        // One thing scrolls, not the field within what scrolls around it.
+        textareaScrolls: textarea.scrollHeight > textarea.clientHeight + 1,
+        windowScrolls: scroller.scrollHeight > scroller.clientHeight + 1,
         slack:
           scroller.getBoundingClientRect().bottom -
           content.getBoundingClientRect().bottom,
@@ -412,7 +414,8 @@ test('the writing area grows with its content and then scrolls', async ({ page }
   await page.getByRole('textbox').fill('a line\n'.repeat(60))
   const full = await geometry()
   expect(full.textarea).toBeGreaterThan(grown.textarea)
-  expect(full.textareaScrolls).toBe(true)
+  expect(full.textareaScrolls).toBe(false)
+  expect(full.windowScrolls).toBe(true)
 })
 
 test('the composer rejects an oversized attachment before uploading', async ({ page }) => {
@@ -679,6 +682,64 @@ test.describe('on a phone', () => {
     await expect.poll(atFoot).toBe(true)
     await expect(controls.getByRole('button', { name: 'Post', exact: true })).toBeVisible()
     await expect(controls.getByRole('button', { name: 'Add media' })).toBeVisible()
+  })
+
+  // An app's web view ends at the keyboard, which the page is told of first as
+  // less of it being seen, and then by becoming shorter itself, with what is
+  // seen as it was.
+  test('the keyboard is not taken from the window twice where the page ends at it', async ({ page }) => {
+    await page.addInitScript(() => {
+      // Ahead of the page's own listeners.
+      visualViewport!.addEventListener('resize', (event) => {
+        if (event.isTrusted) event.stopImmediatePropagation()
+      })
+    })
+    await signedIn(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).first().click()
+    const field = page.getByPlaceholder('What would you like to say?')
+    await field.fill('a line\n'.repeat(60))
+    const size = page.viewportSize()!
+    const height = Math.round(size.height / 2)
+    await page.evaluate((height) => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: height })
+      visualViewport!.dispatchEvent(new Event('resize'))
+    }, height)
+    await page.setViewportSize({ width: size.width, height })
+
+    const controls = page.getByTestId('compose-controls')
+    await expect.poll(() => controls.evaluate((el) =>
+      el.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 4)))).toBe(true)
+    // There is text above them, not the window's title.
+    await expect.poll(() => field.evaluate((el) => {
+      const { top } = document.querySelector('[data-testid="compose-controls"]')!.getBoundingClientRect()
+      return document.elementFromPoint(innerWidth / 2, top - 30) === el
+    })).toBe(true)
+  })
+
+  test('the line being written stays in sight above the controls as the keyboard comes and grows', async ({ page }) => {
+    await signedIn(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New post', exact: true }).first().click()
+    const field = page.getByPlaceholder('What would you like to say?')
+    await field.fill('a line\n'.repeat(60) + 'the last')
+    const see = (part: number) => page.evaluate((part) => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: innerHeight * part })
+      visualViewport!.dispatchEvent(new Event('resize'))
+    }, part)
+    // The caret is on the last line, at the field's foot.
+    const lastSeen = () => field.evaluate((el) => {
+      const { left, bottom } = el.getBoundingClientRect()
+      return document.elementFromPoint(left + 20, bottom - 20) === el
+    })
+
+    for (const part of [0.6, 0.5]) {
+      await see(part)
+      await expect.poll(lastSeen).toBe(true)
+    }
+    await field.press('Enter')
+    await field.pressSequentially('and one more')
+    await expect.poll(lastSeen).toBe(true)
   })
 
   test('a post that fails says so above the keyboard', async ({ page }) => {
