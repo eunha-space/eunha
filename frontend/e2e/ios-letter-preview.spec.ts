@@ -67,7 +67,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.route('**/api/v1/accounts/lookup**', (r) => r.fulfill({ json: people[1] }))
     await page.route('**/api/v1/accounts/21/**', (r) => r.fulfill({ json: [] }))
     await page.goto('/')
-    await expect(page.locator('[data-letter]').first()).toBeVisible()
+    await expect(page.locator('[data-post] [data-letter]').first()).toBeVisible()
     await shot('home')
     await page.goto('/@willow@other.example')
     await expect(page.locator('[data-profile-picture]')).toBeVisible()
