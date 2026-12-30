@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { mastodon } from '../masto.ts'
-import { getCachedInstance, getInstance, uploadMedia } from '../api.ts'
+import { getLoadedInstance, getInstance, uploadMedia } from '../api.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
@@ -70,7 +70,7 @@ export function useUploads(
   }
 
   const add = async (files: File[]) => {
-    const limits = (getCachedInstance() ?? (await getInstance().catch(() => null)))?.configuration?.mediaAttachments
+    const limits = (getLoadedInstance() ?? (await getInstance().catch(() => null)))?.configuration?.mediaAttachments
     const fit = files.filter((file) => {
       const limit = file.type.startsWith('image/') ? limits?.imageSizeLimit : limits?.videoSizeLimit
       if (limit === undefined || file.size <= limit) return true
