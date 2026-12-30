@@ -120,6 +120,9 @@ that are in *frontend/src/components/skeletons.tsx*:
     fixed one (*frontend/src/lib/media-shape.ts*).
  -  What only some have, and is known late, goes last on the page or in among
     posts below the window (*frontend/src/lib/late-row.ts*).
+ -  What the frame around every page needs, such as whether the server takes
+    sign-ups, the server writes into the page
+    (*frontend/src/lib/server-meta.ts*).
 
 What this browser has seen already is drawn at once, without a skeleton.
 

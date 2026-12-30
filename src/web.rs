@@ -661,6 +661,18 @@ pub fn local_feed_for_visitors(state: &AppState, settings: &crate::settings::Sna
         && settings.string("local_live_feed_access") == "public"
 }
 
+/// `local_live_feed_access` and `remote_live_feed_access`, in that order. The
+/// second is `limited` in limited federation mode, where nobody is offered
+/// that feed.
+pub fn live_feed_access(state: &AppState, settings: &crate::settings::Snapshot) -> String {
+    let remote = if state.instance.limited_federation_mode {
+        "limited".to_owned()
+    } else {
+        settings.string("remote_live_feed_access")
+    };
+    format!("{} {remote}", settings.string("local_live_feed_access"))
+}
+
 async fn serve_page(state: &AppState, page: Page) -> Response {
     let Some(html) = dist_html("index.html").await else {
         return (
@@ -749,6 +761,18 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
     head.push_str(&format!(
         r#"<meta name="sign-up-through-provider-only" content="{}" />"#,
         state.instance.oidc.only()
+    ));
+    // Whether anyone may sign up, at once or with an approval, and who may
+    // read the live feeds, as `/api/v2/instance` says: which ways in and which
+    // timelines the web app draws before that answers, for nothing to move
+    // when it does.
+    head.push_str(&format!(
+        r#"<meta name="sign-ups-enabled" content="{}" />"#,
+        settings.registrations_mode(&state.instance).enabled()
+    ));
+    head.push_str(&format!(
+        r#"<meta name="live-feed-access" content="{}" />"#,
+        escape_html_attribute(&live_feed_access(state, &settings))
     ));
     let favicon = crate::site::uploads::find(state, "favicon")
         .await

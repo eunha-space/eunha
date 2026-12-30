@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { getMeAccount } from '../me.ts'
 import { liveFeedsFor, useReclickRefresh } from '@/components/top-bar.tsx'
 import { RefreshBar } from '@/components/refresh-bar.tsx'
-import { landingPage, siteName } from '@/lib/server-meta.ts'
+import { landingPage, liveFeedAccessOfPage, siteName } from '@/lib/server-meta.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { useRefreshEdge } from '@/lib/refresh.ts'
 import { noteVisit, resumeState } from '@/lib/resume.ts'
@@ -17,7 +17,8 @@ import { cn } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
 
 /** The tabs, in order: the timelines this reader may read. Null stands for one
- *  most servers have, until the instance has said which there are. */
+ *  most servers have, until the page or the instance has said which
+ *  there are. */
 export function useTimelineTabs() {
   const token = getToken()
   const [instance, setInstance] = useState(getCachedInstance)
@@ -40,7 +41,7 @@ export function useTimelineTabs() {
   const access = liveFeedsFor(token, getMeAccount())
   const local = access.local || pathname === '/local'
   const federated = access.federated || pathname === '/public'
-  const unknown = !instance && !failed
+  const unknown = !instance && !failed && !liveFeedAccessOfPage()
   const tabs: ({ to: string; label: string } | null)[] = [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
     ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: siteName() }] : unknown && (token || !federated) ? [null] : []),
