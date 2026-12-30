@@ -38,7 +38,7 @@ export function AccountAvatar({ account, className }: { account: mastodon.v1.Acc
   return (
     <Avatar className={className} {...avatar.hover}>
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback />
+      <AvatarFallback acct={account.acct} />
     </Avatar>
   )
 }

@@ -1011,7 +1011,7 @@ export function StatusCard({
             <AccountLink account={status.account} className="shrink-0" {...avatar.hover}>
               <Avatar size="lg">
                 <AvatarImage src={avatar.src} alt="" />
-                <AvatarFallback />
+                <AvatarFallback acct={status.account.acct} />
               </Avatar>
             </AccountLink>
             {threadLine && (

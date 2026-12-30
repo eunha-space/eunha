@@ -84,7 +84,7 @@ function MoreFromAuthor({ account }: { account: mastodon.v1.Account }) {
             >
               <Avatar className="size-4 rounded-sm">
                 <AvatarImage src={avatar.src} alt="" />
-                <AvatarFallback />
+                <AvatarFallback acct={account.acct} />
               </Avatar>
               <DisplayName account={account} className="truncate" />
             </Link>

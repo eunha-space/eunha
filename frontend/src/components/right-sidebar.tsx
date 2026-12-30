@@ -297,7 +297,7 @@ export function RightSidebar({ token }: { token: string | null }) {
                 <Link to={`/@${account.acct}`} className="flex min-w-0 flex-1 items-center gap-2.5 no-underline">
                   <Avatar className="size-8">
                     <AvatarImage src={account.avatarStatic} alt="" />
-                    <AvatarFallback />
+                    <AvatarFallback acct={account.acct} />
                   </Avatar>
                   <span className="min-w-0 text-sm">
                     <DisplayName account={account} className="block truncate font-medium" />

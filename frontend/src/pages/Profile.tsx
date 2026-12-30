@@ -1292,7 +1292,7 @@ function ProfilePage() {
               })}
             >
               <AvatarImage src={avatar.src} alt="" onFailed={() => setFailedAvatar(account.avatar)} />
-              <AvatarFallback />
+              <AvatarFallback acct={account.acct} />
             </Avatar>
             {avatarOpens && (
               <ImageViewer

@@ -56,7 +56,7 @@ function Operator({ account }: { account: mastodon.v1.Account }) {
     >
       <Avatar className="size-10" {...avatar.hover}>
         <AvatarImage src={avatar.src} alt="" />
-        <AvatarFallback />
+        <AvatarFallback acct={account.acct} />
       </Avatar>
       <div className="min-w-0 flex-1">
         <DisplayName account={account} className="block truncate font-medium" />

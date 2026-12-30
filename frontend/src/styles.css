@@ -942,10 +942,26 @@ a.mention-chip:hover {
   vertical-align: middle;
 }
 
-/* Someone without a picture. */
+/* Someone without a picture: the first letter of their handle, or an icon. */
+.mention-chip :is(span, svg).mention-avatar {
+  background-color: color-mix(in oklab, currentColor 20%, transparent);
+}
+
+.mention-chip span.mention-avatar {
+  line-height: 1.1em;
+  text-align: center;
+}
+
+/* A block, so that the smaller letter is in the middle of its line rather than
+   on the baseline of the handle's size. */
+.mention-chip span.mention-avatar::before {
+  display: block;
+  font-size: 0.68em;
+  content: attr(data-letter);
+}
+
 .mention-chip svg.mention-avatar {
   padding: 0.18em;
-  background-color: color-mix(in oklab, currentColor 20%, transparent);
   fill: currentColor;
   stroke: currentColor;
   stroke-width: 2;

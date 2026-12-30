@@ -35,7 +35,7 @@ export function AccountRow({
       >
         <Avatar className="size-10" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
-          <AvatarFallback />
+          <AvatarFallback acct={account.acct} />
         </Avatar>
         <div className="min-w-0">
           <DisplayName account={account} className="block truncate font-medium" />
@@ -70,7 +70,7 @@ export function PersonRow({
     <div className="hover:bg-muted/50 relative flex gap-3 rounded-lg px-2 pointer-coarse:select-none" {...avatar.hover}>
       <Avatar className="mt-3 size-10">
         <AvatarImage src={avatar.src} alt="" />
-        <AvatarFallback />
+        <AvatarFallback acct={account.acct} />
       </Avatar>
       <div className={cn('min-w-0 flex-1 py-3', line && 'border-t')}>
         <div className="flex items-start gap-2">

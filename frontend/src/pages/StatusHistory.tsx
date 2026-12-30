@@ -115,7 +115,7 @@ export default function StatusHistory() {
           {author && (
             <Avatar className="size-5" {...avatar.hover}>
               <AvatarImage src={avatar.src} alt="" />
-              <AvatarFallback />
+              <AvatarFallback acct={author.acct} />
             </Avatar>
           )}
           <Link

@@ -732,7 +732,7 @@ function AccountLabel({ account, size, detail }: { account: LabelledAccount; siz
     <>
       <Avatar className={size} aria-hidden>
         <AvatarImage src={account.avatarStatic ?? account.avatar} alt="" />
-        <AvatarFallback />
+        <AvatarFallback acct={account.acct} />
       </Avatar>
       <span className="min-w-0 flex-1 leading-tight">
         <DisplayName
@@ -887,7 +887,7 @@ function AccountCard({
       >
         <Avatar className="size-9" {...avatar.hover}>
           <AvatarImage src={avatar.src} alt="" />
-          <AvatarFallback />
+          <AvatarFallback acct={account.acct} />
           {otherUnread && <OtherUnreadDot />}
         </Avatar>
         <span className="min-w-0 flex-1">
@@ -940,7 +940,7 @@ function DrawerProfile({
   const picture = (
     <Avatar className={shortcuts.length > 0 ? 'size-12' : 'size-10'} {...avatar.hover}>
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback />
+      <AvatarFallback acct={account.acct} />
       {otherUnread && shortcuts.length === 0 && <OtherUnreadDot className="ring-sidebar" />}
     </Avatar>
   )
@@ -964,7 +964,7 @@ function DrawerProfile({
               >
                 <Avatar className="size-8">
                   <AvatarImage src={other.avatar} alt="" />
-                  <AvatarFallback />
+                  <AvatarFallback acct={other.acct} />
                 </Avatar>
                 {unread > 0 && (
                   <span aria-hidden className="bg-primary text-primary-foreground ring-sidebar absolute top-0 right-0 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 font-semibold tabular-nums ring-2">
@@ -1501,7 +1501,7 @@ function DrawerButton({ account }: { account: MeAccount | null }) {
       {account ? (
         <Avatar className="size-8">
           <AvatarImage src={account.avatarStatic ?? account.avatar} alt="" />
-          <AvatarFallback />
+          <AvatarFallback acct={account.acct} />
           {otherUnread && <OtherUnreadDot />}
         </Avatar>
       ) : (

@@ -27,7 +27,7 @@ function Account({ me }: { me: MeAccount }) {
       {...avatar.hover}
     >
       <AvatarImage src={avatar.src} alt="" />
-      <AvatarFallback />
+      <AvatarFallback acct={me.acct} />
     </Avatar>
   )
 }

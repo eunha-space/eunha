@@ -47,9 +47,9 @@ The body of these two requests may be up to 17 MB, room for both images.
 An account without an avatar or header of its own is given
 `/avatars/original/missing.png` or `/headers/original/missing.png`, which the
 server has itself, as Mastodon has them in its *public/*: nothing has to be put
-in the bucket. The web client does not show either: it draws an icon of a
-person in the place of an avatar that is not set or does not load, and leaves
-out a header that is not or does not.
+in the bucket. The web client does not show either: it draws the first letter
+of the handle in the place of an avatar that is not set or does not load, and
+leaves out a header that is not or does not.
 
 
 Media uploads

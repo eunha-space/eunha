@@ -110,7 +110,7 @@ function AccountCard({ account }: { account: mastodon.v1.Account }) {
         <Link to={`/@${account.acct}`} className="shrink-0" {...avatar.hover}>
           <Avatar className="size-12">
             <AvatarImage src={avatar.src} alt="" />
-            <AvatarFallback />
+            <AvatarFallback acct={account.acct} />
           </Avatar>
         </Link>
         {token && relationship && (

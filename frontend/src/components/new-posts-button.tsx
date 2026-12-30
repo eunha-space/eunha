@@ -33,7 +33,7 @@ export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
             {authors.map((account) => (
               <Avatar key={account.id} size="sm" className="size-5">
                 <AvatarImage src={account.avatarStatic} alt="" />
-                <AvatarFallback />
+                <AvatarFallback acct={account.acct} />
               </Avatar>
             ))}
           </AvatarGroup>

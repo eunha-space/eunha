@@ -22,7 +22,7 @@ const BESIDE = 32 + 52
 const AROUND_QUOTE = 18
 
 const plain = (src: string | null | undefined): Picture[] => (src ? [{ key: src, src }] : [])
-// An avatar that is not set is drawn as an icon.
+// An avatar that is not set is drawn as a letter.
 const face = (src: string | null | undefined): Picture[] => (hasCustomAvatar(src) ? plain(src) : [])
 
 function emoji(emojis: EmojiList, prefs: ReadingPreferences): Picture[] {

@@ -128,7 +128,7 @@ function TreeNode(props: NodeProps) {
           {isMember ? <Link to={`/@${node.acct}`} tabIndex={-1} className="flex min-w-0 flex-1 items-center gap-2 no-underline">
             <Avatar className="size-8 shrink-0" {...avatar.hover}>
               <AvatarImage src={avatar.src} alt="" />
-              <AvatarFallback />
+              <AvatarFallback acct={node.acct} />
             </Avatar>
             <div className="min-w-0">
               <div className="truncate font-medium">{name}{node.id === me && <span className="text-muted-foreground text-xs"> {t({ id: 'eunha.invite_tree.you', defaultMessage: '(you)' })}</span>}</div>
