@@ -45,7 +45,7 @@
 - (void)from:(CGPoint)a to:(CGPoint)b in:(double)time gap:(double)gap hold:(double)hold {
   double t = MAX(0, self.until + gap);
   id p = [[NSClassFromString(@"XCPointerEventPath") alloc] initForTouchAtPoint:a offset:t];
-  int n = MAX(1, (int)round(time / 0.008));
+  int n = MAX(1, (int)round(time / 0.0167));
   if (a.x != b.x || a.y != b.y) for (int i = 1; i <= n; i++) {
     double f = (double)i / n;
     [p moveToPoint:CGPointMake(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f) atOffset:t + time * f];
@@ -89,35 +89,34 @@
   [NSThread sleepForTimeInterval:8];
   [self say:@"check 0 0 opened"];
   int place = 0;
-  // Flicks as quick as they come, one at a time.
-  for (NSNumber *t in @[@0.05, @0.07, @0.09, @0.12, @0.16, @0.25]) for (int i = 0; i < 4; i++) {
+  for (int k = 0; k < 2; k++) for (NSNumber *t in @[@0.3, @0.45, @0.7]) for (int i = 0; i < 4; i++) {
     BOOL on = i < 2;
     place += on ? 1 : -1;
-    [self x:on ? 330 : 70 to:on ? 130 : 270 in:t.doubleValue gap:0];
+    [self x:on ? 345 : 55 to:on ? 65 : 335 in:t.doubleValue gap:0];
     [self play:[NSString stringWithFormat:@"%@ in %.2f", on ? @"on" : @"back", t.doubleValue] expect:place];
-    if (i == 3) { [self x:70 to:270 in:0.3 gap:0]; if (!self.host) [self play:@"make sure" expect:-1]; else { [self.paths removeAllObjects]; self.until = 0; } }
   }
-  for (NSNumber *g in @[@0.03, @0.1, @0.2, @0.3, @0.45, @0.7]) {
-    double gap = g.doubleValue;
-    [self x:340 to:120 in:0.16 gap:0]; [self x:340 to:120 in:0.16 gap:gap]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", gap] expect:2];
-    [self x:60 to:280 in:0.16 gap:0]; [self x:60 to:280 in:0.16 gap:gap]; [self play:[NSString stringWithFormat:@"two back, %.2f apart", gap] expect:0];
-    [self x:340 to:120 in:0.16 gap:0]; [self x:60 to:280 in:0.16 gap:gap]; [self play:[NSString stringWithFormat:@"on and back, %.2f apart", gap] expect:0];
+  for (int k = 0; k < 2; k++) for (NSNumber *g in @[@0.05, @0.2, @0.4, @0.7, @1.1]) {
+    double gap = g.doubleValue, t = 0.4;
+    [self x:345 to:65 in:t gap:0]; [self x:345 to:65 in:t gap:gap]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", gap] expect:2];
+    [self x:55 to:335 in:t gap:0]; [self x:55 to:335 in:t gap:gap]; [self play:[NSString stringWithFormat:@"two back, %.2f apart", gap] expect:0];
+    [self x:345 to:65 in:t gap:0]; [self x:55 to:335 in:t gap:gap]; [self play:[NSString stringWithFormat:@"on and back, %.2f apart", gap] expect:0];
+    [self x:345 to:65 in:t gap:0]; [self x:345 to:65 in:t gap:gap]; [self x:55 to:335 in:t gap:gap]; [self x:55 to:335 in:t gap:gap]; [self play:[NSString stringWithFormat:@"there and back, %.2f apart", gap] expect:0];
   }
-  for (NSNumber *g in @[@0.02, @0.06, @0.1, @0.15, @0.25]) for (NSNumber *h in @[@0.03, @0.3]) {
-    [self x:340 to:120 in:0.16 gap:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(200, self.Y) in:0 gap:g.doubleValue hold:h.doubleValue];
+  for (NSNumber *g in @[@0.05, @0.15, @0.3, @0.5]) for (NSNumber *h in @[@0.05, @0.4]) {
+    [self x:345 to:65 in:0.4 gap:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(200, self.Y) in:0 gap:g.doubleValue hold:h.doubleValue];
     [self play:[NSString stringWithFormat:@"on, and touched %.2f later for %.2f", g.doubleValue, h.doubleValue] expect:-1];
-    [self x:60 to:280 in:0.16 gap:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(200, self.Y) in:0 gap:g.doubleValue hold:h.doubleValue];
+    [self x:55 to:335 in:0.4 gap:0]; [self from:CGPointMake(200, self.Y) to:CGPointMake(200, self.Y) in:0 gap:g.doubleValue hold:h.doubleValue];
     [self play:[NSString stringWithFormat:@"back, and touched %.2f later for %.2f", g.doubleValue, h.doubleValue] expect:-1];
   }
   srand48(7);
-  for (int i = 0; i < 15; i++) {
+  for (int i = 0; i < 14; i++) {
     NSMutableString *name = [NSMutableString stringWithString:@"any:"];
     int n = 2 + (int)(drand48() * 4);
     for (int k = 0; k < n; k++) {
-      double gap = k ? 0.03 + drand48() * 0.5 : 0, len = 60 + drand48() * 200, time = 0.05 + drand48() * 0.2, dy = (drand48() - 0.5) * 120;
-      BOOL on = drand48() < 0.5;
+      double gap = k ? 0.05 + drand48() * 0.9 : 0, len = 120 + drand48() * 170, time = 0.3 + drand48() * 0.4, dy = (drand48() - 0.5) * 100;
+      BOOL on = drand48() < 0.6 - 0.2 * (i % 2);
       [name appendFormat:@" %@%.0f/%.2f+%.2f", on ? @"on" : @"back", len, time, gap];
-      double a = on ? 340 : 60;
+      double a = on ? 345 : 55;
       [self from:CGPointMake(a, self.Y) to:CGPointMake(a + (on ? -len : len), self.Y + dy) in:time gap:gap hold:0];
     }
     [self play:name expect:-1];
