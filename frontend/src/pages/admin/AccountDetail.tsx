@@ -65,7 +65,8 @@ export default function AccountDetail() {
   const token = getToken()
   const permissions = useRolePermissions() ?? 0
   const [account, setAccount] = useState<AdminAccount | null>(null)
-  const [details, setDetails] = useState<AdminAccountDetails | null>(null)
+  // They go in among the rest, which waits for them: null without them.
+  const [details, setDetails] = useState<AdminAccountDetails | null>()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [acting, setActing] = useState(false)
@@ -123,8 +124,8 @@ export default function AccountDetail() {
       permission="manage_users"
     >
       <AdminError error={error} />
-      {!a && !error && <DetailSkeleton />}
-      {a && pub && token && (
+      {(!a || details === undefined) && !error && <DetailSkeleton />}
+      {a && details !== undefined && pub && token && (
         <div className="space-y-5">
           <section className="flex items-start gap-3">
             <AdminAvatar account={pub} className="size-14" />

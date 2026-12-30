@@ -159,9 +159,11 @@ export default function ReportDetail() {
     getReport(token, id)
       .then((r) => {
         setReport(r)
+        // The report's own copy, an admin account as in Mastodon, until the
+        // answer below: what may be done to it has its buttons at once.
+        if (r.target_account.account) setTarget((now) => now ?? r.target_account)
         setError(null)
-        // The report's own copy is an admin account in Mastodon. Fetched on its
-        // own as well, so the actions below know the account's current state
+        // Fetched on its own as well, so the actions below know the account's current state
         // — local or remote, already limited or suspended — whatever the
         // report carried.
         return getAccount(token, publicAccount(r.target_account).id).then(setTarget)
