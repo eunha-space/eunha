@@ -1,4 +1,4 @@
-# Only on this branch: swipes in quick succession, with Chromium's touches.
+# Only on this branch: swipes in quick succession, with Chromium touches (2).
 name: Swipe quick
 on:
   push:
