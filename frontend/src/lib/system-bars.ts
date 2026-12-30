@@ -38,6 +38,7 @@ export function hexColour(colour: string, over?: string): string | null {
 
 // What dims the page (styles.css), while it is not on its way out.
 const SHADE = ".phone-sheet-shade, .phone-sheet-dims:not([data-slot='sheet-overlay'])"
+// i18n-ignore: CSS
 const DIMMING = `:is(${SHADE}):not([data-closed], [data-ending-style])`
 
 /** The page's ground now: the body's, which the window's canvas takes, as dim
