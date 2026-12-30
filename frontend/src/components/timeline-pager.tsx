@@ -1,8 +1,8 @@
 // The timelines side by side under a finger, as in X's phone app.
-import { startTransition, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { BesideFeed, drawBar, liftBar, peekAt, putDown, takeOver, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
+import { BesideFeed, drawBar, liftBar, putDown, takeOver, useBeside, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
 import { TimelineScroller } from '@/components/timeline-scroller.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useIsMobile, useSwipesTabs } from '@/hooks/use-mobile.ts'
@@ -51,7 +51,7 @@ export function TimelinePager(props: Timelines & { children: ReactNode }) {
   return ios ? <TimelineScroller {...props} /> : <DraggedPager {...props} />
 }
 
-function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines & { children: ReactNode }) {
+function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Timelines & { children: ReactNode }) {
   const isMobile = useIsMobile()
   const swipes = useSwipesTabs()
   const navigate = useNavigate()
@@ -62,7 +62,10 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
   const settling = useRef<Animation[]>([])
   // Where the feed was when a finger caught it on its way back.
   const caught = useRef(0)
-  const [beside, setBeside] = useState<(Beside & { path: string; side: 1 | -1 }) | null>(null)
+  const { beside, bring, letGo, clear: clearBeside, setElement } = useBeside(
+    { paths: swipes ? paths : [], current: swipes ? current : -1, floor, ahead },
+    () => drag.current !== null,
+  )
 
   const draw = ({ bar, side, width }: Drag, dx: number) => {
     pager.current!.style.transform = `translateX(${dx}px)`
@@ -83,14 +86,14 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
   const begin = (side: 1 | -1) => {
     const frame = pager.current!.closest<HTMLElement>('.page-frame')!
     const next = paths[current + side]
-    const beside = next === undefined ? null : peekAt(next, floor?.())
     drag.current = {
       frame,
       width: frame.clientWidth,
       bar: liftBar(frame),
       side,
       next,
-      beside,
+      // Drawn as if the page were scrolled to where that timeline was left.
+      beside: next === undefined ? null : bring(next),
     }
     // Clipped at the column, so a feed beside it does not make the page
     // wider. `clip`, unlike `hidden`, leaves the top bar sticky.
@@ -99,9 +102,6 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
     // moves what is already painted: without it each move paints both feeds
     // again. Only for the drag, as a layer the length of a feed takes memory.
     pager.current!.style.willChange = 'transform'
-    // Drawn as if the page were scrolled to where that timeline was left. A
-    // long one takes a moment, which must not hold up the finger.
-    startTransition(() => setBeside(beside && { path: next!, side, ...beside }))
   }
 
   const settle = (dx: number, go: boolean) => {
@@ -112,7 +112,7 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
       settling.current = []
       if (!go) {
         clear()
-        setBeside(null)
+        letGo()
         return
       }
       // Left where it is: the page it goes to is drawn in its place. Once.
@@ -181,22 +181,26 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, children }: Timelines 
   }, floor || !isMobile ? pager : undefined)
 
   // Gone somewhere else meanwhile, the frame may outlive this feed.
-  useLayoutEffect(() => clear, [])
+  useLayoutEffect(
+    () => () => {
+      clear()
+      clearBeside()
+    },
+    [],
+  )
 
   return (
     <div ref={pager} className="timeline-pager space-y-2" data-first={current <= 0 ? '' : undefined}>
       {children}
-      {beside && (
-        <div
-          key={beside.peek.entry}
-          inert
-          className="timeline-peek space-y-2"
-          data-side={beside.side > 0 ? 'after' : 'before'}
-          style={{ top: beside.top }}
-        >
-          <BesideFeed peek={beside.peek}>{drawFeed(beside.path)}</BesideFeed>
-        </div>
-      )}
+      {[-1, 1].map((side) => {
+        const path = paths[current + side]
+        const it = current >= 0 && path !== undefined && beside[path]
+        return it && (
+          <div key={path} inert className="timeline-side" data-side={side > 0 ? 'after' : 'before'}>
+            <BesideFeed it={it} path={path} draw={drawFeed} floor={floor} setElement={setElement} />
+          </div>
+        )
+      })}
     </div>
   )
 }

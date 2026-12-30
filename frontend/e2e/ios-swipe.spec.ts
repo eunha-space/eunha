@@ -54,9 +54,9 @@ const slide = (page: Page, to: number) =>
 
 test('the row comes to rest at another timeline, and the page goes there', async ({ page }) => {
   const loads = await open(page)
-  // Nothing beside it is drawn or asked for until it is on its way.
+  // Nothing is on its way in.
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
-  expect(loads).toEqual({ home: 1, local: 0, other: 0 })
+  expect(loads.home).toBe(1)
   expect(await place(page)).toBe(0)
 
   await row(page).evaluate((el) => { (el as unknown as { same: boolean }).same = true })
@@ -214,7 +214,7 @@ for (const [name, width, height] of [['upright', 834, 1194], ['on its side', 119
     }))
 
     test('the timelines are a row in the column', async ({ page }) => {
-      const loads = await open(page)
+      await open(page)
       await expect(page.locator('.timeline-place')).toHaveCount(3)
       const column = (await page.locator('.page-frame').boundingBox())!
       const [box, before] = [(await row(page).boundingBox())!, await page.getByText('home 0.').boundingBox()]
@@ -225,7 +225,6 @@ for (const [name, width, height] of [['upright', 834, 1194], ['on its side', 119
       await expect(page.locator('.timeline-peek')).toHaveCount(0)
       await expect(page.getByText('local 0.')).toBeInViewport()
       expect((await page.getByText('local 0.').boundingBox())!.y).toBe(before!.y)
-      expect(loads.other).toBe(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
       expect(await row(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
       // The tabs stay atop the page as it scrolls, over the row.

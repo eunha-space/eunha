@@ -127,6 +127,7 @@ import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
 import { isIos } from '@/lib/install.ts'
 import { hostDrawsNavigation } from '@/lib/host.ts'
+import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { localizeLinks } from '@/lib/content.ts'
 import { PROFILE_HEADER } from '@/lib/media-shape.ts'
@@ -469,6 +470,8 @@ function PostsPane({
     },
     [account.id, token, replies, boosts, tagged],
     `profile:${handle}`,
+    undefined,
+    loadFirstPictures,
   )
   // Coming later, what heads the posts would push them down.
   const headed = settled && featuredTags !== null && pinned !== null

@@ -23,14 +23,17 @@ export function lazyPage<Props = object>(load: () => Promise<ComponentType<Props
   })
 }
 
+/** Whether the reader asked the browser to use less data. Safari does not say. */
+export const savesData = () =>
+  !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+
 /**
  * Fetches code before it is needed, so that a page opened later is there at
  * once: when the page and its pictures are in and nothing is going on. Not for
  * somebody saving data. One that fails is fetched again when it is drawn.
  */
 export function fetchLater(load: () => Promise<unknown>) {
-  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
-  if (connection?.saveData) return
+  if (savesData()) return
   const start = () => void load().catch(() => {})
   const whenIdle = () => {
     // Safari has no `requestIdleCallback`.

@@ -112,7 +112,7 @@ function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
       />
       {/* Keyed, so that going from one to the other does not draw the first
           one's posts for a frame. The row on iPhone and iPad does so itself. */}
-      <TimelinePager key={isIos() ? 'row' : pathname} paths={paths} draw={drawTimeline}>
+      <TimelinePager key={isIos() ? 'row' : pathname} paths={paths} draw={drawTimeline} ahead={!!token}>
         {home ? (
           <>
             {/* In the pager, so that it goes with its timeline. */}

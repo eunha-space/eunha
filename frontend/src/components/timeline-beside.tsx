@@ -1,8 +1,10 @@
 // What the two ways of swiping between timelines share (`TimelinePager`): the
-// feed drawn beside the page's own, and the bar under the tabs' names.
-import type { ReactNode } from 'react'
+// feeds drawn beside the page's own, and the bar under the tabs' names.
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-import { PeekContext, takeUp, type Arrival, type Peek } from '@/lib/resume.ts'
+import { FeedSkeleton } from '@/components/skeletons.tsx'
+import { savesData } from '@/lib/lazy-page.ts'
+import { PeekContext, takeUp, wasVisited, type Arrival, type Peek } from '@/lib/resume.ts'
 
 /** The timelines a page's tabs go between. */
 export interface Timelines {
@@ -15,16 +17,34 @@ export interface Timelines {
   draw: (path: string) => ReactNode
   /** `takeUp`'s `floor`, for tabs with something over them. */
   floor?: () => number
+  /** Whether the one next to the page's is fetched before it is first looked
+   *  at. One that has been is there again without asking. */
+  ahead?: boolean
 }
 
 let peeks = 0
 
-/** A timeline to draw beside this one, and how far down it goes to be where its page will have it. */
-export type Beside = { peek: Peek; top: number }
+/** A timeline drawn beside this one, how far down it goes to be where its page
+ *  will have it, and how far down that page will be. */
+export type Beside = {
+  peek: Peek
+  top: number
+  scroll: number
+  /** Its posts are drawn, not only placeholders for them. */
+  drawn: boolean
+  /** A finger is bringing it in. */
+  coming: boolean
+}
 
-export function peekAt(path: string, floor?: number): Beside {
+function peekAt(path: string, floor?: number): Beside {
   const { resume, scroll } = takeUp(path, floor)
-  return { peek: { entry: `peek:${++peeks}`, resume }, top: Math.max(0, window.scrollY) - scroll }
+  return {
+    peek: { entry: `peek:${++peeks}`, resume },
+    top: Math.max(0, window.scrollY) - scroll,
+    scroll,
+    drawn: false,
+    coming: true,
+  }
 }
 
 /** The history state of the page that takes over from the feed drawn beside, right where that is. */
@@ -33,8 +53,197 @@ export const takeOver = ({ peek, top }: Beside): Arrival => ({
   scroll: Math.max(0, window.scrollY - top),
 })
 
-export function BesideFeed({ peek, children }: { peek: Peek; children: ReactNode }) {
-  return <PeekContext value={peek}>{children}</PeekContext>
+type Besides = Record<string, Beside>
+
+// How long after the page is there, or has last been scrolled, the timelines
+// beside it are drawn; and those fetched ahead, once the page itself is in,
+// which takes longest for the first of a visit.
+const SOON = 250
+const AHEAD = 800
+const AHEAD_AT_FIRST = 2000
+let first = true
+
+/**
+ * The timelines beside the page's own. Those next to it are drawn before any
+ * finger, once the page is at rest, out of sight where they will come in from:
+ * drawn only as they came in, they were placeholders all the way, and posts
+ * and pictures then flashed in at once. Drawn so, one shows what it held last
+ * and asks for nothing (`Peek`'s `still`); the pictures that will be on screen
+ * are loaded.
+ *
+ * `bring` has the one at a path come in, right where its page will have it,
+ * fetching what is new as any visit does. `letGo` has what was brought at rest
+ * again, for the next finger to find; `clear` takes everything away.
+ */
+export function useBeside(
+  { paths, current, floor, ahead = false }: { paths: string[]; current: number; floor?: () => number; ahead?: boolean },
+  isTouched: () => boolean,
+) {
+  const [beside, setBeside] = useState<Besides>({})
+  // The same, as handlers know it: ahead of what is drawn.
+  const held = useRef<Besides>({})
+  const onPage = useRef(beside)
+  useLayoutEffect(() => {
+    onPage.current = beside
+  }, [beside])
+  const elements = useRef(new Map<string, HTMLElement>())
+  const latest = useRef({ paths, current, floor, isTouched })
+  latest.current = { paths, current, floor, isTouched }
+
+  const rest = useCallback((ahead: boolean) => {
+    const { paths, current, floor, isTouched } = latest.current
+    if (isTouched() || Object.values(held.current).some((it) => it.coming)) return
+    const next: Besides = {}
+    for (const path of [paths[current + 1], paths[current - 1]]) {
+      if (path === undefined) continue
+      const was = held.current[path]
+      if (!was && !ahead && !wasVisited(path)) continue
+      const now = peekAt(path, floor?.())
+      next[path] = was && was.peek.resume === now.peek.resume
+        ? { ...was, top: now.top, scroll: now.scroll }
+        : { ...now, peek: { ...now.peek, still: true }, drawn: true, coming: false }
+    }
+    const [a, b] = [Object.keys(held.current), Object.keys(next)]
+    if (a.length === b.length && b.every((path) => held.current[path]?.peek === next[path].peek && held.current[path].top === next[path].top)) return
+    held.current = next
+    // Posts take a moment to draw, which must not hold up the page.
+    startTransition(() => setBeside(next))
+  }, [])
+
+  const timer = useRef(0)
+  const restSoon = useCallback(() => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => rest(false), SOON)
+  }, [rest])
+
+  const clear = useCallback(() => {
+    window.clearTimeout(timer.current)
+    held.current = {}
+    setBeside((all) => (Object.keys(all).length > 0 ? {} : all))
+  }, [])
+
+  const letGo = useCallback(() => {
+    const kept = Object.fromEntries(
+      Object.entries(held.current).flatMap(([path, it]) => {
+        if (!it.coming) return [[path, it]]
+        // One not drawn in time is drawn at rest.
+        if (!onPage.current[path]?.drawn) return []
+        return [[path, { ...it, peek: { ...it.peek, still: true }, coming: false }]]
+      }),
+    )
+    held.current = kept
+    setBeside(kept)
+    restSoon()
+  }, [restSoon])
+
+  const row = paths.join('\n')
+  useEffect(() => {
+    if (current < 0 || latest.current.paths.length < 2) return
+    restSoon()
+    let later = 0
+    const start = () => {
+      later = window.setTimeout(() => {
+        first = false
+        rest(true)
+      }, first ? AHEAD_AT_FIRST : AHEAD)
+    }
+    if (ahead && !savesData()) {
+      if (document.readyState === 'complete') start()
+      else window.addEventListener('load', start, { once: true })
+    }
+    window.addEventListener('scroll', restSoon, { passive: true })
+    return () => {
+      window.clearTimeout(timer.current)
+      window.clearTimeout(later)
+      window.removeEventListener('load', start)
+      window.removeEventListener('scroll', restSoon)
+    }
+  }, [row, current, ahead, rest, restSoon])
+
+  const bring = useCallback((path: string): Beside => {
+    const was = held.current[path]
+    if (was?.coming) return was
+    const now = peekAt(path, latest.current.floor?.())
+    const drawn = !!was && onPage.current[path]?.peek === was.peek && was.peek.resume === now.peek.resume
+    const it: Beside = drawn
+      ? { ...now, peek: { ...was.peek, still: false }, drawn }
+      : now
+    held.current = { ...held.current, [path]: it }
+    // Before the browser next paints, which a render may miss.
+    if (drawn) elements.current.get(path)?.style.setProperty('top', `${it.top}px`)
+    setBeside((all) => ({ ...all, [path]: drawn ? { ...it, peek: was.peek } : it }))
+    // Its posts take a moment, and to draw it anew does too, which must not
+    // hold up the finger.
+    startTransition(() =>
+      setBeside((all) => (held.current[path]?.peek === it.peek ? { ...all, [path]: { ...it, drawn: true } } : all)),
+    )
+    return it
+  }, [])
+
+  const setElement = useCallback((path: string, element: HTMLElement | null) => {
+    if (element) elements.current.set(path, element)
+    else elements.current.delete(path)
+  }, [])
+
+  return { beside, held, bring, letGo, clear, restSoon, setElement }
+}
+
+const Feed = memo(function Feed({ peek, path, draw }: { peek: Peek; path: string; draw: (path: string) => ReactNode }) {
+  return <PeekContext value={peek}>{draw(path)}</PeekContext>
+})
+
+/** Loads the pictures of `feed` that will be on screen as it comes in, and has
+ *  them drawn with what is around them. The browser would leave them until
+ *  they are, as they are out of sight. */
+function loadOnScreen(feed: HTMLElement, scroll: number) {
+  const { top, height } = feed.getBoundingClientRect()
+  if (height === 0) return
+  // Where the row begins on the page: what is over it is over the feed too.
+  const start = feed.parentElement!.getBoundingClientRect().top + window.scrollY
+  const from = top + scroll - start
+  for (const picture of feed.querySelectorAll('img')) {
+    const box = picture.getBoundingClientRect()
+    if (box.bottom < from || box.top > from + window.innerHeight) continue
+    picture.decoding = 'sync'
+    picture.loading = 'eager'
+  }
+}
+
+/** One of `useBeside`'s, in the place it comes in from. */
+export function BesideFeed({ it, path, draw, floor, setElement }: {
+  it: Beside
+  path: string
+  draw: (path: string) => ReactNode
+  floor?: () => number
+  setElement: (path: string, element: HTMLElement | null) => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    setElement(path, ref.current)
+    return () => setElement(path, null)
+  }, [path, setElement])
+  // As its posts come, and as it is to come in elsewhere.
+  useEffect(() => {
+    const feed = ref.current!
+    const load = () => loadOnScreen(feed, it.scroll)
+    load()
+    const observer = new ResizeObserver(load)
+    observer.observe(feed)
+    return () => observer.disconnect()
+  }, [it.scroll])
+  return (
+    <div ref={ref} className={`${it.coming ? 'timeline-peek' : 'timeline-rest'} space-y-2`} style={{ top: it.top }}>
+      {it.drawn ? (
+        <Feed key={it.peek.entry} peek={it.peek} path={path} draw={draw} />
+      ) : (
+        // At the top of the window, wherever its posts will be, or right under
+        // tabs that have not reached it.
+        <div style={{ paddingTop: Math.max(0, window.scrollY - it.top - (floor?.() ?? 0)) }}>
+          <FeedSkeleton />
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** What a drag sets on what it moves, taken off again after it. */

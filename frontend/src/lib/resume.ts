@@ -43,6 +43,9 @@ export const noteVisit = (path: string, entry: string) => {
   visits.set(keyOf(path), entry)
 }
 
+/** Whether the timeline at `path` has been on screen in this tab. */
+export const wasVisited = (path: string) => visits.has(keyOf(path))
+
 /** The state of a link to the timeline at `path`, to take it up where it was left. */
 export function resumeState(path: string) {
   const resume = visits.get(keyOf(path))
@@ -69,12 +72,19 @@ export function takeUp(path: string, floor = 0): { resume: string | null; scroll
  * A timeline drawn beside the page's own while a finger brings it in
  * (`TimelinePager`), which has no history entry yet. Its feed keeps its posts
  * under `entry` in place of one, and starts from those of `resume`.
+ *
+ * `still` while it is only drawn there for a finger to find (`useBeside`):
+ * what it holds is shown, and nothing is asked for again or plays.
  */
-export type Peek = { entry: string; resume: string | null }
+export type Peek = { entry: string; resume: string | null; still?: boolean }
 export const PeekContext = createContext<Peek | null>(null)
 
 /** What the history state of a page taken up from another says of it. */
 export type Arrival = { resume?: string | null; scroll?: number }
+
+/** Whether the page whose history state is `state` took over from a timeline a
+ *  finger brought in. */
+export const takenFromPeek = (state: unknown) => !!(state as Arrival | null)?.resume?.startsWith('peek:')
 
 /**
  * The entry whose posts and position the page at `location` starts from, if

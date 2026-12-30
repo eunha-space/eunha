@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type DependencyList } from 'react'
 import { getToken } from '../auth.ts'
 import { useRefreshFetch } from '@/lib/refresh.ts'
+import { PeekContext } from '@/lib/resume.ts'
 import { errorMessage } from '@/lib/utils.ts'
 
 /**
@@ -15,7 +16,7 @@ import { errorMessage } from '@/lib/utils.ts'
  * this walks it one page per `loadMore`.
  *
  * The paginator is reopened whenever `deps` change; a run that is superseded
- * (or unmounted) stops writing state.
+ * (or unmounted) stops writing state. `whole` is `useInfiniteFeed`'s.
  */
 /**
  * The newest items each restorable list showed last, as `useInfiniteFeed`
@@ -38,7 +39,12 @@ export function useInfinitePaginator<T>(
   open: () => AsyncIterable<T[]>,
   deps: DependencyList,
   restorationId?: string,
+  whole?: (items: T[]) => Promise<void> | null,
 ) {
+  const peek = useContext(PeekContext)
+  const peeking = peek !== null
+  const still = !!peek?.still
+  const wasStill = useRef(still)
   const recentKey = restorationId ? JSON.stringify([getToken(), restorationId, deps]) : null
   // `reload` fetches the first page again, as reloading the page does.
   const [reloads, setReloads] = useState(0)
@@ -63,8 +69,16 @@ export function useInfinitePaginator<T>(
   // `InfiniteScroll`.
   const [landed, setLanded] = useState(0)
 
+  // One a finger brings in is taken over by a page drawn before it is taken
+  // away, so it is kept as it goes.
+  useLayoutEffect(() => {
+    if (peeking && recentKey && items && landed > 0) recentLists.set(recentKey, items.slice(0, RECENT_ITEMS))
+  }, [peeking, recentKey, items, landed])
+
   const openRef = useRef(open)
   openRef.current = open
+  const wholeRef = useRef(whole)
+  wholeRef.current = whole
   const iterRef = useRef<AsyncIterator<T[]> | null>(null)
   // How many pages the list holds, and whether the paginator failed on the
   // next: it has then ended, and another has to be walked back to that page.
@@ -76,12 +90,20 @@ export function useInfinitePaginator<T>(
   const runRef = useRef(0)
 
   useEffect(() => {
+    // Only beside the page's own (`useBeside`), it asks for nothing while it
+    // has something to show.
+    if (still && latestItems.current) {
+      wasStill.current = true
+      return
+    }
+    const woken = wasStill.current && !still
+    wasStill.current = still
     const run = ++runRef.current
     // What this list held last, if anything, until the first page replaces
     // it; on a reload of the page, what is on screen.
     const reloading = lastRefresh.current !== refresh
     lastRefresh.current = refresh
-    if (!reloading) {
+    if (!reloading && !(woken && latestItems.current)) {
       setItems(((recentKey ? recentLists.get(recentKey) : undefined) as T[] | undefined) ?? null)
     }
     setError(null)
@@ -94,9 +116,13 @@ export function useInfinitePaginator<T>(
     brokenRef.current = false
     iter
       .next()
-      .then(({ value, done: exhausted }) => {
+      .then(async ({ value, done: exhausted }) => {
         if (run !== runRef.current) return
         const page = exhausted ? [] : (value ?? [])
+        if (!reloading && (peeking || latestItems.current)) {
+          await wholeRef.current?.(page)
+          if (run !== runRef.current) return
+        }
         pagesRef.current = 1
         setItems(page)
         setLanded((n) => n + 1)
@@ -114,7 +140,7 @@ export function useInfinitePaginator<T>(
       runRef.current++
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, recentKey, refresh])
+  }, [...deps, recentKey, refresh, still])
 
   /** `false` when the page could not be fetched, for the list to say so where
    *  it goes on (`InfiniteScroll`); `error` is the first page's. */

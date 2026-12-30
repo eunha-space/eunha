@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { useSwitchMotion } from '@/components/timeline-tabs.tsx'
 import { useDeletedPosts } from '@/lib/deleted-posts.ts'
+import { loadingFor } from '@/lib/loaded-pictures.ts'
 import { refreshPage, useRefreshFetch } from '@/lib/refresh.ts'
 import { noteVisit, takeUp, type Arrival } from '@/lib/resume.ts'
 import { cn } from '@/lib/utils.ts'
@@ -492,6 +493,7 @@ function MediaTile({
 
 function TileImage({ media }: { media: mastodon.v1.MediaAttachment }) {
   const { ref, src, srcSet, sizes } = useResponsiveImage<HTMLImageElement>(media)
+  const [loading] = useState(() => loadingFor(src))
   return (
     <img
       ref={ref}
@@ -499,7 +501,7 @@ function TileImage({ media }: { media: mastodon.v1.MediaAttachment }) {
       srcSet={srcSet}
       sizes={sizes}
       alt={media.description ?? ''}
-      loading="lazy"
+      {...loading}
       className="absolute inset-0 h-full w-full object-cover"
     />
   )

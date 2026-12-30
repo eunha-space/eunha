@@ -36,6 +36,10 @@ const broughtIn = new Map<string, Promise<Page<{ id: string }>>>()
 const recentFeeds = new Map<string, { id: string }[]>()
 const RECENT_ITEMS = 40
 
+// How long what a feed fetched while it was only beside the page's own is new
+// enough for a finger that brings it in.
+const FRESH = 30_000
+
 /** Puts the first page of a feed not shown yet where its first visit starts
  *  from. The arguments are those the feed gives `useInfiniteFeed`. */
 export async function preloadFeed<T extends { id: string }>(
@@ -55,12 +59,17 @@ export async function preloadFeed<T extends { id: string }>(
  * returns one page; passing the last item's id, or the `next` the page before
  * came with (`CursorPage`), fetches older items. The feed resets and reloads
  * whenever `deps` change.
+ *
+ * `whole` loads what the first page is drawn with, such as pictures, where the
+ * page takes the place of one on screen or is brought in by a finger: it lands
+ * once that is here, rather than fill in as it is looked at.
  */
 export function useInfiniteFeed<T extends { id: string }>(
   fetchPage: (maxId?: string) => Promise<T[] | CursorPage<T>>,
   deps: DependencyList,
   restorationId?: string,
   kept?: KeptFeed<T>,
+  whole?: (items: T[]) => Promise<void> | null,
 ) {
   const location = useLocation()
   const navigationType = useNavigationType()
@@ -89,6 +98,8 @@ export function useInfiniteFeed<T extends { id: string }>(
   const lastRefresh = useRef(refreshes)
   const keptRef = useRef(kept)
   keptRef.current = kept
+  const wholeRef = useRef(whole)
+  wholeRef.current = whole
   // Read once, for the feed's first moments in this tab.
   const startKey = useRef(recentKey)
   const [atStart] = useState(() => (restored || recent ? null : kept?.read() ?? null))
@@ -121,6 +132,10 @@ export function useInfiniteFeed<T extends { id: string }>(
   }, [landed])
 
   const peeking = peek !== null
+  const still = !!peek?.still
+  const wasStill = useRef(still)
+  // When this feed asked for its first page.
+  const askedAt = useRef(0)
   const latest = useRef({ items, done })
   latest.current = { items, done }
   useEffect(() => () => {
@@ -146,6 +161,14 @@ export function useInfiniteFeed<T extends { id: string }>(
     return () => document.removeEventListener('visibilitychange', keep)
   }, [keeps])
 
+  // What the feed it takes over from landed while this page was being drawn, so
+  // that it is not drawn without that for a frame.
+  useLayoutEffect(() => {
+    const now = resumeKey ? savedFeeds.get(resumeKey) : undefined
+    if (now && !restored) setItems(now.items as T[])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // A feed brought in by a finger is taken over by a page drawn before this
   // one is taken away, so it is kept as it goes, once it has loaded.
   useLayoutEffect(() => {
@@ -154,6 +177,14 @@ export function useInfiniteFeed<T extends { id: string }>(
   }, [peeking, cacheKey, items, done, landed])
 
   useEffect(() => {
+    // Only beside the page's own, it asks for nothing while it has something
+    // to show, and does so as a finger brings it in.
+    if (still && latest.current.items) {
+      wasStill.current = true
+      return
+    }
+    const woken = wasStill.current && !still
+    wasStill.current = still
     const run = ++runRef.current
     setLoadingMore(false)
     const reloading = lastRefresh.current !== refreshes
@@ -171,14 +202,17 @@ export function useInfiniteFeed<T extends { id: string }>(
     // Show what this feed held last while the request is out; the first page
     // that comes back replaces it. A reload of the page keeps what is on
     // screen as it is.
-    if (!reloading) {
+    if (!reloading && !woken) {
       const recentItems = recentKey ? recentFeeds.get(recentKey) : undefined
       setItems((recentItems as T[] | undefined) ?? (recentKey === startKey.current ? atStart : null))
     }
     setError(null)
     setDone(false)
     busyRef.current = true
-    const pending = !reloading && resumeKey ? broughtIn.get(resumeKey) : undefined
+    const own = woken && Date.now() - askedAt.current < FRESH ? cacheKey : null
+    const from = own ?? resumeKey
+    const pending = !reloading && from ? broughtIn.get(from) : undefined
+    if (!own) askedAt.current = Date.now()
     const first = pending
       ? (pending as Promise<Page<T>>).catch(() => fetchRef.current())
       : fetchRef.current()
@@ -202,9 +236,17 @@ export function useInfiniteFeed<T extends { id: string }>(
         // a page of posts drawn at one go would hold up.
         const ready = readyRef.current
         readyRef.current = null
-        if (peeking) startTransition(land)
-        else if (ready) ready(page.items, land)
-        else land()
+        // On the page itself, what takes a placeholder's place does not wait.
+        const pictures = !ready && !reloading && (peeking || latest.current.items || pending)
+          ? wholeRef.current?.(page.items)
+          : null
+        const draw = () => {
+          if (peeking) startTransition(land)
+          else if (ready) ready(page.items, land)
+          else land()
+        }
+        if (pictures) void pictures.then(draw)
+        else draw()
         keptRef.current?.write(page.items)
       })
       .catch((e) => {
@@ -218,7 +260,7 @@ export function useInfiniteFeed<T extends { id: string }>(
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, cacheKey, recentKey, refreshes])
+  }, [...deps, cacheKey, recentKey, refreshes, still])
 
   /** `false` when the page could not be fetched, for the list to say so where
    *  it goes on (`InfiniteScroll`); `error` is the first page's. */

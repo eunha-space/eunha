@@ -22,3 +22,14 @@ export const loadedFiles = (src: string | null | undefined): Files | undefined =
 export function forgetPicture(src: string | null | undefined) {
   if (src) loaded.delete(src)
 }
+
+// Every picture a page draws, those in a post's markup too, which has no
+// component to hear of it. A `load` does not bubble.
+document.addEventListener('load', ({ target }) => {
+  if (target instanceof HTMLImageElement) notePictureLoaded(target.getAttribute('src'))
+}, { capture: true })
+
+/** How an `<img>` of `src` is to load: one that is here already with what is
+ *  around it, and any other as it comes near the screen. */
+export const loadingFor = (src: string | null | undefined) =>
+  pictureLoaded(src) ? ({ loading: 'eager', decoding: 'sync' } as const) : ({ loading: 'lazy' } as const)
