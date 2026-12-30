@@ -132,5 +132,5 @@ export function useMentionAutocomplete({
     [open, suggestions, active, select],
   )
 
-  return { open, suggestions, active, setActive, select, onKeyDown }
+  return { open, start: mention?.start ?? 0, suggestions, active, setActive, select, onKeyDown }
 }

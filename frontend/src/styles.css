@@ -486,6 +486,8 @@
      more room. */
   .compose-panel {
     inset: 0;
+    /* It lies over the tab bar, so nothing in it keeps clear of one. */
+    --tab-bar-height: 0px;
     /* Within what is seen of it, above an iPhone's keyboard (`useSeen`). */
     padding-block: var(--unseen-top, 0) var(--unseen-bottom, 0);
   }

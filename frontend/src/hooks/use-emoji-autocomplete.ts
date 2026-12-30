@@ -110,5 +110,5 @@ export function useEmojiAutocomplete({
     [open, suggestions, active, select, query],
   )
 
-  return { open, suggestions, active, setActive, select, onKeyDown }
+  return { open, start: token?.start ?? 0, suggestions, active, setActive, select, onKeyDown }
 }

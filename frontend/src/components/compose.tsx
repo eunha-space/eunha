@@ -51,6 +51,7 @@ import { deleteDraft, putDraft, type SavedDraft } from '../eunha-api.ts'
 import { knowMessage } from '@/lib/open-chats.ts'
 import { addOwnPost } from '@/lib/own-posts.ts'
 import { NameAndHandle } from '@/components/handle.tsx'
+import { SuggestionList } from '@/components/suggestion-list.tsx'
 
 const MAX_ATTACHMENTS = 4
 
@@ -784,7 +785,7 @@ export function Compose({
         )}
         <div className="flex items-start gap-2">
           <PostingAs />
-          <div className="relative flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
             <Textarea
               ref={textareaRef}
               // Borderless, like 5.0's: the panel is the frame, so the field
@@ -812,73 +813,6 @@ export function Compose({
               onSelect={syncCaret}
               onKeyDown={onKeyDown}
             />
-            {mentions.open && (
-              // Pinned to the foot of the writing area rather than hung below
-              // it. `top-full` only ever fitted because of the dead space this
-              // commit removes: against a field that now reaches the buttons,
-              // an open list would run past the panel and be clipped. Inside
-              // the field it is always whole, and it sits below a short post's
-              // caret rather than over it.
-              <ul
-                className="bg-popover absolute right-0 bottom-0 left-0 z-50 max-h-56 overflow-auto rounded-md border py-1 shadow-md"
-                role="listbox"
-              >
-                {mentions.suggestions.map((a, i) => (
-                  <li key={a.id} role="option" aria-selected={i === mentions.active}>
-                    <button
-                      type="button"
-                      // mousedown (not click) so the textarea keeps focus/caret.
-                      onMouseDown={(e) => {
-                        e.preventDefault()
-                        mentions.select(a)
-                      }}
-                      className={cn(
-                        'flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm',
-                        // Hover only highlights; as in Mastodon, it does not move
-                        // the selection the keys move.
-                        'hover:bg-accent/60',
-                        i === mentions.active && 'bg-accent',
-                      )}
-                    >
-                      <SuggestionAvatar account={a} />
-                      <NameAndHandle account={a} handleClassName="text-xs" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {emojiSuggestions.open && (
-              <ul
-                className="bg-popover absolute right-0 bottom-0 left-0 z-50 max-h-56 overflow-auto rounded-md border py-1 shadow-md"
-                role="listbox"
-                aria-label={t({ id: 'eunha.compose.emoji_suggestions', defaultMessage: 'Emoji suggestions' })}
-              >
-                {emojiSuggestions.suggestions.map((emoji, i) => (
-                  <li
-                    key={emoji.type === 'custom' ? `:${emoji.emoji.shortcode}` : emoji.emoji.hexcode}
-                    role="option"
-                    aria-selected={i === emojiSuggestions.active}
-                  >
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault()
-                        emojiSuggestions.select(emoji)
-                      }}
-                      className={cn(
-                        'flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm',
-                        // Hover only highlights; as in Mastodon, it does not move
-                        // the selection the keys move.
-                        'hover:bg-accent/60',
-                        i === emojiSuggestions.active && 'bg-accent',
-                      )}
-                    >
-                      <SuggestionEmoji emoji={emoji} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </div>
 
@@ -1028,13 +962,46 @@ export function Compose({
             </Button>
           </div>
         </div>
+
+        {/* Last, as on a phone they are under the controls: see SuggestionList. */}
+        {mentions.open && (
+          <SuggestionList
+            fieldRef={textareaRef}
+            start={mentions.start}
+            items={mentions.suggestions}
+            active={mentions.active}
+            itemKey={(account) => account.id}
+            onSelect={mentions.select}
+          >
+            {(account) => (
+              <>
+                <SuggestionAvatar account={account} />
+                <NameAndHandle account={account} handleClassName="text-xs" />
+              </>
+            )}
+          </SuggestionList>
+        )}
+        {emojiSuggestions.open && (
+          <SuggestionList
+            fieldRef={textareaRef}
+            start={emojiSuggestions.start}
+            items={emojiSuggestions.suggestions}
+            active={emojiSuggestions.active}
+            itemKey={(emoji) => (emoji.type === 'custom' ? `:${emoji.emoji.shortcode}` : emoji.emoji.hexcode)}
+            onSelect={emojiSuggestions.select}
+            label={t({ id: 'eunha.compose.emoji_suggestions', defaultMessage: 'Emoji suggestions' })}
+          >
+            {(emoji) => <SuggestionEmoji emoji={emoji} />}
+          </SuggestionList>
+        )}
     </CardContent>
   )
 
   if (!framed) return <div className="flex flex-col py-4">{content}</div>
 
   return (
-    <Card>
+    // Clipped, not a scroller of its own, so that the suggestions stay in sight.
+    <Card className="overflow-clip [--compose-ground:var(--card)]">
       {content}
     </Card>
   )

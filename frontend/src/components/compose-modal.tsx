@@ -531,7 +531,7 @@ export function ComposeModalProvider({ children }: { children: ReactNode }) {
                 // The ground changes in message mode, which is the whole
                 // point of it being a mode: you can see what you are writing
                 // into without reading a label.
-                isMessage ? 'bg-secondary' : 'bg-background',
+                isMessage ? 'bg-secondary [--compose-ground:var(--secondary)]' : 'bg-background',
                 'flex flex-col',
               )}
             >
