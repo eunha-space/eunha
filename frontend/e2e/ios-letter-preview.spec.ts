@@ -9,15 +9,15 @@ const quiet = 'color-mix(in oklab, var(--foreground) 9%, var(--background))'
 const ink = 'color-mix(in oklab, var(--foreground) 68%, var(--background))'
 const variants: V[] = [
   ['A now', 600, '54cqh', 'var(--muted-foreground)', 'var(--muted)'],
-  ['B 500 46', 500, 'max(46cqh, 9px)', 'var(--muted-foreground)', 'var(--muted)'],
-  ['C 400 46', 400, 'max(46cqh, 9px)', 'var(--muted-foreground)', 'var(--muted)'],
-  ['D 500 tint', 500, 'max(44cqh, 9px)', ink, quiet],
-  ['E 400 tint', 400, 'max(46cqh, 9px)', ink, quiet],
-  ['F 500 accent', 500, 'max(44cqh, 9px)', 'var(--primary)', 'color-mix(in oklab, var(--primary) 14%, var(--background))'],
+  ['G accent soft', 400, 'max(45cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--accent))', 'var(--accent)'],
+  ['H accent', 400, 'max(45cqh, 9px)', 'var(--muted-foreground)', 'var(--accent)'],
+  ['I accent 500', 500, 'max(42cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--accent))', 'var(--accent)'],
+  ['J muted soft', 400, 'max(45cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--muted))', 'var(--muted)'],
+  ['K accent 50', 400, 'max(50cqh, 9px)', 'color-mix(in oklab, var(--muted-foreground) 85%, var(--accent))', 'var(--accent)'],
 ]
 const looks = [
   ['eunha', 'Inter', ''],
-  ['naru', '"JetBrains Mono"', '--background:#fff;--foreground:#0a1128;--muted:oklch(0.945 0 0);--muted-foreground:oklch(0.441 0.041 263.2);--border:oklch(0.89 0 0);--primary:#1652d0;'],
+  ['naru', '"JetBrains Mono"', '--background:#fff;--foreground:#0a1128;--muted:oklch(0.945 0 0);--muted-foreground:oklch(0.441 0.041 263.2);--border:oklch(0.89 0 0);--primary:#1652d0;--accent:oklch(0.92 0 0);'],
 ] as const
 for (const [look, font, vars] of looks) {
   for (const scheme of ['light', 'dark'] as const) {
