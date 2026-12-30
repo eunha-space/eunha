@@ -727,7 +727,8 @@ pub async fn render(state: &AppState, locale: Locale, page: &Page) -> Response {
         } => (
             "/oauth/authorize",
             Some(minijinja::context! {
-                client_id, redirect_uri, scope, lang, extras,
+                client_id, redirect_uri, scope, lang,
+                extras => minijinja::value::Serde(extras),
             }),
         ),
         Continuation::Account => ("/account/login", None),

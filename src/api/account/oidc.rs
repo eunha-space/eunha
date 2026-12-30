@@ -1089,7 +1089,7 @@ async fn failure_page(state: &AppState, locale: Locale, failure: Failure) -> Res
             lang => locale.as_str(),
             domain => state.instance.local_domain.clone(),
             error => message,
-            oidc => button(&state.instance, locale),
+            oidc => button(&state.instance, locale).map(minijinja::value::Serde),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
             t_sign_in => locale.t("sign_in"),

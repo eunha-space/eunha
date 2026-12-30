@@ -1,0 +1,13 @@
+{% from "_macros.html" import link %}
+{% block subject %}
+New account up for review on {{ domain }} ({{ username }})
+{% endblock %}
+
+{% block body %}
+<p>The details of the new account are below. You can approve or reject this application.</p>
+<p><strong>{{ username }}</strong></p>
+{% if invite_request %}
+<blockquote>{{ invite_request }}</blockquote>
+{% endif %}
+<p>{{ link("https://" ~ web_domain ~ "/admin/accounts/" ~ account_id) }}</p>
+{% endblock %}

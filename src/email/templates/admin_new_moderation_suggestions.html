@@ -1,0 +1,9 @@
+{% from "_macros.html" import link %}
+{% block subject %}
+New moderation suggestions available on {{ domain }}!
+{% endblock %}
+
+{% block body %}
+<p>The moderation lists your server is subscribed to have published new suggestions.</p>
+<p>{{ link("https://" ~ web_domain ~ "/admin/moderation_suggestions") }}</p>
+{% endblock %}

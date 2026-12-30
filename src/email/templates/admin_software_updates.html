@@ -1,0 +1,18 @@
+{% block subject %}
+[{{ domain }}] {% if urgent %}Critical {% endif %}Mastodon updates available
+{% endblock %}
+
+{% block body %}
+<p>Hi {{ name }},</p>
+<p>{{ domain }} runs Eunha, which implements Mastodon {{ tracked_version }}. Newer Mastodon releases
+  are available:</p>
+<ul>
+  {% for version in versions %}
+  <li>Mastodon {{ version }}</li>
+  {% endfor %}
+</ul>
+{% if urgent %}
+<p><strong>At least one of these is marked urgent.</strong></p>
+{% endif %}
+<p>Adopting one of them means a newer Eunha, not a Mastodon upgrade. Nothing here updates itself.</p>
+{% endblock %}

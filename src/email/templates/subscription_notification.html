@@ -1,0 +1,31 @@
+{% from "_macros.html" import status_card, subscription_footer %}
+{% block subject %}
+{% if posts|length == 1 %}
+{% if ko %}새 게시물: "{{ excerpt }}"{% else %}New post: "{{ excerpt }}"{% endif %}
+{% else %}
+{% if ko %}{{ raw_name }}의 새 게시물{% else %}New posts from {{ raw_name }}{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% for post in posts %}
+{{ status_card(post) }}
+<hr>
+{% endfor %}
+{% if ko %}
+{% if posts|length == 1 %}
+<p>이 게시물에 반응하고 비슷한 게시물을 더 찾아보세요.</p>
+{% else %}
+<p>이 게시물들에 반응하고 더 많은 게시물을 찾아보세요.</p>
+{% endif %}
+<p><a href="{{ sign_up_url }}">계정 만들기</a></p>
+{% else %}
+{% if posts|length == 1 %}
+<p>Interact with this post and discover more like it.</p>
+{% else %}
+<p>Interact with these posts and discover more.</p>
+{% endif %}
+<p><a href="{{ sign_up_url }}">Create an account</a></p>
+{% endif %}
+{{ subscription_footer(ko, name, domain, unsubscribe_url, privacy_policy_url, footer_text) }}
+{% endblock %}

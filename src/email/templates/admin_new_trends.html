@@ -1,0 +1,9 @@
+{% from "_macros.html" import trend_sections %}
+{% block subject %}
+New trends up for review on {{ domain }}
+{% endblock %}
+
+{% block body %}
+<p>The following items need a review before they can be displayed publicly:</p>
+{{ trend_sections(web_domain, trends) }}
+{% endblock %}

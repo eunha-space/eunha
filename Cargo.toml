@@ -179,7 +179,7 @@ dotenvy = "0.15"
 # Utilities
 url = { version = "2", features = ["serde"] }
 urlencoding = "2"
-minijinja = "2"
+minijinja = { version = "3", features = ["serde"] }
 # Markdown for policy documents, rendered the way Redcarpet does (src/markdown.rs)
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 aws-sdk-s3 = "1"

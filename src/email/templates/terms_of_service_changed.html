@@ -1,0 +1,29 @@
+{% block subject %}
+{% if ko %}이용 약관 변경 안내{% else %}Updates to our terms of service{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+<h1>중요한 알림</h1>
+<p>{{ domain }}의 이용 약관이 변경됩니다</p>
+<p>{{ domain }}의 이용 약관이 바뀌어 이 메일을 보내 드립니다. 변경된 약관은 <strong>{{ date }}</strong>부터
+  적용됩니다. <a href="{{ url }}" target="_blank">변경된 약관 전문</a>을 읽어 보시기 바랍니다.</p>
+<p><strong>주요 변경 내용은 다음과 같습니다.</strong></p>
+{{ changelog }}
+<p>{{ domain }}을(를) 계속 이용하시면 변경된 약관에 동의하시는 것으로 봅니다. 동의하지 않으시면 언제든
+  계정을 삭제해 이용을 그만두실 수 있습니다.</p>
+<p>{{ domain }} 운영진 드림</p>
+{% else %}
+<h1>Important update</h1>
+<p>The terms of service of {{ domain }} are changing</p>
+<p>You are receiving this e-mail because we're making some changes to our terms of service at
+  {{ domain }}. These updates will take effect on <strong>{{ date }}</strong>. We encourage you to
+  review the <a href="{{ url }}" target="_blank">updated terms in full here</a>.</p>
+<p><strong>At a glance, here is what this update means for you:</strong></p>
+{{ changelog }}
+<p>By continuing to use {{ domain }}, you are agreeing to these terms. If you disagree with the
+  updated terms, you may terminate your agreement with {{ domain }} at any time by deleting your
+  account.</p>
+<p>The {{ domain }} team</p>
+{% endif %}
+{% endblock %}

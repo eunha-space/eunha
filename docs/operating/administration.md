@@ -1276,6 +1276,12 @@ as `AdminMailer`'s templates are; every other mail is `multipart/alternative`,
 its text beside its HTML. The text is made from the HTML, and the wording is
 Eunha's own, in English and Korean, rather than Mastodon's translations.
 
+Each mail is a [MiniJinja] template in *src/email/templates/*, with a `subject`
+block and a `body` block; what a member gets has its Korean beside its English,
+under `{% if ko %}`. Values are escaped in the body and not in the subject, and
+a name the template is not given is an error. The `every_mail_renders` test in
+*src/email.rs* renders every mail in every form: add a new one there.
+
 Mail to a member is in the language of their account (`locale`, see
 [preferences](./accounts.md)), or the instance's `default_locale` when they
 have none: Korean for `ko`, and English for every other. What the staff are
@@ -1295,6 +1301,8 @@ Every mail but those to an account about itself (`UserMailer`, a
 back. The mail about a critical software update, and the one saying the tracked
 release is out of support, carry `Importance: high`, `Priority: urgent` and
 `X-Priority: 1` besides; the earlier end-of-support warnings do not.
+
+[MiniJinja]: https://docs.rs/minijinja
 
 
 Server health

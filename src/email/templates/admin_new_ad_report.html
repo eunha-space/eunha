@@ -1,0 +1,8 @@
+{% from "_macros.html" import ad_report %}
+{% block subject %}
+New ad report for {{ domain }} ({{ advertiser }})
+{% endblock %}
+
+{% block body %}
+{{ ad_report(web_domain, reporter, advertiser, reason, comment) }}
+{% endblock %}

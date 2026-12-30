@@ -1,0 +1,9 @@
+{% from "_macros.html" import link, report_line %}
+{% block subject %}
+New report for {{ domain }} (#{{ report_id }})
+{% endblock %}
+
+{% block body %}
+<p>{{ report_line(reporter, reporter_domain, target) }}</p>
+<p>{{ link("https://" ~ web_domain ~ "/admin/reports/" ~ report_id) }}</p>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% block subject %}
+{% if ko %}아카이브를 내려받을 수 있습니다{% else %}Your archive is ready for download{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+<h1>아카이브 내려받기</h1>
+<p>계정 전체 백업을 요청하셨습니다.</p>
+<p>이제 내려받을 수 있습니다!</p>
+<p><a href="{{ url }}">아카이브 내려받기</a></p>
+{% else %}
+<h1>Archive takeout</h1>
+<p>You requested a full backup of your account.</p>
+<p>It's now ready for download!</p>
+<p><a href="{{ url }}">Download your archive</a></p>
+{% endif %}
+{% endblock %}

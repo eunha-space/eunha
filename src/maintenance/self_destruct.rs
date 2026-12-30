@@ -97,7 +97,7 @@ pub async fn gate(req: Request, next: Next) -> Response {
     let page = crate::templates::page(
         &state,
         "self_destruct.html",
-        minijinja::context! { lang => "en", domain => state.instance.local_domain },
+        minijinja::context! { lang => "en", domain => state.instance.local_domain.as_str() },
     )
     .await;
     (StatusCode::GONE, Html(page)).into_response()

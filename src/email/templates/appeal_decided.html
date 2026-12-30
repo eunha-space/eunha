@@ -1,0 +1,32 @@
+{% from "_macros.html" import link %}
+{% block subject %}
+{% if approved %}
+{% if ko %}{{ date }}에 제출하신 이의 제기가 받아들여졌습니다{% else %}Your appeal from {{ date }} has been approved{% endif %}
+{% else %}
+{% if ko %}{{ date }}에 제출하신 이의 제기가 거절되었습니다{% else %}Your appeal from {{ date }} has been rejected{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+{% if approved %}
+<h1>이의 제기가 받아들여졌습니다</h1>
+<p>{{ strike_date }}에 계정에 내려진 조치에 대해 {{ appeal_date }}에 제출하신 이의 제기가 받아들여졌습니다.
+  계정이 다시 정상 상태로 돌아왔습니다.</p>
+{% else %}
+<h1>이의 제기가 거절되었습니다</h1>
+<p>{{ strike_date }}에 계정에 내려진 조치에 대해 {{ appeal_date }}에 제출하신 이의 제기가 거절되었습니다.</p>
+{% endif %}
+{% else %}
+{% if approved %}
+<h1>Appeal approved</h1>
+<p>The appeal of the strike against your account on {{ strike_date }} that you submitted on
+  {{ appeal_date }} has been approved. Your account is once again in good standing.</p>
+{% else %}
+<h1>Appeal rejected</h1>
+<p>The appeal of the strike against your account on {{ strike_date }} that you submitted on
+  {{ appeal_date }} has been rejected.</p>
+{% endif %}
+{% endif %}
+<p>{{ link("https://" ~ web_domain ~ "/") }}</p>
+{% endblock %}

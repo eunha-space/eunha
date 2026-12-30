@@ -1,0 +1,18 @@
+{% from "_macros.html" import link %}
+{% block subject %}
+New accounts up for review on {{ domain }}
+{% endblock %}
+
+{% block body %}
+<p>New accounts have been created on {{ domain }}. As your server is configured to postpone
+  confirmation emails after moderation approval, those accounts did not have a chance to verify their
+  email address yet. The details of the new accounts are below. You can approve or reject these
+  applications.</p>
+{% for account in accounts %}
+<p><strong>{{ account.email }} (@{{ account.username }})</strong><br>{{ account.sign_up_ip }}</p>
+{% if account.invite_request %}
+<blockquote>{{ account.invite_request }}</blockquote>
+{% endif %}
+<p>{{ link("https://" ~ web_domain ~ "/admin/accounts/" ~ account.account_id) }}</p>
+{% endfor %}
+{% endblock %}

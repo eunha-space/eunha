@@ -1,0 +1,94 @@
+{# A code to type: large, bold and spaced out, in a monospace face, so it reads
+   off and types easily. #}
+{% macro code_block(code) %}
+<p style="font-size:32px;font-weight:bold;letter-spacing:8px;font-family:monospace">{{ code }}</p>
+{% endmacro %}
+
+{# A link that reads as its own address. #}
+{% macro link(url) %}<a href="{{ url }}">{{ url }}</a>{% endmacro %}
+
+{# `application/mailer/account`: an account's avatar, name and handle. #}
+{% macro account_card(account) %}
+<table role="presentation" width="100%"><tr>
+  <td width="48"><img src="{{ account.avatar_url }}" alt="" width="48" height="48"></td>
+  <td><strong>{{ account.name }}</strong><br>@{{ account.acct }}</td>
+</tr></table>
+{% endmacro %}
+
+{# `notification_mailer/status`: the author, the content warning, the post, and
+   its date linking to it. #}
+{% macro status_card(status) %}
+{{ account_card(status) }}
+{% if status.spoiler_text %}
+<p><strong>{{ status.spoiler_text }}</strong></p>
+{% endif %}
+<div>{{ status.content }}</div>
+<p><a href="{{ status.url }}">{{ status.created_at }}</a></p>
+{% endmacro %}
+
+{# The footer of `email_subscription_mailer/notification`, which the
+   confirmation shares. #}
+{% macro subscription_footer(ko, name, domain, unsubscribe_url, privacy_policy_url, footer_text) %}
+{% if ko %}
+<p><small>{{ name }} 님의 이메일 업데이트를 신청하셔서 이 메일을 받으셨습니다. 더 받고 싶지
+  않다면 <a href="{{ unsubscribe_url }}">구독 해제</a></small></p>
+<p><small>이메일은 {{ domain }}에서 보냅니다. 이 사이트가 개인 정보를 어떻게 처리하는지는
+  <a href="{{ privacy_policy_url }}">개인정보처리방침</a>을 참고하세요.</small></p>
+{% else %}
+<p><small>You're receiving this email because you opted into email updates from {{ name }}. Don't
+  want to receive these emails? <a href="{{ unsubscribe_url }}">Unsubscribe</a></small></p>
+<p><small>Emails are sent from {{ domain }}. To understand how this site processes your personal
+  data, refer to the <a href="{{ privacy_policy_url }}">Privacy Policy</a>.</small></p>
+{% endif %}
+{% if footer_text %}
+<p><small>{{ footer_text }}</small></p>
+{% endif %}
+{% endmacro %}
+
+{# `admin_mailer.new_report.body` and `body_remote`: who reported whom. #}
+{% macro report_line(reporter, reporter_domain, target) %}
+{%- if reporter %}{{ reporter }}
+{%- elif reporter_domain %}Someone from {{ reporter_domain }}
+{%- else %}Someone
+{%- endif %} has reported {{ target }}
+{%- endmacro %}
+
+{# Who reported whose ad, why, and where to look at it. #}
+{% macro ad_report(web_domain, reporter, advertiser, reason, comment) %}
+<p>{{ reporter }} has reported the ad from {{ advertiser }}: {{ reason }}</p>
+{% if comment %}
+<blockquote>{{ comment|line_breaks }}</blockquote>
+{% endif %}
+<p>{{ link("https://" ~ web_domain ~ "/admin/ads/reports") }}</p>
+{% endmacro %}
+
+{# `admin_mailer.new_appeal.actions`: what a strike's action did, for a sentence
+   about appealing it. #}
+{% macro appeal_action(action) %}
+{%- if action == "delete_statuses" %}to delete their posts
+{%- elif action == "disable" %}to freeze their account
+{%- elif action == "mark_statuses_as_sensitive" %}to mark their posts as sensitive
+{%- elif action == "sensitive" %}to mark their account as sensitive
+{%- elif action == "silence" %}to limit their account
+{%- elif action == "suspend" %}to suspend their account
+{%- else %}a warning
+{%- endif %}
+{%- endmacro %}
+
+{# `AdminMailer#new_trends`' sections, each with its admin page: links, hashtags,
+   posts, leaving out a kind with nothing in it. #}
+{% macro trend_sections(web_domain, trends) %}
+{% for title, items, path in [
+  ("Trending links", trends.links, "/admin/trends/links"),
+  ("Trending hashtags", trends.tags, "/admin/trends/tags?status=pending_review"),
+  ("Trending posts", trends.statuses, "/admin/trends/statuses"),
+] if items %}
+<h2>{{ title }}</h2>
+<ul>
+  {% for item in items %}
+  <li>{{ item.label }}<br>{{ item.detail }}</li>
+  {% endfor %}
+</ul>
+<p>View: {{ link("https://" ~ web_domain ~ path) }}</p>
+{% endfor %}
+{% endmacro %}

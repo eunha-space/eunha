@@ -322,7 +322,7 @@ pub async fn login_page(
             error,
             notice,
             password_form,
-            oidc => oidc::button(&instance, locale),
+            oidc => oidc::button(&instance, locale).map(minijinja::value::Serde),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
             t_sign_in => locale.t("sign_in"),
@@ -361,11 +361,11 @@ async fn login_refused(
         "account_login.html",
         minijinja::context! {
             lang => locale.as_str(),
-            domain => instance.local_domain,
+            domain => instance.local_domain.as_str(),
             error,
             // The form posted, so it stays.
             password_form => true,
-            oidc => oidc::button(instance, locale),
+            oidc => oidc::button(instance, locale).map(minijinja::value::Serde),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
             t_sign_in => locale.t("sign_in"),

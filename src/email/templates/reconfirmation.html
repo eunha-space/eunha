@@ -1,0 +1,24 @@
+{% from "_macros.html" import code_block, link %}
+{% block subject %}
+{{ site }}: {% if ko %}{{ domain }} 이메일 확인: {{ code }}{% else %}Confirm email for {{ domain }}: {{ code }}{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+<h1>이메일 주소 확인</h1>
+<p>이메일 주소를 바꾸려면 새 이메일 주소를 확인해야 합니다. 아래 코드를 입력하세요.</p>
+{{ code_block(code) }}
+<p>코드는 이틀 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 {{ link(code_url) }}에서 입력하세요.</p>
+<p>또는 <a href="{{ confirm_url }}">이메일 주소 확인</a> 링크를 따라가세요.</p>
+<p>요청하지 않으셨다면 이 메일을 무시하세요. 코드를 입력하거나 위 링크로 들어가기 전까지 계정의
+  이메일 주소는 바뀌지 않습니다.</p>
+{% else %}
+<h1>Verify email address</h1>
+<p>Confirm the new address to change your email. Enter this code:</p>
+{{ code_block(code) }}
+<p>The code works for two days. If you closed the page that asks for it, enter it at {{ link(code_url) }}.</p>
+<p>Or <a href="{{ confirm_url }}">verify the email address</a> with this link.</p>
+<p>If this change wasn't initiated by you, please ignore this email. The email address for your
+  account won't change until you enter the code or access the link above.</p>
+{% endif %}
+{% endblock %}

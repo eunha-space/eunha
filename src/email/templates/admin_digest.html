@@ -1,0 +1,37 @@
+{% from "_macros.html" import ad_report, appeal_action, link, report_line, trend_sections %}
+{% block subject %}
+New for review on {{ domain }}: {{ counts }}
+{% endblock %}
+
+{% block body %}
+<p>Since the last email, these came in on {{ domain }} for you to review:</p>
+{% for alert in alerts %}
+{% if alert.kind == "report" %}
+<p>Report #{{ alert.report_id }}: {{ report_line(alert.reporter, alert.reporter_domain, alert.target) }}<br>
+  {{ link("https://" ~ web_domain ~ "/admin/reports/" ~ alert.report_id) }}</p>
+{% elif alert.kind == "ad_report" %}
+{{ ad_report(web_domain, alert.reporter, alert.advertiser, alert.reason, alert.comment) }}
+{% elif alert.kind == "appeal" %}
+<p>Appeal: {{ alert.target }} is appealing a moderation decision by {{ alert.action_taken_by }} from
+  {{ alert.date }}, which was {{ appeal_action(alert.action) }}. They wrote:</p>
+<blockquote>{{ alert.text|line_breaks }}</blockquote>
+<p>{{ link("https://" ~ web_domain ~ "/disputes/strikes/" ~ alert.strike_id) }}</p>
+{% elif alert.kind == "pending_account" %}
+<p>Account up for review: <strong>{{ alert.username }}</strong></p>
+{% if alert.invite_request %}
+<blockquote>{{ alert.invite_request }}</blockquote>
+{% endif %}
+<p>{{ link("https://" ~ web_domain ~ "/admin/accounts/" ~ alert.account_id) }}</p>
+{% endif %}
+{% endfor %}
+{% if trends.links or trends.tags or trends.statuses %}
+<p>These trends need a review before they can be displayed publicly:</p>
+{{ trend_sections(web_domain, trends) }}
+{% endif %}
+{% if suggestions %}
+<p>The moderation lists your server is subscribed to have published new suggestions.<br>
+  {{ link("https://" ~ web_domain ~ "/admin/moderation_suggestions") }}</p>
+{% endif %}
+<p>You get at most one email like this {{ interval }}. The first new report, appeal or account up for
+  review after a quiet spell is emailed at once.</p>
+{% endblock %}

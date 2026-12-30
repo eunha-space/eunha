@@ -1,0 +1,22 @@
+{% from "_macros.html" import code_block, link %}
+{% block subject %}
+{% if ko %}{{ domain }} 계정의 이메일 주소를 인증해 주세요: {{ code }}{% else %}Confirm your email address for {{ domain }}: {{ code }}{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+<p>안녕하세요 {{ name }},</p>
+<p>{{ domain }} 계정의 이메일 주소를 인증하려면 아래 코드를 입력하세요.</p>
+{{ code_block(code) }}
+<p>코드는 이틀 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 {{ link(code_url) }}에서 입력하세요.</p>
+<p>또는 아래 링크를 눌러 인증하세요.</p>
+<p>{{ link(confirm_url) }}</p>
+{% else %}
+<p>Hi {{ name }},</p>
+<p>Enter this code to confirm your email address for {{ domain }}.</p>
+{{ code_block(code) }}
+<p>The code works for two days. If you closed the page that asks for it, enter it at {{ link(code_url) }}.</p>
+<p>Or follow the link below to confirm.</p>
+<p>{{ link(confirm_url) }}</p>
+{% endif %}
+{% endblock %}

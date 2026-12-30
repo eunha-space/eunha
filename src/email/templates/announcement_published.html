@@ -1,0 +1,14 @@
+{% block subject %}
+{% if ko %}서비스 공지사항{% else %}Service announcement{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+<h1>{{ domain }} 서비스 공지사항</h1>
+<p>{{ domain }} 관리자가 공지사항을 게시했습니다.</p>
+{% else %}
+<h1>{{ domain }} service announcement</h1>
+<p>The administrators of {{ domain }} are making an announcement:</p>
+{% endif %}
+{{ text }}
+{% endblock %}

@@ -1,0 +1,84 @@
+{% from "_macros.html" import account_card, status_card %}
+{% block subject %}
+{% if kind == "mention" %}
+{% if ko %}{{ name }} 님의 멘션{% else %}You were mentioned by {{ name }}{% endif %}
+{% elif kind == "quote" %}
+{% if ko %}{{ name }} 님이 내 게시물을 인용했습니다{% else %}{{ name }} quoted your post{% endif %}
+{% elif kind == "follow" %}
+{% if ko %}{{ name }} 님이 나를 팔로우했습니다{% else %}{{ name }} is now following you{% endif %}
+{% elif kind == "favourite" %}
+{% if ko %}{{ name }} 님이 내 게시물을 마음에 들어했습니다{% else %}{{ name }} liked your post{% endif %}
+{% elif kind == "reblog" %}
+{% if ko %}{{ name }} 님이 내 게시물을 재게시했습니다{% else %}{{ name }} reposted your post{% endif %}
+{% elif kind == "follow_request" %}
+{% if ko %}{{ name }} 님이 보낸 팔로우 요청{% else %}Pending follower: {{ name }}{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if kind == "mention" %}
+{% if ko %}
+<h1>새 답글</h1>
+<p>{{ name }} 님이 나를 멘션했습니다:</p>
+{% else %}
+<h1>New mention</h1>
+<p>You were mentioned by {{ name }} in:</p>
+{% endif %}
+{% elif kind == "quote" %}
+{% if ko %}
+<h1>새 인용</h1>
+<p>당신의 게시물을 {{ name }} 님이 인용했습니다:</p>
+{% else %}
+<h1>New quote</h1>
+<p>Your post was quoted by {{ name }}:</p>
+{% endif %}
+{% elif kind == "follow" %}
+{% if ko %}
+<h1>새 팔로워</h1>
+<p>{{ name }} 님이 나를 팔로우했습니다!</p>
+{% else %}
+<h1>New follower</h1>
+<p>{{ name }} is now following you!</p>
+{% endif %}
+{% elif kind == "favourite" %}
+{% if ko %}
+<h1>새 좋아요</h1>
+<p>당신의 게시물을 {{ name }} 님이 마음에 들어했습니다:</p>
+{% else %}
+<h1>New like</h1>
+<p>Your post was liked by {{ name }}:</p>
+{% endif %}
+{% elif kind == "reblog" %}
+{% if ko %}
+<h1>새 재게시</h1>
+<p>당신의 게시물을 {{ name }} 님이 재게시했습니다:</p>
+{% else %}
+<h1>New repost</h1>
+<p>Your post was reposted by {{ name }}:</p>
+{% endif %}
+{% elif kind == "follow_request" %}
+{% if ko %}
+<h1>새 팔로우 요청</h1>
+<p>{{ name }} 님이 내게 팔로우 요청을 보냈습니다</p>
+{% else %}
+<h1>New follow request</h1>
+<p>{{ name }} has requested to follow you</p>
+{% endif %}
+{% endif %}
+{% if status %}
+{{ status_card(status) }}
+{% elif account %}
+{{ account_card(account) }}
+{% endif %}
+{% set button %}
+{%- if kind in ["mention", "quote"] %}{% if ko %}답글{% else %}Reply{% endif %}
+{%- elif kind == "follow" %}{% if ko %}프로필 보기{% else %}View profile{% endif %}
+{%- elif kind == "follow_request" %}{% if ko %}팔로우 요청 관리{% else %}Manage follow requests{% endif %}
+{%- else %}{% if ko %}게시물 보기{% else %}View post{% endif %}
+{%- endif %}
+{%- endset %}
+<p><a href="{{ button_url }}">{{ button }}</a></p>
+<hr>
+<p><small><a href="{{ preferences_url }}">{% if ko %}이메일 설정 변경{% else %}Change email preferences{% endif %}</a> ·
+  <a href="{{ unsubscribe_url }}">{% if ko %}구독 해제{% else %}Unsubscribe{% endif %}</a></small></p>
+{% endblock %}

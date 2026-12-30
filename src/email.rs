@@ -8,9 +8,14 @@ pub mod admin_digest;
 pub mod codes;
 pub mod notifications;
 pub mod subscriptions;
+mod template;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+use minijinja::{context, Value};
+
+use template::Mail;
 
 static CAPTURE: AtomicBool = AtomicBool::new(false);
 
@@ -156,40 +161,18 @@ impl EmailSender {
         code_url: &str,
         locale: &str,
     ) -> anyhow::Result<()> {
-        let name = html_escape(name);
-        let subject_code = code;
-        let subject_domain = domain;
-        let domain = html_escape(domain);
-        let code = code_block(code);
-        let confirm_url = html_escape(confirm_url);
-        let code_url = html_escape(code_url);
-        let (subject, body) = if locale.starts_with("ko") {
-            (
-                format!("{subject_domain} 계정의 이메일 주소를 인증해 주세요: {subject_code}"),
-                format!(
-                    "<p>안녕하세요 {name},</p>\
-                     <p>{domain} 계정의 이메일 주소를 인증하려면 아래 코드를 입력하세요.</p>{code}\
-                     <p>코드는 이틀 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 \
-                     <a href=\"{code_url}\">{code_url}</a>에서 입력하세요.</p>\
-                     <p>또는 아래 링크를 눌러 인증하세요.</p>\
-                     <p><a href=\"{confirm_url}\">{confirm_url}</a></p>"
-                ),
-            )
-        } else {
-            (
-                format!("Confirm your email address for {subject_domain}: {subject_code}"),
-                format!(
-                    "<p>Hi {name},</p>\
-                     <p>Enter this code to confirm your email address for {domain}.</p>{code}\
-                     <p>The code works for two days. If you closed the page that asks for it, \
-                     enter it at <a href=\"{code_url}\">{code_url}</a>.</p>\
-                     <p>Or follow the link below to confirm.</p>\
-                     <p><a href=\"{confirm_url}\">{confirm_url}</a></p>"
-                ),
-            )
-        };
-
-        self.send(to, &subject, &body).await
+        let mail = self.render(
+            "confirmation",
+            locale,
+            context! {
+                domain,
+                name,
+                code,
+                confirm_url,
+                code_url,
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `UserMailer#confirmation_instructions` for a pending reconfirmation:
@@ -204,44 +187,18 @@ impl EmailSender {
         code_url: &str,
         locale: &str,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let site = &self.site_name;
-        let url = html_escape(confirm_url);
-        let code_url = html_escape(code_url);
-        let block = code_block(code);
-        let (subject, body) = if locale.starts_with("ko") {
-            (
-                format!("{site}: {instance_domain} 이메일 확인: {code}"),
-                format!(
-                    "<h1>이메일 주소 확인</h1>\
-                     <p>이메일 주소를 바꾸려면 새 이메일 주소를 확인해야 합니다. \
-                     아래 코드를 입력하세요.</p>{block}\
-                     <p>코드는 이틀 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 \
-                     <a href=\"{code_url}\">{code_url}</a>에서 입력하세요.</p>\
-                     <p>또는 <a href=\"{url}\">이메일 주소 확인</a> 링크를 따라가세요.</p>\
-                     <p>요청하지 않으셨다면 이 메일을 무시하세요. 코드를 입력하거나 위 링크로 \
-                     들어가기 전까지 계정의 이메일 주소는 바뀌지 않습니다.</p>"
-                ),
-            )
-        } else {
-            (
-                format!("{site}: Confirm email for {instance_domain}: {code}"),
-                format!(
-                    "<h1>Verify email address</h1>\
-                     <p>Confirm the new address to change your email. Enter this code:</p>\
-                     {block}\
-                     <p>The code works for two days. If you closed the page that asks for it, \
-                     enter it at <a href=\"{code_url}\">{code_url}</a>.</p>\
-                     <p>Or <a href=\"{url}\">verify the email address</a> with this link.</p>\
-                     <p>If this change wasn't initiated by you, please ignore this email. The \
-                     email address for your account won't change until you enter the code or \
-                     access the link above.</p>"
-                ),
-            )
-        };
-        self.send(to, &subject, &body).await
+        let mail = self.render(
+            "reconfirmation",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                code,
+                confirm_url,
+                code_url,
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// Devise's `reset_password_instructions`, in Mastodon's words, with the
@@ -255,47 +212,17 @@ impl EmailSender {
         code_url: &str,
         locale: &str,
     ) -> anyhow::Result<()> {
-        let name = html_escape(name);
-        let site = &self.site_name;
-        let subject_code = code;
-        let code = code_block(code);
-        let reset_url = html_escape(reset_url);
-        let code_url = html_escape(code_url);
-        let (subject, body) = if locale.starts_with("ko") {
-            (
-                format!("{site}: 비밀번호 재설정 안내: {subject_code}"),
-                format!(
-                    "<h1>비밀번호 재설정</h1>\
-                     <p>안녕하세요 {name},</p>\
-                     <p>계정의 새 비밀번호를 요청하셨습니다. 아래 코드를 입력하세요.</p>{code}\
-                     <p>코드는 6시간 동안 쓸 수 있습니다. 코드를 입력할 화면을 닫았다면 \
-                     <a href=\"{code_url}\">{code_url}</a>에서 입력하세요. \
-                     이 코드를 묻는 사람에게 알려 주지 마세요.</p>\
-                     <p>또는 <a href=\"{reset_url}\">비밀번호 변경</a> 링크를 따라가세요.</p>\
-                     <p>요청하지 않으셨다면 이 메일을 무시하세요. 코드를 입력하거나 위 링크로 \
-                     들어가 새 비밀번호를 만들기 전까지 비밀번호는 바뀌지 않습니다.</p>"
-                ),
-            )
-        } else {
-            (
-                format!("{site}: Reset password instructions: {subject_code}"),
-                format!(
-                    "<h1>Password reset</h1>\
-                     <p>Hi {name},</p>\
-                     <p>You requested a new password for your account. Enter this code:</p>\
-                     {code}\
-                     <p>The code works for six hours. If you closed the page that asks for it, \
-                     enter it at <a href=\"{code_url}\">{code_url}</a>. Don't give it to \
-                     anyone who asks for it.</p>\
-                     <p>Or follow this link: <a href=\"{reset_url}\">Change password</a></p>\
-                     <p>If you didn't request this, please ignore this email. Your password won't \
-                     change until you enter the code or access the link above and create a new \
-                     one.</p>"
-                ),
-            )
-        };
-
-        self.send(to, &subject, &body).await
+        let mail = self.render(
+            "password_reset",
+            locale,
+            context! {
+                name,
+                code,
+                reset_url,
+                code_url,
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `NotificationMailer`: `mention`, `quote`, `follow`, `favourite`,
@@ -303,111 +230,26 @@ impl EmailSender {
     /// client unsubscribe in one click and, for a post, the conversation
     /// headers that thread it.
     pub async fn send_notification_mail(&self, mail: &NotificationMail) -> anyhow::Result<()> {
-        let ko = mail.locale.starts_with("ko");
-        let name = mail.actor_acct.as_str();
-        // `notification_mailer.<type>.{subject,title,body}` and the button.
-        let (subject, title, body, action) = match (mail.kind, ko) {
-            ("mention", false) => (
-                format!("You were mentioned by {name}"),
-                "New mention",
-                format!("You were mentioned by {name} in:"),
-                "Reply",
-            ),
-            ("mention", true) => (
-                format!("{name} 님의 멘션"),
-                "새 답글",
-                format!("{name} 님이 나를 멘션했습니다:"),
-                "답글",
-            ),
-            ("quote", false) => (
-                format!("{name} quoted your post"),
-                "New quote",
-                format!("Your post was quoted by {name}:"),
-                "Reply",
-            ),
-            ("quote", true) => (
-                format!("{name} 님이 내 게시물을 인용했습니다"),
-                "새 인용",
-                format!("당신의 게시물을 {name} 님이 인용했습니다:"),
-                "답글",
-            ),
-            ("follow", false) => (
-                format!("{name} is now following you"),
-                "New follower",
-                format!("{name} is now following you!"),
-                "View profile",
-            ),
-            ("follow", true) => (
-                format!("{name} 님이 나를 팔로우했습니다"),
-                "새 팔로워",
-                format!("{name} 님이 나를 팔로우했습니다!"),
-                "프로필 보기",
-            ),
-            ("favourite", false) => (
-                format!("{name} liked your post"),
-                "New like",
-                format!("Your post was liked by {name}:"),
-                "View post",
-            ),
-            ("favourite", true) => (
-                format!("{name} 님이 내 게시물을 마음에 들어했습니다"),
-                "새 좋아요",
-                format!("당신의 게시물을 {name} 님이 마음에 들어했습니다:"),
-                "게시물 보기",
-            ),
-            ("reblog", false) => (
-                format!("{name} reposted your post"),
-                "New repost",
-                format!("Your post was reposted by {name}:"),
-                "View post",
-            ),
-            ("reblog", true) => (
-                format!("{name} 님이 내 게시물을 재게시했습니다"),
-                "새 재게시",
-                format!("당신의 게시물을 {name} 님이 재게시했습니다:"),
-                "게시물 보기",
-            ),
-            ("follow_request", false) => (
-                format!("Pending follower: {name}"),
-                "New follow request",
-                format!("{name} has requested to follow you"),
-                "Manage follow requests",
-            ),
-            ("follow_request", true) => (
-                format!("{name} 님이 보낸 팔로우 요청"),
-                "새 팔로우 요청",
-                format!("{name} 님이 내게 팔로우 요청을 보냈습니다"),
-                "팔로우 요청 관리",
-            ),
-            _ => return Ok(()),
-        };
-        let card = match (&mail.status, &mail.account) {
-            (Some(status), _) => mailed_status_card(status),
-            (None, Some(account)) => format!(
-                "<table role=\"presentation\" width=\"100%\"><tr>\
-                 <td width=\"48\"><img src=\"{avatar}\" alt=\"\" width=\"48\" height=\"48\"></td>\
-                 <td><strong>{name}</strong><br>@{acct}</td></tr></table>",
-                avatar = html_escape(&account.avatar_url),
-                name = html_escape(&account.name),
-                acct = html_escape(&account.acct),
-            ),
-            (None, None) => String::new(),
-        };
-        let (preferences, unsubscribe) = if ko {
-            ("이메일 설정 변경", "구독 해제")
-        } else {
-            ("Change email preferences", "Unsubscribe")
-        };
-        let html = format!(
-            "<h1>{title}</h1><p>{body}</p>{card}\
-             <p><a href=\"{button_url}\">{action}</a></p><hr>\
-             <p><small><a href=\"{preferences_url}\">{preferences}</a> · \
-             <a href=\"{unsubscribe_url}\">{unsubscribe}</a></small></p>",
-            body = html_escape(&body),
-            button_url = html_escape(&mail.button_url),
-            preferences_url = html_escape(&mail.preferences_url),
-            unsubscribe_url = html_escape(&mail.unsubscribe_url),
-        );
+        // The kinds *notification.html* has words for.
+        if !matches!(
+            mail.kind,
+            "mention" | "quote" | "follow" | "favourite" | "reblog" | "follow_request"
+        ) {
+            return Ok(());
+        }
+        let rendered = self.render(
+            "notification",
+            &mail.locale,
+            context! {
+                kind => mail.kind,
+                name => mail.actor_acct.as_str(),
+                status => mail.status.as_ref(),
+                account => mail.account.as_ref(),
+                button_url => mail.button_url.as_str(),
+                preferences_url => mail.preferences_url.as_str(),
+                unsubscribe_url => mail.unsubscribe_url.as_str(),
+            },
+        )?;
         let mut headers = autoreply_headers();
         // `set_list_headers!`
         headers.extend([
@@ -420,8 +262,7 @@ impl EmailSender {
             headers.push(("In-Reply-To", thread.clone()));
             headers.push(("References", thread.clone()));
         }
-        self.send_with_headers(&mail.to, &subject, &html, &headers)
-            .await
+        self.send_with_headers(&mail.to, &rendered, &headers).await
     }
 
     /// Tell an administrator that newer Mastodon releases exist than the one
@@ -441,36 +282,19 @@ impl EmailSender {
         versions: &[String],
         urgent: bool,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let listed = versions
-            .iter()
-            .map(|v| format!("<li>Mastodon {v}</li>"))
-            .collect::<String>();
-
-        let subject = if urgent {
-            format!("[{instance_domain}] Critical Mastodon updates available")
-        } else {
-            format!("[{instance_domain}] Mastodon updates available")
-        };
-
-        let urgency = if urgent {
-            "<p><strong>At least one of these is marked urgent.</strong></p>"
-        } else {
-            ""
-        };
-
-        let body = format!(
-            "<p>Hi {name},</p>\
-             <p>{instance_domain} runs Eunha, which implements Mastodon \
-             {tracked_version}. Newer Mastodon releases are available:</p>\
-             <ul>{listed}</ul>{urgency}\
-             <p>Adopting one of them means a newer Eunha, not a Mastodon \
-             upgrade. Nothing here updates itself.</p>"
-        );
-
-        self.send_admin(to, &subject, &body, urgent).await
+        let mail = self.render(
+            "admin_software_updates",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                name,
+                tracked_version,
+                versions => list(versions),
+                urgent,
+            },
+        )?;
+        self.send_admin(to, &mail, urgent).await
     }
 
     /// Tell an administrator that the Mastodon release this build implements is
@@ -487,37 +311,19 @@ impl EmailSender {
         end_of_support: &str,
         days_remaining: i64,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let (subject, urgency) = if days_remaining < 0 {
-            (
-                format!("[{instance_domain}] Mastodon {branch} is out of support"),
-                format!(
-                    "<p>Support for Mastodon {branch} ended on {end_of_support}. It no \
-                     longer receives fixes, including security fixes.</p>"
-                ),
-            )
-        } else {
-            (
-                format!("[{instance_domain}] Mastodon {branch} loses support soon"),
-                format!(
-                    "<p>Support for Mastodon {branch} ends on {end_of_support}, in \
-                     {days_remaining} days.</p>"
-                ),
-            )
-        };
-
-        let body = format!(
-            "<p>Hi {name},</p>\
-             <p>{instance_domain} runs Eunha, which implements Mastodon \
-             {branch}.</p>{urgency}\
-             <p>An Eunha that tracks a supported Mastodon release is the way \
-             out of this; see the project's release notes.</p>"
-        );
-
-        self.send_admin(to, &subject, &body, days_remaining < 0)
-            .await
+        let mail = self.render(
+            "admin_end_of_support",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                name,
+                branch,
+                end_of_support,
+                days_remaining,
+            },
+        )?;
+        self.send_admin(to, &mail, days_remaining < 0).await
     }
 
     /// Mastodon's `UserMailer#warning`: a strike, told to the account it is
@@ -536,138 +342,21 @@ impl EmailSender {
         reason: Option<(&str, &[String])>,
         cited_statuses: &[String],
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let ko = locale.starts_with("ko");
-        let subject = match action {
-            "delete_statuses" if ko => format!("{acct} 계정의 게시물이 삭제되었습니다"),
-            "disable" if ko => format!("{acct} 계정이 동결되었습니다"),
-            "mark_statuses_as_sensitive" if ko => {
-                format!("{acct} 계정의 게시물이 민감한 게시물로 표시되었습니다")
-            }
-            "sensitive" if ko => {
-                format!("앞으로 {acct} 계정의 게시물은 민감한 게시물로 표시됩니다")
-            }
-            "silence" if ko => format!("{acct} 계정이 제한되었습니다"),
-            "suspend" if ko => format!("{acct} 계정이 정지되었습니다"),
-            _ if ko => format!("{acct} 계정에 대한 경고"),
-            "delete_statuses" => format!("Your posts on {acct} have been removed"),
-            "disable" => format!("Your account {acct} has been frozen"),
-            "mark_statuses_as_sensitive" => {
-                format!("Your posts on {acct} have been marked as sensitive")
-            }
-            "sensitive" => format!("Your posts on {acct} will be marked as sensitive from now on"),
-            "silence" => format!("Your account {acct} has been limited"),
-            "suspend" => format!("Your account {acct} has been suspended"),
-            _ => format!("Warning for {acct}"),
-        };
-        let explanation = match action {
-            "delete_statuses" if ko => format!(
-                "회원님의 게시물 일부가 커뮤니티 규정을 하나 이상 위반한 것으로 확인되어 \
-                 {instance_domain}의 중재자가 삭제했습니다."
-            ),
-            "disable" if ko => "이제 계정을 사용할 수 없지만, 프로필과 다른 데이터는 그대로 \
-                                남아 있습니다. 데이터 백업을 요청하거나, 계정 설정을 바꾸거나, \
-                                계정을 삭제할 수 있습니다."
-                .to_string(),
-            "mark_statuses_as_sensitive" if ko => format!(
-                "{instance_domain}의 중재자가 회원님의 게시물 일부를 민감한 게시물로 \
-                 표시했습니다. 다른 사람이 미디어를 보려면 먼저 눌러야 합니다. 앞으로 \
-                 게시물을 올릴 때 직접 미디어를 민감함으로 표시할 수도 있습니다."
-            ),
-            "sensitive" if ko => "앞으로 올리는 모든 미디어는 민감함으로 표시되고, 경고를 눌러야 \
-                                  볼 수 있습니다."
-                .to_string(),
-            "silence" if ko => "계정은 계속 사용할 수 있지만 이미 팔로우하고 있는 사람만 이 \
-                                서버에서 회원님의 게시물을 볼 수 있고, 여러 탐색 기능에서 \
-                                제외될 수 있습니다. 다른 사람이 직접 회원님을 찾아 팔로우할 \
-                                수는 있습니다."
-                .to_string(),
-            "suspend" if ko => "이제 계정을 사용할 수 없으며 프로필과 다른 데이터도 볼 수 \
-                                없습니다. 약 30일 뒤 데이터가 완전히 삭제되기 전까지는 \
-                                로그인해 데이터 백업을 요청할 수 있습니다. 정지를 우회하지 \
-                                못하도록 기본 데이터 일부는 보관합니다."
-                .to_string(),
-            "delete_statuses" => format!(
-                "Some of your posts have been found to violate one or more community \
-                 guidelines and have been subsequently removed by the moderators of \
-                 {instance_domain}."
-            ),
-            "disable" => "You can no longer use your account, but your profile and other \
-                          data remains intact. You can request a backup of your data, change \
-                          account settings or delete your account."
-                .to_string(),
-            "mark_statuses_as_sensitive" => format!(
-                "Some of your posts have been marked as sensitive by the moderators of \
-                 {instance_domain}. This means that people will need to tap the media in \
-                 the posts before a preview is displayed. You can mark media as sensitive \
-                 yourself when posting in the future."
-            ),
-            "sensitive" => "From now on, all your uploaded media files will be marked as \
-                            sensitive and hidden behind a click-through warning."
-                .to_string(),
-            "silence" => "You can still use your account but only people who are already \
-                          following you will see your posts on this server, and you may be \
-                          excluded from various discovery features. However, others may \
-                          still manually follow you."
-                .to_string(),
-            "suspend" => "You can no longer use your account, and your profile and other \
-                          data are no longer accessible. You can still login to request a \
-                          backup of your data until the data is fully removed in about 30 \
-                          days, but we will retain some basic data to prevent you from \
-                          evading the suspension."
-                .to_string(),
-            _ => String::new(),
-        };
-        let mut body = String::new();
-        if !explanation.is_empty() {
-            body.push_str(&format!("<p>{explanation}</p>"));
-        }
-        body.push_str(text);
-        if let Some((category, rules)) = reason {
-            let label = match category {
-                "spam" if ko => "스팸",
-                "violation" if ko => "다음 커뮤니티 규정을 위반하는 콘텐츠",
-                "spam" => "Spam",
-                "violation" => "Content violates the following community guidelines",
-                _ => category,
-            };
-            let heading = if ko { "사유:" } else { "Reason:" };
-            body.push_str(&format!("<p><strong>{heading}</strong> {label}</p>"));
-            if !rules.is_empty() {
-                body.push_str("<ul>");
-                for rule in rules {
-                    body.push_str(&format!("<li>{}</li>", html_escape(rule)));
-                }
-                body.push_str("</ul>");
-            }
-        }
-        if !cited_statuses.is_empty() {
-            let heading = if ko {
-                "인용된 게시물:"
-            } else {
-                "Posts cited:"
-            };
-            body.push_str(&format!("<p><strong>{heading}</strong></p><ul>"));
-            for url in cited_statuses {
-                let url = html_escape(url);
-                body.push_str(&format!("<li><a href=\"{url}\">{url}</a></li>"));
-            }
-            body.push_str("</ul>");
-        }
-        body.push_str(&if ko {
-            format!(
-                "<p>잘못된 조치라고 생각하시면 {instance_domain} 운영진에게 이의를 제기할 수 \
-                 있습니다.</p>"
-            )
-        } else {
-            format!(
-                "<p>If you believe this is an error, you can submit an appeal to the staff \
-                 of {instance_domain}.</p>"
-            )
-        });
-        self.send(to, &subject, &body).await
+        let mail = self.render(
+            "warning",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                acct,
+                action,
+                text => Value::from_safe_string(text.to_owned()),
+                category => reason.map(|(category, _)| category),
+                rules => list(reason.map_or(&[][..], |(_, rules)| rules)),
+                cited_statuses => list(cited_statuses),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// Mastodon's `AdminMailer#new_report`.
@@ -680,15 +369,19 @@ impl EmailSender {
         reporter_domain: Option<&str>,
         target: &str,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let web_domain = instance.web_domain();
-        let subject = format!("New report for {instance_domain} (#{report_id})");
-        let line = report_line(reporter, reporter_domain, target);
-        let url = format!("https://{web_domain}/admin/reports/{report_id}");
-        let body = format!("<p>{line}</p><p><a href=\"{url}\">{url}</a></p>");
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_new_report",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                report_id,
+                reporter,
+                reporter_domain,
+                target,
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// A member reported an ad (`crate::ads::reports`), sent as
@@ -702,18 +395,19 @@ impl EmailSender {
         category: &str,
         comment: &str,
     ) -> anyhow::Result<()> {
-        let subject = format!(
-            "New ad report for {} ({advertiser})",
-            instance.local_domain.as_str()
-        );
-        let body = ad_report(
-            instance.web_domain(),
-            reporter,
-            advertiser,
-            category,
-            comment,
-        );
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_new_ad_report",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                reporter,
+                advertiser,
+                reason => crate::ads::reports::reason(category),
+                comment,
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// `AdminMailer#auto_close_registrations`.
@@ -722,26 +416,15 @@ impl EmailSender {
         to: &str,
         instance: &crate::config::InstanceConfig,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let instance = html_escape(instance_domain);
-        let body = format!(
-            "<p>Due to a lack of recent moderator activity, registrations on {instance} have \
-             been automatically switched to requiring manual review, to prevent {instance} \
-             from being used as a platform for potential bad actors. You can switch it back to \
-             open registrations at any time.</p>"
-        );
-        self.send_admin(
-            to,
-            &format!(
-                "Registrations for {instance_domain} have been automatically switched to \
-                 requiring approval"
-            ),
-            &body,
-            false,
-        )
-        .await
+        let mail = self.render(
+            "admin_auto_close_registrations",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// Mastodon's `AdminMailer#new_pending_account`.
@@ -753,22 +436,18 @@ impl EmailSender {
         username: &str,
         invite_request: Option<&str>,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let web_domain = instance.web_domain();
-        let subject = format!("New account up for review on {instance_domain} ({username})");
-        let url = format!("https://{web_domain}/admin/accounts/{account_id}");
-        let reason = invite_request
-            .filter(|r| !r.is_empty())
-            .map(|r| format!("<blockquote>{}</blockquote>", html_escape(r)))
-            .unwrap_or_default();
-        let body = format!(
-            "<p>The details of the new account are below. You can approve or reject this \
-             application.</p><p><strong>{}</strong></p>{reason}<p><a href=\"{url}\">{url}</a></p>",
-            html_escape(username)
-        );
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_new_pending_account",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                account_id,
+                username,
+                invite_request,
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// Mastodon's `AdminMailer#new_moderation_suggestions`.
@@ -777,17 +456,15 @@ impl EmailSender {
         to: &str,
         instance: &crate::config::InstanceConfig,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let web_domain = instance.web_domain();
-        let subject = format!("New moderation suggestions available on {instance_domain}!");
-        let url = format!("https://{web_domain}/admin/moderation_suggestions");
-        let body = format!(
-            "<p>The moderation lists your server is subscribed to have published new \
-             suggestions.</p><p><a href=\"{url}\">{url}</a></p>"
-        );
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_new_moderation_suggestions",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// Mastodon's `AdminMailer#new_pending_accounts`.
@@ -797,33 +474,16 @@ impl EmailSender {
         instance: &crate::config::InstanceConfig,
         accounts: &[PendingAccount],
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let web_domain = instance.web_domain();
-        let subject = format!("New accounts up for review on {instance_domain}");
-        let mut body = format!(
-            "<p>New accounts have been created on {instance_domain}. As your server is \
-             configured to postpone confirmation emails after moderation approval, those \
-             accounts did not have a chance to verify their email address yet. The details of \
-             the new accounts are below. You can approve or reject these applications.</p>"
-        );
-        for account in accounts {
-            let url = format!("https://{web_domain}/admin/accounts/{}", account.account_id);
-            let reason = account
-                .invite_request
-                .as_deref()
-                .filter(|reason| !reason.is_empty())
-                .map(|reason| format!("<blockquote>{}</blockquote>", html_escape(reason)))
-                .unwrap_or_default();
-            body.push_str(&format!(
-                "<p><strong>{} (@{})</strong><br>{}</p>{reason}<p><a href=\"{url}\">{url}</a></p>",
-                html_escape(&account.email),
-                html_escape(&account.username),
-                html_escape(account.sign_up_ip.as_deref().unwrap_or("")),
-            ));
-        }
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_new_pending_accounts",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                accounts => accounts.iter().map(Value::from).collect::<Value>(),
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// The summary of a staff member's held alerts (see
@@ -838,8 +498,6 @@ impl EmailSender {
         alerts: &[crate::email::admin_digest::Alert],
     ) -> anyhow::Result<()> {
         use crate::email::admin_digest::Alert;
-        let instance_domain = instance.local_domain.as_str();
-        let web_domain = instance.web_domain();
         let count = |f: fn(&Alert) -> bool| alerts.iter().filter(|a| f(a)).count();
         // Trends asked about over several rounds are one list, and moderation
         // suggestions one link, however often they came in.
@@ -861,92 +519,22 @@ impl EmailSender {
             trends.links.len() + trends.tags.len() + trends.statuses.len(),
             suggestions,
         );
-        let subject = format!("New for review on {instance_domain}: {counts}");
-        let mut body = format!(
-            "<p>Since the last email, these came in on {} for you to review:</p>",
-            html_escape(instance_domain)
-        );
-        for alert in alerts {
-            let entry = match alert {
-                Alert::Report {
-                    report_id,
-                    reporter,
-                    reporter_domain,
-                    target,
-                } => {
-                    let url = format!("https://{web_domain}/admin/reports/{report_id}");
-                    format!(
-                        "<p>Report #{report_id}: {}<br><a href=\"{url}\">{url}</a></p>",
-                        report_line(reporter.as_deref(), reporter_domain.as_deref(), target)
-                    )
-                }
-                Alert::AdReport {
-                    reporter,
-                    advertiser,
-                    category,
-                    comment,
-                } => ad_report(web_domain, reporter, advertiser, category, comment),
-                Alert::Appeal {
-                    strike_id,
-                    target,
-                    action_taken_by,
-                    strike_created_at,
-                    action,
-                    text,
-                } => {
-                    let url = format!("https://{web_domain}/disputes/strikes/{strike_id}");
-                    format!(
-                        "<p>Appeal: {} is appealing a moderation decision by {} from {}, \
-                         which was {}. They wrote:</p><blockquote>{}</blockquote>\
-                         <p><a href=\"{url}\">{url}</a></p>",
-                        html_escape(target),
-                        html_escape(action_taken_by),
-                        strike_created_at.format("%b %d, %Y, %H:%M UTC"),
-                        appeal_action(action),
-                        html_escape(text).replace('\n', "<br>"),
-                    )
-                }
-                Alert::PendingAccount {
-                    account_id,
-                    username,
-                    invite_request,
-                } => {
-                    let url = format!("https://{web_domain}/admin/accounts/{account_id}");
-                    let reason = invite_request
-                        .as_deref()
-                        .filter(|r| !r.is_empty())
-                        .map(|r| format!("<blockquote>{}</blockquote>", html_escape(r)))
-                        .unwrap_or_default();
-                    format!(
-                        "<p>Account up for review: <strong>{}</strong></p>{reason}\
-                         <p><a href=\"{url}\">{url}</a></p>",
-                        html_escape(username)
-                    )
-                }
-                // Gathered above, and listed after the rest.
-                Alert::Trends(_) | Alert::ModerationSuggestions => continue,
-            };
-            body.push_str(&entry);
-        }
-        if !trends.is_empty() {
-            body.push_str(
-                "<p>These trends need a review before they can be displayed publicly:</p>",
-            );
-            body.push_str(&trend_sections(web_domain, &trends));
-        }
-        if suggestions {
-            let url = format!("https://{web_domain}/admin/moderation_suggestions");
-            body.push_str(&format!(
-                "<p>The moderation lists your server is subscribed to have published new \
-                 suggestions.<br><a href=\"{url}\">{url}</a></p>"
-            ));
-        }
-        body.push_str(&format!(
-            "<p>You get at most one email like this {}. The first new report, appeal \
-             or account up for review after a quiet spell is emailed at once.</p>",
-            digest_interval(instance.staff_alert_digest_minutes)
-        ));
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_digest",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                counts,
+                // Trends and suggestions are gathered above, and listed after
+                // the rest.
+                alerts => alerts.iter().filter_map(alert_value).collect::<Value>(),
+                trends => trends_value(&trends),
+                suggestions,
+                interval => digest_interval(instance.staff_alert_digest_minutes),
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// `UserMailer#welcome`, in `user_mailer.welcome`'s words: the welcome
@@ -954,232 +542,31 @@ impl EmailSender {
     /// is for. It names the site, never the software, which its members need
     /// not have heard of.
     pub async fn send_welcome(&self, to: &str, mail: &WelcomeMail) -> anyhow::Result<()> {
-        let ko = mail.locale.starts_with("ko");
-        // Each text in English and in Korean.
-        let t = |en: &'static str, korean: &'static str| if ko { korean } else { en };
-        let domain = &mail.domain;
-        let web_domain = &mail.web_domain;
-        let site = html_escape(&self.site_name);
-        let web = |path: &str| format!("https://{web_domain}/{path}");
-        let checklist = [
-            (
-                mail.has_profile,
-                t("Personalize your profile", "프로필 꾸미기"),
-                t(
-                    "Boost your interactions by having a comprehensive profile.",
-                    "프로필을 채우면 더 많은 사람과 이야기를 나눌 수 있습니다.",
-                )
-                .to_owned(),
-                Some((t("Personalize", "꾸미기"), web("start/profile"))),
-            ),
-            (
-                mail.has_follows,
-                t("Personalize your home feed", "홈 피드 꾸미기"),
-                t(
-                    "Follow interesting people to fill your home feed.",
-                    "관심 있는 사람을 팔로우해 홈 피드를 채워 보세요.",
-                )
-                .to_owned(),
-                Some((t("Follow", "팔로우"), web("start/follows"))),
-            ),
-            (
-                mail.has_statuses,
-                t("Make your first post", "첫 게시물 쓰기"),
-                t(
-                    "Say hello to the world with text, photos, videos, or polls.",
-                    "글, 사진, 동영상, 투표로 세상에 인사해 보세요.",
-                )
-                .to_owned(),
-                Some((t("Compose", "글쓰기"), web(""))),
-            ),
-            (
-                false,
-                t("Mastodon apps", "Mastodon 앱"),
-                if ko {
-                    format!("공식 Mastodon 앱을 내려받으세요. {site}에서도 쓸 수 있습니다.")
-                } else {
-                    format!("Download the official Mastodon apps, which work with {site}.")
-                },
-                None,
-            ),
-        ]
-        .into_iter()
-        .map(|(done, title, step, action)| {
-            let mark = if done { "&#9745;" } else { "&#9744;" };
-            let action = match action {
-                // A step already done has nothing left to press.
-                Some(_) if done => String::new(),
-                Some((text, url)) => format!("<p><a href=\"{url}\">{text}</a></p>"),
-                None => format!(
-                    "<p><a href=\"{APP_STORE_URL_IOS}\">{}</a> · \
-                     <a href=\"{APP_STORE_URL_ANDROID}\">{}</a></p>",
-                    t("Download on the App Store", "App Store에서 다운로드"),
-                    t("Get it on Google Play", "Google Play에서 다운로드"),
-                ),
-            };
-            format!("<h3>{mark} {title}</h3><p>{step}</p>{action}")
-        })
-        .collect::<String>();
-        let follows = mail
-            .suggestions
-            .iter()
-            .map(|(name, acct)| {
-                format!(
-                    "<li><strong>{}</strong> @{} · <a href=\"{}\">{}</a></li>",
-                    html_escape(name),
-                    html_escape(acct),
-                    web(&format!("@{acct}")),
-                    t("Follow", "팔로우"),
-                )
-            })
-            .collect::<String>();
-        let tags = mail
-            .tags
-            .iter()
-            .map(|(name, people)| {
-                let count = if ko {
-                    format!("최근 이틀 동안 {people}명")
-                } else if *people == 1 {
-                    "1 person in the past 2 days".to_string()
-                } else {
-                    format!("{people} people in the past 2 days")
-                };
-                format!(
-                    "<li><a href=\"{}\">#{}</a> · {count}</li>",
-                    crate::formatter::text::tag_url(web_domain, name),
-                    html_escape(name)
-                )
-            })
-            .collect::<String>();
-        let features = if ko {
-            [
-                (
-                    "내 타임라인은 내가 정합니다",
-                    "홈 피드에서 무엇을 보고 싶은지는 본인이 가장 잘 압니다. 시간을 빼앗는 \
-                     알고리즘이나 광고는 없습니다. 계정 하나로 페디버스의 어느 서버에 있는 \
-                     사람이든 팔로우해 게시물을 시간순으로 받아 보고, 인터넷 한편을 조금 더 \
-                     나답게 만들어 보세요."
-                        .to_owned(),
-                ),
-                (
-                    "마음 놓고 독자를 만나세요",
-                    format!(
-                        "{site}에서는 중개자 없이 독자와 직접 만날 수 있습니다. 페디버스의 다른 \
-                         서버에 있는 사람과도 서로 팔로우할 수 있습니다."
-                    ),
-                ),
-                (
-                    "제대로 된 중재",
-                    "페디버스는 결정권을 사용자에게 돌려줍니다. 서버마다 스스로 규칙을 정하고, \
-                     기업의 소셜 미디어처럼 위에서 내려오는 것이 아니라 그 서버에서 직접 \
-                     적용하므로 다양한 사람들의 필요에 유연하게 대응할 수 있습니다. 규칙에 \
-                     동의하는 서버에 가입하거나 직접 서버를 운영해 보세요."
-                        .to_owned(),
-                ),
-                (
-                    "마음껏 표현하세요",
-                    format!(
-                        "{site}에서는 소리, 동영상, 사진 게시물과 대체 텍스트, 투표, 열람 주의, \
-                         움직이는 아바타, 커스텀 에모지, 섬네일 자르기 등 온라인에서 자신을 \
-                         표현하는 데 필요한 여러 기능을 쓸 수 있습니다. 그림이든 음악이든 \
-                         팟캐스트든 {site}에서 선보이세요."
-                    ),
-                ),
-            ]
-        } else {
-            [
-            (
-                "Stay in control of your own timeline",
-                "You know best what you want to see on your home feed. No algorithms or ads to \
-                 waste your time. Follow anyone across any server in the fediverse from a single account \
-                 and receive their posts in chronological order, and make your corner of the \
-                 internet a little more like you."
-                    .to_owned(),
-            ),
-            (
-                "Build your audience in confidence",
-                format!(
-                    "{site} provides you with a unique possibility of managing your audience \
-                     without middlemen. You can follow and be followed from any other server \
-                     in the fediverse."
-                ),
-            ),
-            (
-                "Moderating the way it should be",
-                "The fediverse puts decision making back in your hands. Each server creates their own \
-                 rules and regulations, which are enforced locally and not top-down like \
-                 corporate social media, making it the most flexible in responding to the needs \
-                 of different groups of people. Join a server with the rules you agree with, or \
-                 host your own."
-                    .to_owned(),
-            ),
-            (
-                "Unparalleled creativity",
-                format!(
-                    "{site} supports audio, video and picture posts, accessibility \
-                     descriptions, polls, content warnings, animated avatars, custom emojis, \
-                     thumbnail crop control, and more, to help you express yourself online. \
-                     Whether you're publishing your art, your music, or your podcast, {site} \
-                     is there for you."
-                ),
-            ),
-        ]
-        }
-        .into_iter()
-        .map(|(title, text)| format!("<h3>{title}</h3><p>{text}</p>"))
-        .collect::<String>();
-        let username = html_escape(&mail.username);
-        let title = if ko {
-            format!("{username} 님, 환영합니다!")
-        } else {
-            format!("Welcome aboard, {username}!")
-        };
-        let body = format!(
-            "<h1>{title}</h1>\
-             <p>{tips}</p>\
-             <p><strong>{domain}</strong></p>\
-             <p><a href=\"{sign_in_url}\">{sign_in}</a></p>\
-             <h2>{checklist_title}</h2>\
-             <p>{checklist_subtitle}</p>\
-             {checklist}\
-             <h2>{follows_title}</h2><p>{follows_subtitle}</p><ul>{follows}</ul>\
-             <p><a href=\"{more_follows_url}\">{more_follows}</a></p>\
-             <h2>{tags_title}</h2><p>{tags_subtitle}</p>\
-             <ul>{tags}</ul>\
-             <p><a href=\"{more_tags_url}\">{more_tags}</a></p>\
-             {features}",
-            tips = t(
-                "Here are some tips to get you started",
-                "시작하는 데 도움이 될 몇 가지를 알려 드립니다"
-            ),
-            sign_in_url = web("account/login"),
-            sign_in = t("Sign in", "로그인"),
-            checklist_title = t("Welcome Checklist", "시작 체크리스트"),
-            checklist_subtitle = t(
-                "Let's get you started on this new social frontier:",
-                "하나씩 시작해 보세요."
-            ),
-            follows_title = t("Who to follow", "팔로우할 만한 사람"),
-            follows_subtitle = t(
-                "Follow well-known accounts",
-                "잘 알려진 계정을 팔로우해 보세요"
-            ),
-            more_follows_url = web("explore/suggestions"),
-            more_follows = t("View more people to follow", "팔로우할 사람 더 보기"),
-            tags_title = t("Trending hashtags", "유행하는 해시태그"),
-            tags_subtitle = t(
-                "Explore what’s trending since past 2 days",
-                "최근 이틀 동안 유행한 해시태그를 둘러보세요"
-            ),
-            more_tags_url = web("explore/tags"),
-            more_tags = t("View more trending hashtags", "유행하는 해시태그 더 보기"),
-        );
-        let subject = if ko {
-            format!("{}에 오신 것을 환영합니다", self.site_name)
-        } else {
-            format!("Welcome to {}", self.site_name)
-        };
-        self.send(to, &subject, &body).await
+        let tags = mail.tags.iter().map(|(name, people)| {
+            let url = crate::formatter::text::tag_url(&mail.web_domain, name);
+            Value::from((name.as_str(), url, *people))
+        });
+        let mail = self.render(
+            "welcome",
+            &mail.locale,
+            context! {
+                domain => mail.domain.as_str(),
+                web_domain => mail.web_domain.as_str(),
+                username => mail.username.as_str(),
+                has_profile => mail.has_profile,
+                has_follows => mail.has_follows,
+                has_statuses => mail.has_statuses,
+                ios_app_url => APP_STORE_URL_IOS,
+                android_app_url => APP_STORE_URL_ANDROID,
+                suggestions => mail
+                    .suggestions
+                    .iter()
+                    .map(|(name, acct)| Value::from((name.as_str(), acct.as_str())))
+                    .collect::<Value>(),
+                tags => tags.collect::<Value>(),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `AdminMailer#new_trends`.
@@ -1189,16 +576,16 @@ impl EmailSender {
         instance: &crate::config::InstanceConfig,
         requested: &crate::trends::Requested,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let web_domain = instance.web_domain();
-        let subject = format!("New trends up for review on {instance_domain}");
-        let body = format!(
-            "<p>The following items need a review before they can be displayed publicly:</p>{}",
-            trend_sections(web_domain, requested),
-        );
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_new_trends",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                trends => trends_value(requested),
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// The address these emails come from, which the page confirming a
@@ -1217,56 +604,19 @@ impl EmailSender {
         confirm_url: &str,
         code_url: &str,
     ) -> anyhow::Result<()> {
-        let ko = envelope.locale.starts_with("ko");
-        let name = html_escape(&envelope.name);
-        let subject = if ko {
-            format!("이메일 주소 확인: {code}")
-        } else {
-            format!("Confirm your email address: {code}")
-        };
-        let title = if ko {
-            format!("{name} 님으로부터 이메일 업데이트를 받겠습니까?")
-        } else {
-            format!("Get email updates from {name}?")
-        };
-        let action = if ko {
-            "이메일 주소 확인"
-        } else {
-            "Confirm email address"
-        };
-        let confirm_url = html_escape(confirm_url);
-        let code_url = html_escape(code_url);
-        let acct = html_escape(acct);
-        let code = code_block(code);
-        let text = if ko {
-            format!(
-                "<p>{name}(@{acct}) 님이 새 게시물을 올리면 이메일로 받아 보시겠습니까? \
-                 신청한 화면에 아래 코드를 입력하세요.</p>{code}\
-                 <p>코드는 7일 동안 쓸 수 있습니다. 그 화면을 닫았다면 \
-                 <a href=\"{code_url}\">{code_url}</a>에서 입력하세요.</p>\
-                 <p>또는 <a href=\"{confirm_url}\">{action}</a> 링크를 따라가세요.</p>\
-                 <p>왜 이 메일을 받았는지 모르겠다면 지우셔도 됩니다. 코드를 입력하거나 \
-                 위 링크를 누르지 않으면 구독되지 않습니다.</p>"
-            )
-        } else {
-            format!(
-                "<p>Confirm you'd like to receive emails from {name} (@{acct}) when they \
-                 publish new posts. Enter this code where you signed up:</p>{code}\
-                 <p>The code works for seven days. If you closed that page, enter it at \
-                 <a href=\"{code_url}\">{code_url}</a>.</p>\
-                 <p>Or follow this link: <a href=\"{confirm_url}\">{action}</a></p>\
-                 <p>If you're not sure why you received this email, you can delete it. You \
-                 will not be subscribed if you don't enter the code or click on the link \
-                 above.</p>"
-            )
-        };
-        let body = format!(
-            "<p><img src=\"{avatar}\" alt=\"\" width=\"64\" height=\"64\"></p>\
-             <h1>{title}</h1>{text}{footer}",
-            avatar = html_escape(avatar_url),
-            footer = subscription_footer(envelope),
-        );
-        self.send_with_headers(&envelope.to, &subject, &body, &list_headers(envelope))
+        let mail = self.render(
+            "subscription_confirmation",
+            &envelope.locale,
+            context! {
+                acct,
+                avatar_url,
+                code,
+                confirm_url,
+                code_url,
+                ..envelope_value(envelope)
+            },
+        )?;
+        self.send_with_headers(&envelope.to, &mail, &list_headers(envelope))
             .await
     }
 
@@ -1282,35 +632,18 @@ impl EmailSender {
         posts: &[MailedStatus],
         sign_up_url: &str,
     ) -> anyhow::Result<()> {
-        let ko = envelope.locale.starts_with("ko");
-        let subject = match (posts.len() == 1, ko) {
-            (true, false) => format!("New post: \"{excerpt}\""),
-            (true, true) => format!("새 게시물: \"{excerpt}\""),
-            (false, false) => format!("New posts from {raw_name}"),
-            (false, true) => format!("{raw_name}의 새 게시물"),
-        };
-        let mut body = String::new();
-        for post in posts {
-            body.push_str(&mailed_status_card(post));
-            body.push_str("<hr>");
-        }
-        let interact = match (posts.len() == 1, ko) {
-            (true, false) => "Interact with this post and discover more like it.",
-            (true, true) => "이 게시물에 반응하고 비슷한 게시물을 더 찾아보세요.",
-            (false, false) => "Interact with these posts and discover more.",
-            (false, true) => "이 게시물들에 반응하고 더 많은 게시물을 찾아보세요.",
-        };
-        let create_account = if ko {
-            "계정 만들기"
-        } else {
-            "Create an account"
-        };
-        body.push_str(&format!(
-            "<p>{interact}</p><p><a href=\"{}\">{create_account}</a></p>{}",
-            html_escape(sign_up_url),
-            subscription_footer(envelope),
-        ));
-        self.send_with_headers(&envelope.to, &subject, &body, &list_headers(envelope))
+        let mail = self.render(
+            "subscription_notification",
+            &envelope.locale,
+            context! {
+                raw_name,
+                excerpt,
+                posts => posts.iter().map(Value::from).collect::<Value>(),
+                sign_up_url,
+                ..envelope_value(envelope)
+            },
+        )?;
+        self.send_with_headers(&envelope.to, &mail, &list_headers(envelope))
             .await
     }
 
@@ -1326,43 +659,18 @@ impl EmailSender {
         url: &str,
         changelog_html: &str,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let domain = html_escape(instance_domain);
-        let url = html_escape(url);
-        if locale.starts_with("ko") {
-            let body = format!(
-                "<h1>중요한 알림</h1>\
-                 <p>{domain}의 이용 약관이 변경됩니다</p>\
-                 <p>{domain}의 이용 약관이 바뀌어 이 메일을 보내 드립니다. 변경된 약관은 \
-                 <strong>{date}</strong>부터 적용됩니다. \
-                 <a href=\"{url}\" target=\"_blank\">변경된 약관 전문</a>을 읽어 보시기 \
-                 바랍니다.</p>\
-                 <p><strong>주요 변경 내용은 다음과 같습니다.</strong></p>\
-                 {changelog_html}\
-                 <p>{domain}을(를) 계속 이용하시면 변경된 약관에 동의하시는 것으로 봅니다. \
-                 동의하지 않으시면 언제든 계정을 삭제해 이용을 그만두실 수 있습니다.</p>\
-                 <p>{domain} 운영진 드림</p>"
-            );
-            return self.send(to, "이용 약관 변경 안내", &body).await;
-        }
-        let body = format!(
-            "<h1>Important update</h1>\
-             <p>The terms of service of {domain} are changing</p>\
-             <p>You are receiving this e-mail because we're making some changes to our terms \
-             of service at {domain}. These updates will take effect on <strong>{date}</strong>. \
-             We encourage you to review the <a href=\"{url}\" target=\"_blank\">updated terms \
-             in full here</a>.</p>\
-             <p><strong>At a glance, here is what this update means for you:</strong></p>\
-             {changelog_html}\
-             <p>By continuing to use {domain}, you are agreeing to these terms. If you disagree \
-             with the updated terms, you may terminate your agreement with {domain} at any time \
-             by deleting your account.</p>\
-             <p>The {domain} team</p>"
-        );
-        self.send(to, "Updates to our terms of service", &body)
-            .await
+        let mail = self.render(
+            "terms_of_service_changed",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                date,
+                url,
+                changelog => Value::from_safe_string(changelog_html.to_owned()),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `UserMailer#announcement_published`: the announcement's text, as
@@ -1374,24 +682,16 @@ impl EmailSender {
         locale: &str,
         text: &str,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let domain = html_escape(instance_domain);
-        if locale.starts_with("ko") {
-            let body = format!(
-                "<h1>{domain} 서비스 공지사항</h1>\
-                 <p>{domain} 관리자가 공지사항을 게시했습니다.</p>\
-                 {text}"
-            );
-            return self.send(to, "서비스 공지사항", &body).await;
-        }
-        let body = format!(
-            "<h1>{domain} service announcement</h1>\
-             <p>The administrators of {domain} are making an announcement:</p>\
-             {text}"
-        );
-        self.send(to, "Service announcement", &body).await
+        let mail = self.render(
+            "announcement_published",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                text => Value::from_safe_string(text.to_owned()),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `UserMailer#appeal_approved` (`approved` true) and
@@ -1409,60 +709,25 @@ impl EmailSender {
         strike_created_at: chrono::NaiveDateTime,
         time_zone: Option<&str>,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let web_domain = instance.web_domain();
         use crate::i18n::time_zones::format_with_time_zone;
-        let ko = locale.starts_with("ko");
-        let date = appeal_created_at.format(if ko {
+        let date = appeal_created_at.format(if locale.starts_with("ko") {
             "%Y-%m-%d %H:%M"
         } else {
             "%b %d, %Y, %H:%M"
         });
-        let appeal_date = format_with_time_zone(appeal_created_at.and_utc(), time_zone, locale);
-        let strike_date = format_with_time_zone(strike_created_at.and_utc(), time_zone, locale);
-        let (subject, title, explanation) = if ko && approved {
-            (
-                format!("{date}에 제출하신 이의 제기가 받아들여졌습니다"),
-                "이의 제기가 받아들여졌습니다",
-                format!(
-                    "{strike_date}에 계정에 내려진 조치에 대해 {appeal_date}에 제출하신 이의 \
-                     제기가 받아들여졌습니다. 계정이 다시 정상 상태로 돌아왔습니다."
-                ),
-            )
-        } else if ko {
-            (
-                format!("{date}에 제출하신 이의 제기가 거절되었습니다"),
-                "이의 제기가 거절되었습니다",
-                format!(
-                    "{strike_date}에 계정에 내려진 조치에 대해 {appeal_date}에 제출하신 이의 \
-                     제기가 거절되었습니다."
-                ),
-            )
-        } else if approved {
-            (
-                format!("Your appeal from {date} has been approved"),
-                "Appeal approved",
-                format!(
-                    "The appeal of the strike against your account on {strike_date} that you \
-                     submitted on {appeal_date} has been approved. Your account is once again \
-                     in good standing."
-                ),
-            )
-        } else {
-            (
-                format!("Your appeal from {date} has been rejected"),
-                "Appeal rejected",
-                format!(
-                    "The appeal of the strike against your account on {strike_date} that you \
-                     submitted on {appeal_date} has been rejected."
-                ),
-            )
-        };
-        let url = format!("https://{web_domain}/");
-        let body =
-            format!("<h1>{title}</h1><p>{explanation}</p><p><a href=\"{url}\">{url}</a></p>");
-        self.send(to, &subject, &body).await
+        let mail = self.render(
+            "appeal_decided",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                approved,
+                date => date.to_string(),
+                appeal_date => format_with_time_zone(appeal_created_at.and_utc(), time_zone, locale),
+                strike_date => format_with_time_zone(strike_created_at.and_utc(), time_zone, locale),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `AdminMailer#new_appeal`. `action` is the strike's
@@ -1479,23 +744,21 @@ impl EmailSender {
         text: &str,
         strike_id: i64,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let instance_domain = instance.local_domain.as_str();
-        let web_domain = instance.web_domain();
-        let subject = format!("{target} is appealing a moderation decision on {instance_domain}");
-        let kind = appeal_action(action);
-        let date = strike_created_at.format("%b %d, %Y, %H:%M UTC");
-        let url = format!("https://{web_domain}/disputes/strikes/{strike_id}");
-        let body = format!(
-            "<p>{} is appealing a moderation decision by {} from {date}, which was {kind}. \
-             They wrote:</p><blockquote>{}</blockquote><p>You can approve the appeal to undo \
-             the moderation decision, or ignore it.</p><p>View: <a href=\"{url}\">{url}</a></p>",
-            html_escape(target),
-            html_escape(action_taken_by),
-            html_escape(text).replace('\n', "<br>"),
-        );
-        self.send_admin(to, &subject, &body, false).await
+        let mail = self.render(
+            "admin_new_appeal",
+            "en",
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                target,
+                action_taken_by,
+                date => strike_date(strike_created_at),
+                action,
+                text,
+                strike_id,
+            },
+        )?;
+        self.send_admin(to, &mail, false).await
     }
 
     /// `UserMailer#two_factor_disabled`.
@@ -1505,24 +768,15 @@ impl EmailSender {
         instance: &crate::config::InstanceConfig,
         locale: &str,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let web_domain = instance.web_domain();
-        let url = format!("https://{web_domain}/settings");
-        if locale.starts_with("ko") {
-            let subject = format!("{}: 2단계 인증이 꺼졌습니다", self.site_name);
-            let body = format!(
-                "<h1>2단계 인증 꺼짐</h1><p>이제 이메일 주소와 비밀번호만으로 로그인할 수 \
-                 있습니다.</p><p><a href=\"{url}\">{url}</a></p>"
-            );
-            return self.send(to, &subject, &body).await;
-        }
-        let body = format!(
-            "<h1>2FA disabled</h1><p>Login is now possible using only e-mail address and \
-             password.</p><p><a href=\"{url}\">{url}</a></p>"
-        );
-        let subject = format!("{}: Two-factor authentication disabled", self.site_name);
-        self.send(to, &subject, &body).await
+        let mail = self.render(
+            "two_factor_disabled",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `UserMailer#backup_ready`: the archive's `download_backup_url`,
@@ -1535,27 +789,16 @@ impl EmailSender {
         locale: &str,
         backup_id: i64,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let web_domain = instance.web_domain();
-        let url = format!("https://{web_domain}/backups/{backup_id}/download");
-        if locale.starts_with("ko") {
-            let body = format!(
-                "<h1>아카이브 내려받기</h1><p>계정 전체 백업을 요청하셨습니다.</p>\
-                 <p>이제 내려받을 수 있습니다!</p>\
-                 <p><a href=\"{url}\">아카이브 내려받기</a></p>"
-            );
-            return self
-                .send(to, "아카이브를 내려받을 수 있습니다", &body)
-                .await;
-        }
-        let body = format!(
-            "<h1>Archive takeout</h1><p>You requested a full backup of your account.</p>\
-             <p>It's now ready for download!</p>\
-             <p><a href=\"{url}\">Download your archive</a></p>"
-        );
-        self.send(to, "Your archive is ready for download", &body)
-            .await
+        let mail = self.render(
+            "backup_ready",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                url => format!("https://{}/backups/{backup_id}/download", instance.web_domain()),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// One of `UserMailer`'s account-security notices: a title, the
@@ -1568,149 +811,33 @@ impl EmailSender {
         locale: &str,
         notice: SecurityNotice<'_>,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let web_domain = instance.web_domain();
-        let site = &self.site_name;
-        let ko = locale.starts_with("ko");
-        let (subject, title, explanation, extra): (String, &str, &str, Option<String>) =
-            match notice {
-                SecurityNotice::TwoFactorEnabled if ko => (
-                    format!("{site}: 2단계 인증이 켜졌습니다"),
-                    "2단계 인증 켜짐",
-                    "계정에 2단계 인증이 설정되었습니다.",
-                    Some("로그인할 때 연결한 인증 앱에서 만든 코드가 필요합니다.".into()),
-                ),
-                SecurityNotice::TwoFactorRecoveryCodesChanged if ko => (
-                    format!("{site}: 2단계 인증 복구 코드가 새로 만들어졌습니다"),
-                    "2단계 인증 복구 코드 변경",
-                    "이전 복구 코드는 더 이상 쓸 수 없으며 새 코드가 만들어졌습니다.",
-                    None,
-                ),
-                SecurityNotice::WebauthnEnabled if ko => (
-                    format!("{site}: 보안 키 인증이 켜졌습니다"),
-                    "보안 키 켜짐",
-                    "계정에 보안 키 인증이 설정되었습니다.",
-                    Some("이제 보안 키로 로그인할 수 있습니다.".into()),
-                ),
-                SecurityNotice::WebauthnDisabled if ko => (
-                    format!("{site}: 보안 키 인증이 꺼졌습니다"),
-                    "보안 키 꺼짐",
-                    "계정의 보안 키 인증이 해제되었습니다.",
-                    Some("이제 연결한 인증 앱에서 만든 코드만으로 로그인할 수 있습니다.".into()),
-                ),
-                SecurityNotice::WebauthnCredentialAdded(nickname) if ko => (
-                    format!("{site}: 새 보안 키"),
-                    "새 보안 키가 추가되었습니다",
-                    "다음 보안 키가 계정에 추가되었습니다.",
-                    Some(format!("<strong>{}</strong>", html_escape(nickname))),
-                ),
-                SecurityNotice::WebauthnCredentialDeleted(nickname) if ko => (
-                    format!("{site}: 보안 키가 삭제되었습니다"),
-                    "보안 키가 삭제되었습니다",
-                    "다음 보안 키가 계정에서 삭제되었습니다.",
-                    Some(format!("<strong>{}</strong>", html_escape(nickname))),
-                ),
-                SecurityNotice::EmailChanged(new_email) if ko => (
-                    format!("{site}: 이메일 주소가 변경됩니다"),
-                    "새 이메일 주소",
-                    "계정의 이메일 주소가 다음 주소로 변경됩니다.",
-                    Some(format!(
-                        "<strong>{}</strong></p><p>직접 바꾸신 것이 아니라면 다른 사람이 계정에 \
-                         접근했을 수 있습니다. 바로 비밀번호를 바꾸시고, 로그인할 수 없다면 \
-                         서버 관리자에게 연락하세요.",
-                        html_escape(new_email)
-                    )),
-                ),
-                SecurityNotice::PasswordChange if ko => (
-                    format!("{site}: 비밀번호가 변경되었습니다"),
-                    "비밀번호 변경됨",
-                    "계정의 비밀번호가 변경되었습니다.",
-                    Some(
-                        "직접 바꾸신 것이 아니라면 다른 사람이 계정에 접근했을 수 있습니다. 바로 \
-                         비밀번호를 바꾸시고, 로그인할 수 없다면 서버 관리자에게 연락하세요."
-                            .into(),
-                    ),
-                ),
-                SecurityNotice::TwoFactorEnabled => (
-                    format!("{site}: Two-factor authentication enabled"),
-                    "2FA enabled",
-                    "Two-factor authentication has been enabled for your account.",
-                    Some(
-                        "A token generated by the paired TOTP app will be required for login."
-                            .into(),
-                    ),
-                ),
-                SecurityNotice::TwoFactorRecoveryCodesChanged => (
-                    format!("{site}: Two-factor recovery codes re-generated"),
-                    "2FA recovery codes changed",
-                    "The previous recovery codes have been invalidated and new ones generated.",
-                    None,
-                ),
-                SecurityNotice::WebauthnEnabled => (
-                    format!("{site}: Security key authentication enabled"),
-                    "Security keys enabled",
-                    "Security key authentication has been enabled for your account.",
-                    Some("Your security key can now be used for login.".into()),
-                ),
-                SecurityNotice::WebauthnDisabled => (
-                    format!("{site}: Authentication with security keys disabled"),
-                    "Security keys disabled",
-                    "Authentication with security keys has been disabled for your account.",
-                    Some(
-                        "Login is now possible using only the token generated by the paired \
-                         TOTP app."
-                            .into(),
-                    ),
-                ),
-                SecurityNotice::WebauthnCredentialAdded(nickname) => (
-                    format!("{site}: New security key"),
-                    "A new security key has been added",
-                    "The following security key has been added to your account",
-                    Some(format!("<strong>{}</strong>", html_escape(nickname))),
-                ),
-                SecurityNotice::WebauthnCredentialDeleted(nickname) => (
-                    format!("{site}: Security key deleted"),
-                    "One of your security keys has been deleted",
-                    "The following security key has been deleted from your account",
-                    Some(format!("<strong>{}</strong>", html_escape(nickname))),
-                ),
-                SecurityNotice::EmailChanged(new_email) => (
-                    format!("{site}: Email changed"),
-                    "New email address",
-                    "The email address for your account is being changed to:",
-                    Some(format!(
-                        "<strong>{}</strong></p><p>If you did not change your email, it is \
-                         likely that someone has gained access to your account. Please change \
-                         your password immediately or contact the server admin if you're locked \
-                         out of your account.",
-                        html_escape(new_email)
-                    )),
-                ),
-                SecurityNotice::PasswordChange => (
-                    format!("{site}: Password changed"),
-                    "Password changed",
-                    "The password for your account has been changed.",
-                    Some(
-                        "If you did not change your password, it is likely that someone has \
-                         gained access to your account. Please change your password immediately \
-                         or contact the server admin if you're locked out of your account."
-                            .into(),
-                    ),
-                ),
-            };
-        let url = format!("https://{web_domain}/settings");
-        let extra = extra.map(|e| format!("<p>{e}</p>")).unwrap_or_default();
-        let settings = if ko {
-            "계정 설정"
-        } else {
-            "Account settings"
+        let (kind, detail) = match notice {
+            SecurityNotice::TwoFactorEnabled => ("two_factor_enabled", None),
+            SecurityNotice::TwoFactorRecoveryCodesChanged => {
+                ("two_factor_recovery_codes_changed", None)
+            }
+            SecurityNotice::WebauthnEnabled => ("webauthn_enabled", None),
+            SecurityNotice::WebauthnDisabled => ("webauthn_disabled", None),
+            SecurityNotice::WebauthnCredentialAdded(nickname) => {
+                ("webauthn_credential_added", Some(nickname))
+            }
+            SecurityNotice::WebauthnCredentialDeleted(nickname) => {
+                ("webauthn_credential_deleted", Some(nickname))
+            }
+            SecurityNotice::EmailChanged(new_email) => ("email_changed", Some(new_email)),
+            SecurityNotice::PasswordChange => ("password_change", None),
         };
-        let body = format!(
-            "<h1>{title}</h1><p>{explanation}</p>{extra}\
-             <p><a href=\"{url}\">{settings}</a></p>"
-        );
-        self.send(to, &subject, &body).await
+        let mail = self.render(
+            "security_notice",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                kind,
+                detail,
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `UserMailer#failed_2fa` (`suspicious` false) and
@@ -1727,68 +854,20 @@ impl EmailSender {
         timestamp: chrono::DateTime<chrono::Utc>,
         time_zone: Option<&str>,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let web_domain = instance.web_domain();
-        let time = crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, locale);
-        if locale.starts_with("ko") {
-            let (subject, title, explanation, details, further) = if suspicious {
-                (
-                    "새로운 IP 주소에서 계정에 로그인했습니다",
-                    "새로운 로그인",
-                    "새로운 IP 주소에서 회원님의 계정에 로그인한 것을 확인했습니다.",
-                    "로그인 정보는 다음과 같습니다.",
-                    "바꾸고 2단계 인증을 켜서 계정을 안전하게 지키세요.",
-                )
-            } else {
-                (
-                    "2단계 인증 실패",
-                    "2단계 인증에 실패했습니다",
-                    "누군가 회원님의 계정에 로그인하려 했지만 2단계 인증을 통과하지 못했습니다.",
-                    "로그인 시도 정보는 다음과 같습니다.",
-                    "바꾸세요. 비밀번호가 유출되었을 수 있습니다.",
-                )
-            };
-            let url = format!("https://{web_domain}/account/password");
-            let body = format!(
-                "<h1>{title}</h1><p>{explanation}</p><p>{details}</p>\
-                 <p><strong>IP:</strong> {}<br><strong>브라우저:</strong> {}<br>\
-                 <strong>날짜:</strong> {time}</p>\
-                 <p>본인이 아니라면 지금 바로 <a href=\"{url}\">비밀번호</a>를 {further}</p>",
-                html_escape(remote_ip),
-                html_escape(browser),
-            );
-            return self.send(to, subject, &body).await;
-        }
-        let (subject, title, explanation, details, further) = if suspicious {
-            (
-                "Your account has been accessed from a new IP address",
-                "A new sign-in",
-                "We've detected a sign-in to your account from a new IP address.",
-                "Here are details of the sign-in:",
-                "immediately and enable two-factor authentication to keep your account secure.",
-            )
-        } else {
-            (
-                "Second factor authentication failure",
-                "Failed second factor authentication",
-                "Someone has tried to sign in to your account but provided an invalid second \
-                 authentication factor.",
-                "Here are details of the sign-in attempt:",
-                "immediately as it may be compromised.",
-            )
-        };
-        let url = format!("https://{web_domain}/account/password");
-        let body = format!(
-            "<h1>{title}</h1><p>{explanation}</p><p>{details}</p>\
-             <p><strong>IP:</strong> {}<br><strong>Browser:</strong> {}<br>\
-             <strong>Date:</strong> {time}</p>\
-             <p>If this wasn't you, we recommend that you \
-             <a href=\"{url}\">change your password</a> {further}</p>",
-            html_escape(remote_ip),
-            html_escape(browser),
-        );
-        self.send(to, subject, &body).await
+        let mail = self.render(
+            "sign_in_alert",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                suspicious,
+                remote_ip,
+                browser,
+                time => crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, locale),
+                password_url => format!("https://{}/account/password", instance.web_domain()),
+            },
+        )?;
+        self.send(to, &mail).await
     }
 
     /// `UserMailer.sign_in_token`.
@@ -1804,77 +883,50 @@ impl EmailSender {
         timestamp: chrono::DateTime<chrono::Utc>,
         time_zone: Option<&str>,
     ) -> anyhow::Result<()> {
-        // `@instance`, Mastodon's `LOCAL_DOMAIN`, names the server; its
-        // links are on `WEB_DOMAIN`.
-        let web_domain = instance.web_domain();
-        let url = format!("https://{web_domain}/account/password");
-        let time = crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, locale);
-        if locale.starts_with("ko") {
-            let body = format!(
-                "<h1>로그인 시도</h1>\
-                 <p>오랫동안 사용하지 않은 계정에 로그인하려는 시도가 있었습니다. 본인이라면 \
-                 로그인 확인 화면에 아래 보안 코드를 입력하세요.</p>\
-                 <p><strong>{}</strong></p>\
-                 <p>로그인 시도 정보는 다음과 같습니다.</p>\
-                 <p><strong>IP:</strong> {}<br><strong>브라우저:</strong> {}<br>\
-                 <strong>날짜:</strong> {time}</p>\
-                 <p>본인이 아니라면 지금 바로 <a href=\"{url}\">비밀번호</a>를 바꾸고 2단계 \
-                 인증을 켜서 계정을 안전하게 지키세요.</p>",
-                html_escape(code),
-                html_escape(remote_ip),
-                html_escape(browser),
-            );
-            return self.send(to, "로그인 시도를 확인해 주세요", &body).await;
-        }
-        let body = format!(
-            "<h1>Sign in attempt</h1>\
-             <p>We detected an attempt to sign in to your account after a long time of \
-             inactivity. If this is you, please enter the security code below on the sign in \
-             challenge page:</p>\
-             <p><strong>{}</strong></p>\
-             <p>Here are details of the attempt:</p>\
-             <p><strong>IP:</strong> {}<br><strong>Browser:</strong> {}<br>\
-             <strong>Date:</strong> {time}</p>\
-             <p>If this wasn't you, we recommend that you \
-             <a href=\"{url}\">change your password</a> immediately and enable two-factor \
-             authentication to keep your account secure.</p>",
-            html_escape(code),
-            html_escape(remote_ip),
-            html_escape(browser),
-        );
-        self.send(to, "Please confirm attempted sign in", &body)
-            .await
+        let mail = self.render(
+            "sign_in_token",
+            locale,
+            context! {
+                domain => instance.local_domain.as_str(),
+                web_domain => instance.web_domain(),
+                code,
+                remote_ip,
+                browser,
+                time => crate::i18n::time_zones::format_with_time_zone(timestamp, time_zone, locale),
+                password_url => format!("https://{}/account/password", instance.web_domain()),
+            },
+        )?;
+        self.send(to, &mail).await
+    }
+
+    /// The mail `name` writes from `ctx`, from this sender's site.
+    fn render(&self, name: &str, locale: &str, ctx: Value) -> anyhow::Result<Mail> {
+        template::render(name, &self.site_name, locale, ctx)
     }
 
     /// A `UserMailer` mail: `Devise::Mailer`'s, which does not take
     /// `ApplicationMailer`'s auto-reply headers, in HTML and text.
-    async fn send(&self, to: &str, subject: &str, html: &str) -> anyhow::Result<()> {
-        self.send_with_headers(to, subject, html, &[]).await
+    async fn send(&self, to: &str, mail: &Mail) -> anyhow::Result<()> {
+        self.send_with_headers(to, mail, &[]).await
     }
 
     /// A mail in HTML and text, with `headers`.
     async fn send_with_headers(
         &self,
         to: &str,
-        subject: &str,
-        html: &str,
+        mail: &Mail,
         headers: &[(&'static str, String)],
     ) -> anyhow::Result<()> {
-        self.enqueue(to, subject, html, &html_to_text(html), headers)
+        let text = html_to_text(&mail.html);
+        self.enqueue(to, &mail.subject, &mail.html, &text, headers)
             .await
     }
 
     /// An `AdminMailer` mail: text alone, as its templates are, with
     /// `ApplicationMailer#set_autoreply_headers!`, and, when `important`,
-    /// `AdminMailer#set_important_headers!`. `html` is the body eunha writes,
-    /// which the text is made from.
-    async fn send_admin(
-        &self,
-        to: &str,
-        subject: &str,
-        html: &str,
-        important: bool,
-    ) -> anyhow::Result<()> {
+    /// `AdminMailer#set_important_headers!`. The text is made from the HTML its
+    /// template writes.
+    async fn send_admin(&self, to: &str, mail: &Mail, important: bool) -> anyhow::Result<()> {
         let mut headers = autoreply_headers();
         if important {
             headers.extend([
@@ -1883,7 +935,7 @@ impl EmailSender {
                 ("X-Priority", "1".to_owned()),
             ]);
         }
-        self.enqueue(to, subject, "", &html_to_text(html), &headers)
+        self.enqueue(to, &mail.subject, "", &html_to_text(&mail.html), &headers)
             .await
     }
 
@@ -2029,6 +1081,18 @@ pub struct PendingAccount {
     pub invite_request: Option<String>,
 }
 
+impl From<&PendingAccount> for Value {
+    fn from(account: &PendingAccount) -> Self {
+        context! {
+            account_id => account.account_id,
+            username => account.username.as_str(),
+            email => account.email.as_str(),
+            sign_up_ip => account.sign_up_ip.as_deref().unwrap_or_default(),
+            invite_request => account.invite_request.as_deref(),
+        }
+    }
+}
+
 /// What [`EmailSender::send_welcome`] says, as `UserMailer#welcome` finds it
 /// when it is sent.
 #[derive(Debug, Clone, Default)]
@@ -2054,17 +1118,6 @@ pub struct WelcomeMail {
 }
 
 /// Escape text for an HTML email body.
-/// A code from [`crate::email::codes`], for a mail: large, bold and spaced
-/// out, in a monospace face, so it reads off and types easily. The mail's
-/// subject ends with it too, so it shows in a notification.
-fn code_block(code: &str) -> String {
-    format!(
-        "<p style=\"font-size:32px;font-weight:bold;letter-spacing:8px;\
-         font-family:monospace\">{}</p>",
-        html_escape(code)
-    )
-}
-
 pub fn html_escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -2072,97 +1125,87 @@ pub fn html_escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// `admin_mailer.new_report.body` and `body_remote`: who reported whom.
-fn report_line(reporter: Option<&str>, reporter_domain: Option<&str>, target: &str) -> String {
-    match (reporter, reporter_domain) {
-        (Some(reporter), _) => format!(
-            "{} has reported {}",
-            html_escape(reporter),
-            html_escape(target)
-        ),
-        (None, Some(domain)) => format!(
-            "Someone from {} has reported {}",
-            html_escape(domain),
-            html_escape(target)
-        ),
-        (None, None) => format!("Someone has reported {}", html_escape(target)),
-    }
+/// `items` as a template's list.
+fn list(items: &[String]) -> Value {
+    items.iter().map(Value::from).collect()
 }
 
-/// Who reported whose ad, why, and where to look at it.
-fn ad_report(
-    web_domain: &str,
-    reporter: &str,
-    advertiser: &str,
-    category: &str,
-    comment: &str,
-) -> String {
-    let url = format!("https://{web_domain}/admin/ads/reports");
-    let comment = if comment.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "<blockquote>{}</blockquote>",
-            html_escape(comment).replace('\n', "<br>")
-        )
-    };
-    format!(
-        "<p>{} has reported the ad from {}: {}</p>{comment}<p><a href=\"{url}\">{url}</a></p>",
-        html_escape(reporter),
-        html_escape(advertiser),
-        crate::ads::reports::reason(category),
-    )
+/// When a strike was made, for the staff.
+fn strike_date(at: chrono::NaiveDateTime) -> String {
+    at.format("%b %d, %Y, %H:%M UTC").to_string()
 }
 
-/// `admin_mailer.new_appeal.actions`: what a strike's action did, for a
-/// sentence about appealing it.
-fn appeal_action(action: &str) -> &'static str {
-    match action {
-        "delete_statuses" => "to delete their posts",
-        "disable" => "to freeze their account",
-        "mark_statuses_as_sensitive" => "to mark their posts as sensitive",
-        "sensitive" => "to mark their account as sensitive",
-        "silence" => "to limit their account",
-        "suspend" => "to suspend their account",
-        _ => "a warning",
-    }
-}
-
-/// "3 reports, 1 appeal": how many of each, the nonzero ones only.
-/// `AdminMailer#new_trends`' sections, each with its admin page: links,
-/// hashtags, posts, leaving out a kind with nothing in it.
-fn trend_sections(web_domain: &str, requested: &crate::trends::Requested) -> String {
-    let section = |title: &str, items: &[crate::trends::ReviewItem], path: &str| {
-        if items.is_empty() {
-            return String::new();
-        }
-        let list: String = items
+/// What `trend_sections` lists.
+fn trends_value(requested: &crate::trends::Requested) -> Value {
+    let items = |items: &[crate::trends::ReviewItem]| {
+        items
             .iter()
-            .map(|item| {
-                format!(
-                    "<li>{}<br>{}</li>",
-                    html_escape(&item.label),
-                    html_escape(&item.detail)
-                )
-            })
-            .collect();
-        let url = format!("https://{web_domain}{path}");
-        format!("<h2>{title}</h2><ul>{list}</ul><p>View: <a href=\"{url}\">{url}</a></p>")
+            .map(|item| context! { label => item.label.as_str(), detail => item.detail.as_str() })
+            .collect::<Value>()
     };
-    format!(
-        "{}{}{}",
-        section("Trending links", &requested.links, "/admin/trends/links"),
-        section(
-            "Trending hashtags",
-            &requested.tags,
-            "/admin/trends/tags?status=pending_review"
-        ),
-        section(
-            "Trending posts",
-            &requested.statuses,
-            "/admin/trends/statuses"
-        ),
-    )
+    context! {
+        links => items(&requested.links),
+        tags => items(&requested.tags),
+        statuses => items(&requested.statuses),
+    }
+}
+
+/// An alert as *admin_digest.html* lists it; none for the kinds it gathers.
+fn alert_value(alert: &admin_digest::Alert) -> Option<Value> {
+    use admin_digest::Alert;
+    Some(match alert {
+        Alert::Report {
+            report_id,
+            reporter,
+            reporter_domain,
+            target,
+        } => context! {
+            kind => "report",
+            report_id => *report_id,
+            reporter => reporter.as_deref(),
+            reporter_domain => reporter_domain.as_deref(),
+            target => target.as_str(),
+        },
+        Alert::AdReport {
+            reporter,
+            advertiser,
+            category,
+            comment,
+        } => context! {
+            kind => "ad_report",
+            reporter => reporter.as_str(),
+            advertiser => advertiser.as_str(),
+            reason => crate::ads::reports::reason(category),
+            comment => comment.as_str(),
+        },
+        Alert::Appeal {
+            strike_id,
+            target,
+            action_taken_by,
+            strike_created_at,
+            action,
+            text,
+        } => context! {
+            kind => "appeal",
+            strike_id => *strike_id,
+            target => target.as_str(),
+            action_taken_by => action_taken_by.as_str(),
+            date => strike_date(*strike_created_at),
+            action => action.as_str(),
+            text => text.as_str(),
+        },
+        Alert::PendingAccount {
+            account_id,
+            username,
+            invite_request,
+        } => context! {
+            kind => "pending_account",
+            account_id => *account_id,
+            username => username.as_str(),
+            invite_request => invite_request.as_deref(),
+        },
+        Alert::Trends(_) | Alert::ModerationSuggestions => return None,
+    })
 }
 
 /// How often a staff alert digest can come, in words: "an hour", "every 3
@@ -2176,6 +1219,7 @@ fn digest_interval(minutes: u64) -> String {
     }
 }
 
+/// "3 reports, 1 appeal": how many of each, the nonzero ones only.
 fn digest_counts(
     reports: usize,
     appeals: usize,
@@ -2242,30 +1286,18 @@ pub struct MailedStatus {
     pub created_at: String,
 }
 
-/// The `notification_mailer/status` partial: the author, the content warning,
-/// the post, and its date linking to it.
-fn mailed_status_card(post: &MailedStatus) -> String {
-    let warning = if post.spoiler_text.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "<p><strong>{}</strong></p>",
-            html_escape(&post.spoiler_text)
-        )
-    };
-    format!(
-        "<table role=\"presentation\" width=\"100%\"><tr>\
-         <td width=\"48\"><img src=\"{avatar}\" alt=\"\" width=\"48\" height=\"48\"></td>\
-         <td><strong>{name}</strong><br>@{acct}</td></tr></table>\
-         {warning}<div>{content}</div>\
-         <p><a href=\"{url}\">{created_at}</a></p>",
-        avatar = html_escape(&post.avatar_url),
-        name = html_escape(&post.name),
-        acct = html_escape(&post.acct),
-        content = post.content,
-        url = html_escape(&post.url),
-        created_at = html_escape(&post.created_at),
-    )
+impl From<&MailedStatus> for Value {
+    fn from(post: &MailedStatus) -> Self {
+        context! {
+            name => post.name.as_str(),
+            acct => post.acct.as_str(),
+            avatar_url => post.avatar_url.as_str(),
+            spoiler_text => post.spoiler_text.as_str(),
+            content => Value::from_safe_string(post.content.clone()),
+            url => post.url.as_str(),
+            created_at => post.created_at.as_str(),
+        }
+    }
 }
 
 /// An account as `application/mailer/account` shows it.
@@ -2274,6 +1306,16 @@ pub struct MailedAccount {
     pub name: String,
     pub acct: String,
     pub avatar_url: String,
+}
+
+impl From<&MailedAccount> for Value {
+    fn from(account: &MailedAccount) -> Self {
+        context! {
+            name => account.name.as_str(),
+            acct => account.acct.as_str(),
+            avatar_url => account.avatar_url.as_str(),
+        }
+    }
 }
 
 /// One `NotificationMailer` mail, ready to render.
@@ -2451,35 +1493,15 @@ fn list_headers(envelope: &SubscriptionEnvelope) -> Vec<(&'static str, String)> 
     headers
 }
 
-/// The footer of `email_subscription_mailer/notification`, which the
-/// confirmation shares.
-fn subscription_footer(envelope: &SubscriptionEnvelope) -> String {
-    let name = html_escape(&envelope.name);
-    let unsubscribe = html_escape(&envelope.unsubscribe_url);
-    let domain = html_escape(&envelope.domain);
-    let privacy = html_escape(&envelope.privacy_policy_url);
-    let mut footer = if envelope.locale.starts_with("ko") {
-        format!(
-            "<p><small>{name} 님의 이메일 업데이트를 신청하셔서 이 메일을 받으셨습니다. \
-             더 받고 싶지 않다면 <a href=\"{unsubscribe}\">구독 해제</a></small></p>\
-             <p><small>이메일은 {domain}에서 보냅니다. 이 사이트가 \
-             개인 정보를 어떻게 처리하는지는 <a href=\"{privacy}\">개인정보처리방침</a>을 \
-             참고하세요.</small></p>"
-        )
-    } else {
-        format!(
-            "<p><small>You're receiving this email because you opted into email updates \
-             from {name}. Don't want to receive these emails? \
-             <a href=\"{unsubscribe}\">Unsubscribe</a></small></p>\
-             <p><small>Emails are sent from {domain}. To \
-             understand how this site processes your personal data, refer to the \
-             <a href=\"{privacy}\">Privacy Policy</a>.</small></p>"
-        )
-    };
-    if let Some(text) = &envelope.footer_text {
-        footer.push_str(&format!("<p><small>{}</small></p>", html_escape(text)));
+/// What `subscription_footer` says, with the name the mail's body uses too.
+fn envelope_value(envelope: &SubscriptionEnvelope) -> Value {
+    context! {
+        name => envelope.name.as_str(),
+        domain => envelope.domain.as_str(),
+        unsubscribe_url => envelope.unsubscribe_url.as_str(),
+        privacy_policy_url => envelope.privacy_policy_url.as_str(),
+        footer_text => envelope.footer_text.as_deref(),
     }
-    footer
 }
 
 /// Which of `UserMailer`'s account-security notices to send.
@@ -2521,7 +1543,7 @@ mod smtp_tests {
         let unconfigured = EmailSender::new(None).unwrap();
         assert_eq!(
             unconfigured
-                .send("mail@example.com", "subject", "body")
+                .deliver_now("mail@example.com", "subject", "body", None, vec![])
                 .await
                 .unwrap_err()
                 .to_string(),
@@ -2682,6 +1704,326 @@ mod smtp_tests {
                 .split_whitespace()
                 .find(|w| english.contains(&w.to_lowercase().trim_end_matches([':', '.', ','])));
             assert_eq!(left, None, "{words}");
+        }
+    }
+
+    /// Every mail there is, in every form it takes, in both languages.
+    async fn every_mail() -> Vec<SentMail> {
+        use crate::email::admin_digest::Alert;
+        use crate::trends::{Requested, ReviewItem};
+        let sender = capturing();
+        let x = instance("domain = \"example.com\"\nweb_domain = \"social.example.com\"");
+        let to = "a@example.com";
+        let url = "https://social.example.com/x?a=1&b=2";
+        let odd = "Tom & <b>\"Ann\"</b>";
+        let lines = "one < two\nthree & four";
+        let at = chrono::DateTime::UNIX_EPOCH;
+        let item = |label: &str| ReviewItem {
+            label: label.into(),
+            detail: odd.into(),
+        };
+        let trends = Requested {
+            links: vec![item("link"), item(odd)],
+            tags: vec![item("#tag")],
+            statuses: vec![item("post")],
+        };
+        let some_trends = Requested {
+            tags: vec![item("#tag")],
+            ..Default::default()
+        };
+        let post = MailedStatus {
+            name: odd.into(),
+            acct: "bob@b.test".into(),
+            avatar_url: url.into(),
+            spoiler_text: String::new(),
+            content: "<p>Hello <a href=\"https://b.test/\">there</a></p>".into(),
+            url: url.into(),
+            created_at: "Jan 01, 1970, 00:00 UTC".into(),
+        };
+        let warned = MailedStatus {
+            spoiler_text: odd.into(),
+            ..post.clone()
+        };
+        for locale in ["en", "ko"] {
+            sender
+                .send_confirmation(to, "example.com", odd, "123456", url, url, locale)
+                .await
+                .unwrap();
+            sender
+                .send_reconfirmation_instructions(to, &x, "123456", url, url, locale)
+                .await
+                .unwrap();
+            sender
+                .send_password_reset(to, odd, "123456", url, url, locale)
+                .await
+                .unwrap();
+            for (kind, status, account) in [
+                ("mention", Some(&post), false),
+                ("quote", Some(&warned), false),
+                ("favourite", Some(&post), false),
+                ("reblog", Some(&post), false),
+                ("follow", None, true),
+                ("follow_request", None, true),
+                ("follow", None, false),
+            ] {
+                sender
+                    .send_notification_mail(&NotificationMail {
+                        to: to.into(),
+                        locale: locale.into(),
+                        kind,
+                        actor_acct: "bob@b.test".into(),
+                        status: status.cloned(),
+                        account: account.then(|| MailedAccount {
+                            name: odd.into(),
+                            acct: "bob@b.test".into(),
+                            avatar_url: url.into(),
+                        }),
+                        button_url: url.into(),
+                        preferences_url: url.into(),
+                        unsubscribe_url: url.into(),
+                        list_id: "<x>".into(),
+                        conversation_message_id: None,
+                    })
+                    .await
+                    .unwrap();
+            }
+            let rules = [odd.to_owned(), "Be kind".to_owned()];
+            let cited = [url.to_owned()];
+            for action in [
+                "delete_statuses",
+                "disable",
+                "mark_statuses_as_sensitive",
+                "sensitive",
+                "silence",
+                "suspend",
+                "none",
+            ] {
+                sender
+                    .send_warning(
+                        to,
+                        "@a@example.com",
+                        &x,
+                        locale,
+                        action,
+                        "<p>Please <em>stop</em></p>",
+                        Some(("violation", &rules)),
+                        &cited,
+                    )
+                    .await
+                    .unwrap();
+            }
+            for reason in [None, Some(("spam", &[][..])), Some(("legal", &[][..]))] {
+                sender
+                    .send_warning(to, "@a@example.com", &x, locale, "none", "", reason, &[])
+                    .await
+                    .unwrap();
+            }
+            for (done, count) in [(false, 1), (true, 5)] {
+                sender
+                    .send_welcome(
+                        to,
+                        &WelcomeMail {
+                            locale: locale.into(),
+                            domain: "example.com".into(),
+                            web_domain: "social.example.com".into(),
+                            username: "a".into(),
+                            has_profile: done,
+                            has_follows: done,
+                            has_statuses: done,
+                            suggestions: vec![(odd.into(), "bob@b.test".into())],
+                            tags: vec![("나루".into(), count)],
+                        },
+                    )
+                    .await
+                    .unwrap();
+            }
+            for footer_text in [None, Some(odd.to_owned())] {
+                let envelope = SubscriptionEnvelope {
+                    to: to.into(),
+                    locale: locale.into(),
+                    name: odd.into(),
+                    domain: "example.com".into(),
+                    list_id: "<x>".into(),
+                    unsubscribe_url: url.into(),
+                    privacy_policy_url: url.into(),
+                    footer_text,
+                };
+                sender
+                    .send_subscription_confirmation(&envelope, "bob", url, "123456", url, url)
+                    .await
+                    .unwrap();
+                for posts in [vec![post.clone()], vec![post.clone(), warned.clone()]] {
+                    sender
+                        .send_subscription_notification(&envelope, odd, "It's \"it\"", &posts, url)
+                        .await
+                        .unwrap();
+                }
+            }
+            sender
+                .send_terms_of_service_changed(to, &x, locale, "a day", url, "<ul><li>1</li></ul>")
+                .await
+                .unwrap();
+            sender
+                .send_announcement_published(to, &x, locale, "<p>Hello</p>")
+                .await
+                .unwrap();
+            for yes in [true, false] {
+                sender
+                    .send_appeal_decided(to, &x, locale, yes, at.naive_utc(), at.naive_utc(), None)
+                    .await
+                    .unwrap();
+                sender
+                    .send_sign_in_alert(to, &x, locale, yes, "192.0.2.1", odd, at, Some("Seoul"))
+                    .await
+                    .unwrap();
+            }
+            sender
+                .send_two_factor_disabled(to, &x, locale)
+                .await
+                .unwrap();
+            sender.send_backup_ready(to, &x, locale, 7).await.unwrap();
+            for notice in [
+                SecurityNotice::TwoFactorEnabled,
+                SecurityNotice::TwoFactorRecoveryCodesChanged,
+                SecurityNotice::WebauthnEnabled,
+                SecurityNotice::WebauthnDisabled,
+                SecurityNotice::WebauthnCredentialAdded(odd),
+                SecurityNotice::WebauthnCredentialDeleted(odd),
+                SecurityNotice::PasswordChange,
+                SecurityNotice::EmailChanged("b@example.com"),
+            ] {
+                sender
+                    .send_security_notice(to, &x, locale, notice)
+                    .await
+                    .unwrap();
+            }
+            sender
+                .send_sign_in_token(to, &x, locale, "123456", "192.0.2.1", odd, at, None)
+                .await
+                .unwrap();
+        }
+        // What the staff are told, in English alone.
+        for urgent in [false, true] {
+            sender
+                .send_software_updates(to, "a", &x, "5.0.4", &["5.0.5".into()], urgent)
+                .await
+                .unwrap();
+        }
+        for days in [14, -1] {
+            sender
+                .send_end_of_support(to, "a", &x, "5.0", "2027-01-01", days)
+                .await
+                .unwrap();
+        }
+        for (reporter, domain) in [(Some(odd), None), (None, Some("b.test")), (None, None)] {
+            sender
+                .send_new_report(to, &x, 7, reporter, domain, odd)
+                .await
+                .unwrap();
+        }
+        for comment in ["", lines] {
+            sender
+                .send_new_ad_report(to, &x, odd, odd, "legal", comment)
+                .await
+                .unwrap();
+        }
+        sender.send_auto_close_registrations(to, &x).await.unwrap();
+        for reason in [None, Some(""), Some(odd)] {
+            sender
+                .send_new_pending_account(to, &x, 7, "carol", reason)
+                .await
+                .unwrap();
+        }
+        sender
+            .send_new_moderation_suggestions(to, &x)
+            .await
+            .unwrap();
+        let account = |ip: Option<&str>, reason: Option<&str>| PendingAccount {
+            account_id: 7,
+            username: "carol".into(),
+            email: "c@example.com".into(),
+            sign_up_ip: ip.map(Into::into),
+            invite_request: reason.map(Into::into),
+        };
+        sender
+            .send_new_pending_accounts(
+                to,
+                &x,
+                &[account(None, None), account(Some("192.0.2.1"), Some(odd))],
+            )
+            .await
+            .unwrap();
+        for requested in [&trends, &some_trends] {
+            sender.send_new_trends(to, &x, requested).await.unwrap();
+        }
+        let actions = [
+            "delete_statuses",
+            "disable",
+            "mark_statuses_as_sensitive",
+            "sensitive",
+            "silence",
+            "suspend",
+            "none",
+        ];
+        for action in actions {
+            sender
+                .send_new_appeal(to, &x, odd, odd, at.naive_utc(), action, lines, 7)
+                .await
+                .unwrap();
+        }
+        let report = |reporter: Option<&str>, domain: Option<&str>| Alert::Report {
+            report_id: 7,
+            reporter: reporter.map(Into::into),
+            reporter_domain: domain.map(Into::into),
+            target: odd.into(),
+        };
+        let pending = |reason: Option<&str>| Alert::PendingAccount {
+            account_id: 7,
+            username: "carol".into(),
+            invite_request: reason.map(Into::into),
+        };
+        let everything = [
+            report(Some(odd), None),
+            Alert::Trends(some_trends.clone()),
+            report(None, Some("b.test")),
+            Alert::AdReport {
+                reporter: odd.into(),
+                advertiser: odd.into(),
+                category: "legal".into(),
+                comment: lines.into(),
+            },
+            Alert::Appeal {
+                strike_id: 7,
+                target: odd.into(),
+                action_taken_by: odd.into(),
+                strike_created_at: at.naive_utc(),
+                action: "silence".into(),
+                text: lines.into(),
+            },
+            pending(None),
+            pending(Some(odd)),
+            Alert::ModerationSuggestions,
+            Alert::Trends(trends.clone()),
+        ];
+        for alerts in [&everything[..], &everything[..1]] {
+            sender.send_admin_digest(to, &x, alerts).await.unwrap();
+        }
+        sender.sent()
+    }
+
+    /// A template is only read when its mail is sent: one that uses a name it
+    /// is not given, or a branch that says nothing, would show then.
+    #[tokio::test]
+    async fn every_mail_renders() {
+        let sent = every_mail().await;
+        for mail in &sent {
+            assert!(!mail.subject.trim().is_empty(), "{}", mail.text);
+            assert_eq!(mail.subject.trim(), mail.subject);
+            assert!(!mail.subject.contains('\n'), "{}", mail.subject);
+            // A subject is text, and the body is HTML.
+            assert!(!mail.subject.contains("&amp;"), "{}", mail.subject);
+            assert!(!mail.html.contains("Tom & <b>"), "{}", mail.html);
+            assert!(!mail.text.trim().is_empty(), "{}", mail.subject);
         }
     }
 

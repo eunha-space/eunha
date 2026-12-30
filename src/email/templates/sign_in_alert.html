@@ -1,0 +1,41 @@
+{% block subject %}
+{% if suspicious %}
+{% if ko %}새로운 IP 주소에서 계정에 로그인했습니다{% else %}Your account has been accessed from a new IP address{% endif %}
+{% else %}
+{% if ko %}2단계 인증 실패{% else %}Second factor authentication failure{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+{% if suspicious %}
+<h1>새로운 로그인</h1>
+<p>새로운 IP 주소에서 회원님의 계정에 로그인한 것을 확인했습니다.</p>
+<p>로그인 정보는 다음과 같습니다.</p>
+{% else %}
+<h1>2단계 인증에 실패했습니다</h1>
+<p>누군가 회원님의 계정에 로그인하려 했지만 2단계 인증을 통과하지 못했습니다.</p>
+<p>로그인 시도 정보는 다음과 같습니다.</p>
+{% endif %}
+<p><strong>IP:</strong> {{ remote_ip }}<br>
+  <strong>브라우저:</strong> {{ browser }}<br>
+  <strong>날짜:</strong> {{ time }}</p>
+<p>본인이 아니라면 지금 바로 <a href="{{ password_url }}">비밀번호</a>를
+  {% if suspicious %}바꾸고 2단계 인증을 켜서 계정을 안전하게 지키세요.{% else %}바꾸세요. 비밀번호가 유출되었을 수 있습니다.{% endif %}</p>
+{% else %}
+{% if suspicious %}
+<h1>A new sign-in</h1>
+<p>We've detected a sign-in to your account from a new IP address.</p>
+<p>Here are details of the sign-in:</p>
+{% else %}
+<h1>Failed second factor authentication</h1>
+<p>Someone has tried to sign in to your account but provided an invalid second authentication factor.</p>
+<p>Here are details of the sign-in attempt:</p>
+{% endif %}
+<p><strong>IP:</strong> {{ remote_ip }}<br>
+  <strong>Browser:</strong> {{ browser }}<br>
+  <strong>Date:</strong> {{ time }}</p>
+<p>If this wasn't you, we recommend that you <a href="{{ password_url }}">change your password</a>
+  {% if suspicious %}immediately and enable two-factor authentication to keep your account secure.{% else %}immediately as it may be compromised.{% endif %}</p>
+{% endif %}
+{% endblock %}

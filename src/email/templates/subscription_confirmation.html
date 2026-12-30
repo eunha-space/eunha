@@ -1,0 +1,28 @@
+{% from "_macros.html" import code_block, link, subscription_footer %}
+{% block subject %}
+{% if ko %}이메일 주소 확인: {{ code }}{% else %}Confirm your email address: {{ code }}{% endif %}
+{% endblock %}
+
+{% block body %}
+<p><img src="{{ avatar_url }}" alt="" width="64" height="64"></p>
+{% if ko %}
+<h1>{{ name }} 님으로부터 이메일 업데이트를 받겠습니까?</h1>
+<p>{{ name }}(@{{ acct }}) 님이 새 게시물을 올리면 이메일로 받아 보시겠습니까? 신청한 화면에 아래 코드를
+  입력하세요.</p>
+{{ code_block(code) }}
+<p>코드는 7일 동안 쓸 수 있습니다. 그 화면을 닫았다면 {{ link(code_url) }}에서 입력하세요.</p>
+<p>또는 <a href="{{ confirm_url }}">이메일 주소 확인</a> 링크를 따라가세요.</p>
+<p>왜 이 메일을 받았는지 모르겠다면 지우셔도 됩니다. 코드를 입력하거나 위 링크를 누르지 않으면 구독되지
+  않습니다.</p>
+{% else %}
+<h1>Get email updates from {{ name }}?</h1>
+<p>Confirm you'd like to receive emails from {{ name }} (@{{ acct }}) when they publish new posts.
+  Enter this code where you signed up:</p>
+{{ code_block(code) }}
+<p>The code works for seven days. If you closed that page, enter it at {{ link(code_url) }}.</p>
+<p>Or follow this link: <a href="{{ confirm_url }}">Confirm email address</a></p>
+<p>If you're not sure why you received this email, you can delete it. You will not be subscribed if
+  you don't enter the code or click on the link above.</p>
+{% endif %}
+{{ subscription_footer(ko, name, domain, unsubscribe_url, privacy_policy_url, footer_text) }}
+{% endblock %}

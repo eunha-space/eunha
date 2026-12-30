@@ -79,7 +79,9 @@ pub async fn page(state: &AppState, name: &str, ctx: Value) -> String {
 
 fn render(name: &str, ctx: Value, look: &PageLook) -> String {
     ENV.get_template(name)
-        .and_then(|t| t.render(minijinja::context! { look, ..ctx }))
+        .and_then(|t| {
+            t.render(minijinja::context! { look => minijinja::value::Serde(look), ..ctx })
+        })
         .unwrap_or_else(|e| format!("Template error: {e}"))
 }
 

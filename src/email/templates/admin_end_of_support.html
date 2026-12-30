@@ -1,0 +1,16 @@
+{% block subject %}
+[{{ domain }}] Mastodon {{ branch }} {% if days_remaining < 0 %}is out of support{% else %}loses support soon{% endif %}
+{% endblock %}
+
+{% block body %}
+<p>Hi {{ name }},</p>
+<p>{{ domain }} runs Eunha, which implements Mastodon {{ branch }}.</p>
+{% if days_remaining < 0 %}
+<p>Support for Mastodon {{ branch }} ended on {{ end_of_support }}. It no longer receives fixes,
+  including security fixes.</p>
+{% else %}
+<p>Support for Mastodon {{ branch }} ends on {{ end_of_support }}, in {{ days_remaining }} days.</p>
+{% endif %}
+<p>An Eunha that tracks a supported Mastodon release is the way out of this; see the project's
+  release notes.</p>
+{% endblock %}

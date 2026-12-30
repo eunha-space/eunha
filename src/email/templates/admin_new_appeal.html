@@ -1,0 +1,12 @@
+{% from "_macros.html" import appeal_action, link %}
+{% block subject %}
+{{ target }} is appealing a moderation decision on {{ domain }}
+{% endblock %}
+
+{% block body %}
+<p>{{ target }} is appealing a moderation decision by {{ action_taken_by }} from {{ date }}, which was
+  {{ appeal_action(action) }}. They wrote:</p>
+<blockquote>{{ text|line_breaks }}</blockquote>
+<p>You can approve the appeal to undo the moderation decision, or ignore it.</p>
+<p>View: {{ link("https://" ~ web_domain ~ "/disputes/strikes/" ~ strike_id) }}</p>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% block subject %}
+{% if ko %}로그인 시도를 확인해 주세요{% else %}Please confirm attempted sign in{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if ko %}
+<h1>로그인 시도</h1>
+<p>오랫동안 사용하지 않은 계정에 로그인하려는 시도가 있었습니다. 본인이라면 로그인 확인 화면에 아래 보안
+  코드를 입력하세요.</p>
+<p><strong>{{ code }}</strong></p>
+<p>로그인 시도 정보는 다음과 같습니다.</p>
+<p><strong>IP:</strong> {{ remote_ip }}<br>
+  <strong>브라우저:</strong> {{ browser }}<br>
+  <strong>날짜:</strong> {{ time }}</p>
+<p>본인이 아니라면 지금 바로 <a href="{{ password_url }}">비밀번호</a>를 바꾸고 2단계 인증을 켜서 계정을
+  안전하게 지키세요.</p>
+{% else %}
+<h1>Sign in attempt</h1>
+<p>We detected an attempt to sign in to your account after a long time of inactivity. If this is you,
+  please enter the security code below on the sign in challenge page:</p>
+<p><strong>{{ code }}</strong></p>
+<p>Here are details of the attempt:</p>
+<p><strong>IP:</strong> {{ remote_ip }}<br>
+  <strong>Browser:</strong> {{ browser }}<br>
+  <strong>Date:</strong> {{ time }}</p>
+<p>If this wasn't you, we recommend that you <a href="{{ password_url }}">change your password</a>
+  immediately and enable two-factor authentication to keep your account secure.</p>
+{% endif %}
+{% endblock %}

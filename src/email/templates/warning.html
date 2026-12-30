@@ -1,0 +1,101 @@
+{% from "_macros.html" import link %}
+{% block subject %}
+{% if action == "delete_statuses" %}
+{% if ko %}{{ acct }} 계정의 게시물이 삭제되었습니다{% else %}Your posts on {{ acct }} have been removed{% endif %}
+{% elif action == "disable" %}
+{% if ko %}{{ acct }} 계정이 동결되었습니다{% else %}Your account {{ acct }} has been frozen{% endif %}
+{% elif action == "mark_statuses_as_sensitive" %}
+{% if ko %}{{ acct }} 계정의 게시물이 민감한 게시물로 표시되었습니다{% else %}Your posts on {{ acct }} have been marked as sensitive{% endif %}
+{% elif action == "sensitive" %}
+{% if ko %}앞으로 {{ acct }} 계정의 게시물은 민감한 게시물로 표시됩니다{% else %}Your posts on {{ acct }} will be marked as sensitive from now on{% endif %}
+{% elif action == "silence" %}
+{% if ko %}{{ acct }} 계정이 제한되었습니다{% else %}Your account {{ acct }} has been limited{% endif %}
+{% elif action == "suspend" %}
+{% if ko %}{{ acct }} 계정이 정지되었습니다{% else %}Your account {{ acct }} has been suspended{% endif %}
+{% else %}
+{% if ko %}{{ acct }} 계정에 대한 경고{% else %}Warning for {{ acct }}{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% if action == "delete_statuses" %}
+{% if ko %}
+<p>회원님의 게시물 일부가 커뮤니티 규정을 하나 이상 위반한 것으로 확인되어 {{ domain }}의 중재자가
+  삭제했습니다.</p>
+{% else %}
+<p>Some of your posts have been found to violate one or more community guidelines and have been
+  subsequently removed by the moderators of {{ domain }}.</p>
+{% endif %}
+{% elif action == "disable" %}
+{% if ko %}
+<p>이제 계정을 사용할 수 없지만, 프로필과 다른 데이터는 그대로 남아 있습니다. 데이터 백업을 요청하거나,
+  계정 설정을 바꾸거나, 계정을 삭제할 수 있습니다.</p>
+{% else %}
+<p>You can no longer use your account, but your profile and other data remains intact. You can
+  request a backup of your data, change account settings or delete your account.</p>
+{% endif %}
+{% elif action == "mark_statuses_as_sensitive" %}
+{% if ko %}
+<p>{{ domain }}의 중재자가 회원님의 게시물 일부를 민감한 게시물로 표시했습니다. 다른 사람이 미디어를
+  보려면 먼저 눌러야 합니다. 앞으로 게시물을 올릴 때 직접 미디어를 민감함으로 표시할 수도 있습니다.</p>
+{% else %}
+<p>Some of your posts have been marked as sensitive by the moderators of {{ domain }}. This means
+  that people will need to tap the media in the posts before a preview is displayed. You can mark
+  media as sensitive yourself when posting in the future.</p>
+{% endif %}
+{% elif action == "sensitive" %}
+{% if ko %}
+<p>앞으로 올리는 모든 미디어는 민감함으로 표시되고, 경고를 눌러야 볼 수 있습니다.</p>
+{% else %}
+<p>From now on, all your uploaded media files will be marked as sensitive and hidden behind a
+  click-through warning.</p>
+{% endif %}
+{% elif action == "silence" %}
+{% if ko %}
+<p>계정은 계속 사용할 수 있지만 이미 팔로우하고 있는 사람만 이 서버에서 회원님의 게시물을 볼 수 있고,
+  여러 탐색 기능에서 제외될 수 있습니다. 다른 사람이 직접 회원님을 찾아 팔로우할 수는 있습니다.</p>
+{% else %}
+<p>You can still use your account but only people who are already following you will see your posts on
+  this server, and you may be excluded from various discovery features. However, others may still
+  manually follow you.</p>
+{% endif %}
+{% elif action == "suspend" %}
+{% if ko %}
+<p>이제 계정을 사용할 수 없으며 프로필과 다른 데이터도 볼 수 없습니다. 약 30일 뒤 데이터가 완전히 삭제되기
+  전까지는 로그인해 데이터 백업을 요청할 수 있습니다. 정지를 우회하지 못하도록 기본 데이터 일부는
+  보관합니다.</p>
+{% else %}
+<p>You can no longer use your account, and your profile and other data are no longer accessible. You
+  can still login to request a backup of your data until the data is fully removed in about 30 days,
+  but we will retain some basic data to prevent you from evading the suspension.</p>
+{% endif %}
+{% endif %}
+{{ text }}
+{% if category %}
+<p><strong>{% if ko %}사유:{% else %}Reason:{% endif %}</strong>
+  {% if category == "spam" %}{% if ko %}스팸{% else %}Spam{% endif %}
+  {%- elif category == "violation" %}
+  {%- if ko %}다음 커뮤니티 규정을 위반하는 콘텐츠{% else %}Content violates the following community guidelines{% endif %}
+  {%- else %}{{ category }}{% endif %}</p>
+{% if rules %}
+<ul>
+  {% for rule in rules %}
+  <li>{{ rule }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% if cited_statuses %}
+<p><strong>{% if ko %}인용된 게시물:{% else %}Posts cited:{% endif %}</strong></p>
+<ul>
+  {% for url in cited_statuses %}
+  <li>{{ link(url) }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if ko %}
+<p>잘못된 조치라고 생각하시면 {{ domain }} 운영진에게 이의를 제기할 수 있습니다.</p>
+{% else %}
+<p>If you believe this is an error, you can submit an appeal to the staff of {{ domain }}.</p>
+{% endif %}
+{% endblock %}
