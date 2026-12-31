@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openPage } from './every-page.ts'
+import { isStill } from './still-page.ts'
 
 // Back, as an Android phone has it, closes what is asked over a page and leaves
 // the page; and nothing answered leaves a step in the history behind it.
@@ -67,8 +68,10 @@ test('a page an answer leads to takes the place of the question', async ({ page 
   const go = (path: string) => page.evaluate((detail) => window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail })), path)
   await go('/collections')
   await expect.poll(() => path(page)).toBe('/collections')
+  await isStill(page)
   await go('/lists/1')
   await expect.poll(() => path(page)).toBe('/lists/1')
+  await isStill(page)
   await page.getByRole('button', { name: 'Manage list' }).click()
   await page.getByRole('button', { name: /^Delete/ }).last().click()
   await question(page).getByRole('button', { name: 'Delete' }).click()

@@ -15,7 +15,7 @@ async function signIn(page: Page) {
   await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
 }
 
-const bob = { id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', avatar: '', url: 'https://example.com/@bob', emojis: [], fields: [] }
+const bob = { id: '2', username: 'bob', acct: 'bob', display_name: 'Bob', note: '', avatar: '', url: 'https://example.com/@bob', emojis: [], fields: [] }
 const post = (id: string, text: string) => ({
   id, uri: `https://example.com/s/${id}`, url: `https://example.com/@bob/${id}`, created_at: new Date().toISOString(),
   account: bob, content: `<p>${text}</p>`, visibility: 'public', sensitive: false, spoiler_text: '',

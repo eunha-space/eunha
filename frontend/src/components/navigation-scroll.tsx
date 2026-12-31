@@ -76,6 +76,9 @@ export function NavigationScroll() {
       if (!restoring) lastPosition = window.scrollY
     }
     restore()
+    // The address was there before. The browser tests wait for this
+    // (e2e/still-page.ts).
+    document.documentElement.dataset.drawn = location.key
     pageDrawn()
     if (restoring) observer.observe(document.body)
     const timer = window.setTimeout(stop, 10_000)

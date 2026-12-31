@@ -327,3 +327,7 @@ client reads them without checking, as it may.
 What the server streams comes from `streaming` in
 *frontend/e2e/streaming.ts*. Each part of a page that listens has a connection
 of its own, so a test waits for its `ready` before it sends anything.
+
+The address changes before the page at it is drawn. A test that goes on to
+press, drag or measure something waits for `isStill`, in
+*frontend/e2e/still-page.ts*, after it has looked at the address.

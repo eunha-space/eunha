@@ -79,6 +79,8 @@ test('a sheet comes all the way up, and one closed as it opens stays closed', as
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
   await more.click()
+  // On its way in: before that there is nothing yet to close.
+  await expect(page.getByRole('menu')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
 })

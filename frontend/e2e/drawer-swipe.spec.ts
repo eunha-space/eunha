@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { isStill } from './still-page.ts'
+
 // In an app that draws the navigation, a finger going right brings in the
 // drawer where there is no page to go back to, as in X's app.
 
@@ -165,12 +167,16 @@ test('it opens from a tab of the app, but where a page comes before, not', async
   }, path)
   await go('/bookmarks')
   await expect(page).toHaveURL(/\/bookmarks$/)
+  await isStill(page)
   let touch = await finger(page, 100, 500)
   await touch.to(300)
   await touch.up()
+  await expect(page).toHaveURL(/\/$/)
+  await isStill(page)
   await expect(drawer(page)).toHaveCount(0)
   await go('/messages')
   await expect(page).toHaveURL(/\/messages$/)
+  await isStill(page)
   touch = await finger(page, 100, 500)
   await touch.to(300)
   await touch.up()
@@ -214,6 +220,7 @@ test('a finger going right goes back, wherever a page comes before', async ({ pa
   await open(page)
   await go(page, '/lists')
   await expect(page).toHaveURL(/\/lists$/)
+  await isStill(page)
   // Let go early, the page stays, and is as it was.
   let touch = await drag(page, 100, 160)
   await touch.rest()
@@ -234,7 +241,7 @@ test('the page a finger brought back does not slide in once more', async ({ page
   await open(page)
   await go(page, '/lists')
   await expect(page).toHaveURL(/\/lists$/)
-  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  await isStill(page)
   await page.evaluate(() => {
     const slides: (string | undefined)[] = []
     Object.assign(window, { slides })
@@ -255,7 +262,7 @@ test('the page a finger brought back does not slide in once more', async ({ page
   // Back without a finger slides as ever.
   await go(page, '/lists')
   await expect(page).toHaveURL(/\/lists$/)
-  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  await isStill(page)
   await page.goBack()
   await expect(page.getByText('post 0.')).toBeInViewport()
   await expect.poll(slides).toEqual(['forward', 'back'])
@@ -270,7 +277,7 @@ test('the page before is under the finger as it was left', async ({ page }) => {
   await go(page, '/lists')
   await expect(page).toHaveURL(/\/lists$/)
   await expect(seen).toHaveCount(0)
-  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  await isStill(page)
 
   const before = page.locator('.page-before')
   let touch = await drag(page, 100, 300)
@@ -317,7 +324,7 @@ for (const scroll of [0, 700]) {
     expect(was.header).toBe(0)
     await go(page, '/lists')
     await expect(page).toHaveURL(/\/lists$/)
-    await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+    await isStill(page)
 
     const touch = await drag(page, 100, 330)
     expect(await parts('.page-before .page-frame')).toEqual(was)
@@ -346,7 +353,7 @@ test('a page scrolled down keeps its header under the finger', async ({ page }) 
   await open(page)
   await go(page, '/bookmarks')
   await expect(page).toHaveURL(/\/bookmarks$/)
-  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  await isStill(page)
   // Tall enough to scroll, whatever is on it.
   await page.addStyleTag({ content: '.page-frame { min-height: 3000px }' })
   await page.evaluate(() => window.scrollTo(0, 700))
@@ -366,9 +373,7 @@ test('from a second tab a finger goes to the first, and then back', async ({ pag
   await open(page)
   await go(page, '/bookmarks')
   await expect(page).toHaveURL(/\/bookmarks$/)
-  // The address changes before the page is drawn, and a finger needs the page.
-  await expect(page.locator('.page-frame').getByRole('link', { name: 'Likes', exact: true })).toBeVisible()
-  await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+  await isStill(page)
   await (await drag(page, 300, 60)).up()
   await expect(page).toHaveURL(/\/favourites$/)
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
@@ -424,15 +429,16 @@ for (const phone of ['an iPhone', 'another phone']) {
     test('from another tab a finger over its head goes back, and one over the posts to the tab before', async ({ page }) => {
       await openHome(page)
       await go(page, '/@alice')
+      await expect(page).toHaveURL(/\/@alice$/)
       const tabs = page.getByRole('navigation', { name: 'Profile', exact: true })
-      await expect(page.locator('html')).not.toHaveAttribute('data-page-change')
+      await isStill(page)
       const replies = async () => {
         await tabs.getByRole('link', { name: 'Replies' }).click()
         await expect(page).toHaveURL(/\/with_replies$/)
-        // The address changes before the page is drawn, and a finger needs the page.
-        await expect(tabs.getByRole('link', { name: 'Replies' })).toHaveAttribute('aria-current', 'page')
+        await isStill(page)
         await expect(page.locator(':is(.timeline-pager, .timeline-scroller):not([data-first])')).toBeVisible()
-        await expect(page.getByText('hers 0.')).toBeVisible()
+        // Not the one in the tab beside it, there for the next swipe.
+        await expect(page.locator('p:not([inert] p)', { hasText: 'hers 0.' })).toBeVisible()
       }
       await replies()
       const swipe = async (y: number) => {
@@ -508,8 +514,7 @@ for (const width of [700, 813]) {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('eunha:sidebar', { detail: false })))
     await page.locator('[data-slot="timeline-tabs"]').getByRole('link', { name: 'Following' }).click()
     await expect(page).toHaveURL(/\/$/)
-    // The address changes before the page is drawn, and a finger needs the page.
-    await expect(page.locator(':is(.timeline-pager, .timeline-scroller)[data-first]')).toBeVisible()
+    await isStill(page)
     await (await drag(page, 60, 500)).up()
     await expect.poll(() => shown(page)).toBe(1)
   })

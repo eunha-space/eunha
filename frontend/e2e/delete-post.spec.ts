@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { isStill } from './still-page.ts'
+
 const account = {
   id: '1', username: 'alice', acct: 'alice', display_name: 'Alice', note: '',
   url: 'https://example.invalid/@alice', uri: 'https://example.invalid/users/alice',
@@ -73,6 +75,7 @@ test('deleting a post on its own page goes back to a timeline without it', async
   await page.goto('/')
   await doomed(page).locator('a[href="/@alice/2"]').first().click()
   await expect(page).toHaveURL('/@alice/2')
+  await isStill(page)
   await deletePost(page)
   await expect(page).toHaveURL('/')
   await expect(page.getByText('the other post')).toBeVisible()
@@ -87,6 +90,7 @@ test('deleting a post on its own page goes back over the question and the page, 
   await expect(page).toHaveURL('/')
   await doomed(page).locator('a[href="/@alice/2"]').first().click()
   await expect(page).toHaveURL('/@alice/2')
+  await isStill(page)
   await deletePost(page)
   await expect(page).toHaveURL('/')
   await expect(page.getByRole('alertdialog')).toHaveCount(0)

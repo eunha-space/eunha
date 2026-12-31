@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { isStill } from './still-page.ts'
+
 // A timeline gone back to is as the reader left it: what they opened in it is
 // still open, what they did is still done, and nothing comes in late to push
 // the posts about.
@@ -46,10 +48,12 @@ const cardOf = (page: Page, text: string) => page.locator('[data-post]').filter(
 async function goToPost(page: Page) {
   await page.locator('a[href="/@mira/10"]').first().click()
   await expect(page).toHaveURL(/\/@mira\/10$/)
+  await isStill(page)
 }
 async function comeBack(page: Page) {
   await page.goBack()
   await expect(page).toHaveURL(/\/$/)
+  await isStill(page)
   await expect(page.getByText('a plain post')).toBeVisible()
 }
 
