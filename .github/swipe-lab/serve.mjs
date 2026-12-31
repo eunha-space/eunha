@@ -30,7 +30,7 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
     const r = document.querySelector('.timeline-scroller')
     if (!r || !let_go || performance.now() - let_go > 1100) return
     const slide = r.querySelector(':scope > * > .timeline-slide')
-    const off = slide ? slide.getBoundingClientRect().left - slide.parentElement.getBoundingClientRect().left : 0
+    const off = slide ? slide.getBoundingClientRect().left - slide.parentElement.getBoundingClientRect().left - parseFloat(getComputedStyle(slide.parentElement).paddingLeft) : 0
     const bar = document.querySelector('[data-slot="timeline-indicator"]')?.getBoundingClientRect()
     put('frame ' + Math.round(performance.now() - let_go) + ' ' + r.scrollLeft.toFixed(1) + ' ' + (r.scrollLeft - off).toFixed(1) + ' ' + (bar ? bar.left.toFixed(1) : ''))
   }
