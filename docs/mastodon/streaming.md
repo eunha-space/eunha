@@ -208,8 +208,13 @@ The web client's home, local, federated and hashtag timelines follow their
 streams. A post that arrives is held back, so the page does not move under the
 reader, behind a **Show N new posts** button over the timeline with the faces of
 up to three authors. That goes for the top of the timeline as well as further
-down: only pressing the button, or loading the timeline anew, shows them. A
-timeline with no posts yet draws the first to arrive at once.
+down: pressing the button, scrolling up to the top, or loading the timeline anew
+shows them. A timeline with no posts yet draws the first to arrive at once.
+
+Scrolling up to the top does what the button does, once the page is at rest
+there with no finger on it, and so does turning the wheel up at the top. A post
+that arrives while the reader is already there waits until they do either.
+
 Pressing the button puts the posts in above what is on screen, which stays
 where it is, and glides the timeline to the top in a quarter of a second, as
 X's does: they are there before the page reaches them, and nothing changes once

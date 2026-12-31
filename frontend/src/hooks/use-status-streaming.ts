@@ -3,11 +3,13 @@ import { flushSync } from 'react-dom'
 
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from './use-streaming-subscription.ts'
+import { useTopReached } from './use-top-reached.ts'
 import { forgetOwnPost } from '@/lib/own-posts.ts'
 import { keepAbove } from '@/lib/posts-above.ts'
 import { loadButtonAvatars, loadPostPictures } from '@/lib/post-pictures.ts'
 import { jump, scrollerOf, scrollTopOf } from '@/lib/glide.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
+import { refreshing } from '@/lib/refresh.ts'
 
 type StatusFeed = {
   items: mastodon.v1.Status[] | null
@@ -135,8 +137,9 @@ function withHeld(items: mastodon.v1.Status[], held: Held) {
 
 /**
  * Keeps a timeline up to date from its stream. A post that arrives is held
- * back, so the page does not move under the reader, until they ask for it
- * (`NewPostsButton`), at the top as well as further down. Its pictures load
+ * back, so the page does not move under the reader, until they ask for it, at
+ * the top as well as further down: with the button (`NewPostsButton`), or by
+ * scrolling up to the top (`useTopReached`). Its pictures load
  * meanwhile. Once they are here, or a moment after it is asked for, it goes in
  * above what is on screen, which stays where it is, and the page glides up to
  * it: it is there before it comes into view. A timeline with nothing in it
@@ -471,6 +474,15 @@ export function useStatusStreaming({
     if (loading) void briefly(loading).then(go)
     else go()
   }, [goUp, end, hold, mutate, reloadThen, loadPictures, top])
+
+  // Scrolling up to the top is asking for them, as pressing the button is. Not
+  // where the page is on its way up to others, whose reader has not seen that
+  // more came, nor while it loads again, which brings them.
+  useTopReached(top, {
+    on: posts.length > 0 || held.more,
+    taken: () => under.current || refreshing(),
+    reached: show,
+  })
 
   // The page that was to bring them did not come.
   const { error } = feed

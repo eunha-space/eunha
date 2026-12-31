@@ -331,6 +331,42 @@ test('a timeline loaded anew is there before the page is', async ({ page }) => {
   await expect(text(page, 120)).toHaveCount(0)
 })
 
+// Up to the top by hand, as far as the page is concerned: nothing it does itself.
+for (const [name, path, stream] of [['home', '/', 'user'], ['the local timeline', '/local', 'public:local'], ['a hashtag', '/tags/cats', 'hashtag']] as const) {
+  test(`scrolling up to the top of ${name} brings them in as the button does`, async ({ page }) => {
+    const server = await serve(page, many(120, 60), { path, stream })
+    await goTo(page, 1500)
+    for (let id = 121; id <= 124; id++) server.send('update', varied(id))
+    await expect(button(page)).toHaveText(/Show 4 new posts$/)
+    await server.loaded(124, 4)
+    const frames = await watch(page, 124)
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    const seen = await frames()
+    // From where the reader stopped, at the top.
+    expectStill(seen.slice(seen.findIndex((f) => f.top <= 0)))
+    await expect(button(page)).toHaveCount(0)
+  })
+}
+
+// Touches are sent through Chromium's DevTools.
+test('they wait for the finger that scrolls up to the top to be lifted', { tag: '@chromium' }, async ({ page }) => {
+  const server = await serve(page, many(120, 60))
+  await goTo(page, 300)
+  server.send('update', post(121))
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  const cdp = await page.context().newCDPSession(page)
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] })
+  await finger('touchStart', 250)
+  for (let y = 270; y <= 750; y += 20) await finger('touchMove', y)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  await page.waitForTimeout(400)
+  await expect(text(page, 121)).toHaveCount(0)
+  await finger('touchEnd')
+  await expect(text(page, 121)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
+})
+
 for (const [name, path, stream] of [['the local timeline', '/local', 'public:local'], ['a hashtag', '/tags/cats', 'hashtag']] as const) {
   test(`${name} does the same`, async ({ page }) => {
     const server = await serve(page, many(120, 60), { path, stream })

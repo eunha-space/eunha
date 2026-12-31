@@ -142,6 +142,9 @@ export function useRefreshFetch() {
 }
 export const useRefreshPhase = () => useSyncExternalStore(subscribe, () => state.phase)
 
+/** Whether the page open is being loaded again now. */
+export const refreshing = () => state.phase === 'active' && state.reason === 'refresh'
+
 export const useRefreshReason = () => useSyncExternalStore(subscribe, () => state.reason)
 
 export const useRefreshEdges = () => useSyncExternalStore(subscribe, () => state.edges)

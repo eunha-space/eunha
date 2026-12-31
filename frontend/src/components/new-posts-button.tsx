@@ -27,7 +27,8 @@ function Waiting() {
  * top, with who wrote them, as X has it: at most three,
  * and no one for a boost. Goes before the timeline, in what scrolls with it.
  * It comes down from above the window as it appears, with their avatars loaded
- * (`useStatusStreaming`), and stays until the page has gone up to the posts.
+ * (`useStatusStreaming`), and stays until the page has gone up to the posts,
+ * which scrolling up to the top does as well as pressing it.
  */
 export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
   const overlay = useContext(FeedOverlayContext)

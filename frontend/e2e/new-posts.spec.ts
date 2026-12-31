@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { streaming } from './streaming.ts'
 
 // What comes in while a timeline is open: posts that arrive wait behind a
-// button, wherever the reader is, and posts sent while the connection was down
-// are fetched once it is back.
+// button, wherever the reader is, until they press it or scroll up to the top,
+// and posts sent while the connection was down are fetched once it is back.
 const account = (id: string, name: string) => ({
   id, username: name, acct: name, display_name: name, note: '',
   url: `https://example.invalid/@${name}`, uri: `https://example.invalid/users/${name}`,
@@ -162,17 +162,49 @@ test('the button jumps straight to the top for less motion', async ({ page }) =>
   expect((await stops()).filter((y) => y > 0)).toEqual([])
 })
 
-test('scrolling back to the top leaves the posts behind the button', async ({ page }) => {
+test('scrolling back to the top shows the posts that waited', async ({ page }) => {
   const server = await serve(page, many(120, 20))
   await scrollDown(page)
   server.send('update', post(121))
-  await expect(button(page)).toBeVisible()
+  server.send('update', post(122))
+  await expect(button(page)).toHaveText(/Show 2 new posts$/)
+  // Not before the top.
+  await page.mouse.wheel(0, -200)
+  await page.waitForTimeout(300)
+  await expect(text(page, 122)).toHaveCount(0)
   await page.mouse.wheel(0, -3000)
+  await expect(text(page, 122)).toBeInViewport()
+  await expect(text(page, 121)).toHaveCount(1)
+  await expect(button(page)).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
-  await page.waitForTimeout(200)
-  await expect(text(page, 121)).toHaveCount(0)
-  await button(page).click()
-  await expect(text(page, 121)).toBeVisible()
+  // One that comes once the reader is there waits, as nothing asked for it.
+  server.send('update', post(123))
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  await page.waitForTimeout(300)
+  await expect(text(page, 123)).toHaveCount(0)
+})
+
+test('scrolling up at the top shows the posts that waited', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  server.send('update', post(121))
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  const box = (await text(page, 119).boundingBox())!
+  await page.mouse.move(box.x + 5, box.y + 5)
+  await page.mouse.wheel(0, -100)
+  await expect(text(page, 121)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('scrolling back to the top after a long time away loads the timeline anew', async ({ page }) => {
+  const posts = many(120, 20)
+  const server = await serve(page, posts)
+  await scrollDown(page)
+  posts.unshift(...many(400, 280))
+  await server.drop()
+  await expect(button(page)).toHaveText(/Show new posts$/, { timeout: 20_000 })
+  await page.mouse.wheel(0, -3000)
+  await expect(text(page, 400)).toBeInViewport()
+  await expect(text(page, 120)).toHaveCount(0)
   await expect(button(page)).toHaveCount(0)
 })
 
