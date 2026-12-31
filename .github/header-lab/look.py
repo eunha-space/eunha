@@ -43,6 +43,12 @@ for name in ('none', 'now', 'sticky'):
     count = Counter(state(frames[i]) for i in at)
     print('RESULT', name, f'{len(at) / 30:.0f}s', {k: f'{v / len(at):.1%}' for k, v in count.items()}, 'lowest', max((frames[i][0][0] for i in at if frames[i]), default=0))
     worst = [i for i in at if state(frames[i]) != 'in place']
-    for i in worst[::max(1, len(worst) // 5)][:6] + at[len(at) // 3:][:1]:
-        out = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', f'{i / 30:.3f}', '-i', video, '-frames:v', '1', '-vf', 'scale=260:-1', '-q:v', '6', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'])
+    start = None
+    for k, i in enumerate(at + [-1]):
+        now = state(frames[i]) if i >= 0 else None
+        if start is None or now != start[1] or (k and i != at[k - 1] + 1):
+            if start and (start[1] != 'in place'): print('RUN', name, start[1], f'from {start[0] / 30:.2f}s for {(at[k - 1] - start[0] + 1) / 30:.2f}s; {(at[-1] - start[0]) / 30:.1f}s before its end')
+            start = (i, now)
+    for i in worst[::max(1, len(worst) // 6)][:6] + at[len(at) // 3:][:1]:
+        out = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', video, '-vf', f'fps=30,select=eq(n\\,{i}),scale=260:-1', '-frames:v', '1', '-q:v', '6', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'])
         print(f'PICTURE {name} {i / 30:.2f} {base64.b64encode(out).decode()}')
