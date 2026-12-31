@@ -14,7 +14,6 @@ if (location.search.includes('standalone')) Object.defineProperty(navigator, 'st
 const look = location.search.slice(1);
 const css = (text) => document.write('<style>@media (max-width: 767px) {' + text + '}</'+'style>');
 const stuck = '.mobile-header.mobile-header:not(:is(.page-over, .page-before) *) { position: sticky; margin-inline: calc(var(--frame-gutter, 0px) * -1); margin-block: calc(var(--frame-gutter, 0px) * -1) 0 }';
-if (look === 'none') css('html[data-pull-to-refresh] { overscroll-behavior-y: none !important }');
 if (look.includes('nogap')) css('html .pull-gap.pull-gap[data-open] { padding-bottom: 0 }');
 if (look.includes('sticky')) css('html[data-pull-to-refresh] ' + stuck + ' html .pull-gap.pull-gap { height: 0; margin: 0 }');
 if (look === 'pinned') {
@@ -39,7 +38,9 @@ let edge;
 const probe = () => { if (!edge) { edge = document.createElement('div'); edge.style.cssText = 'position:fixed;inset:0;width:1px;visibility:hidden;pointer-events:none'; document.body.append(edge) } const b = edge.getBoundingClientRect(); return Math.round(b.top) + '+' + Math.round(b.height) };
 (() => { let rows = [], was = ''; const look = () => { const h = document.querySelector('.mobile-header'); if (h) { const b = h.getBoundingClientRect(); const row = [Math.round(scrollY), Math.round(b.top), Math.round(b.height), Math.round(visualViewport.offsetTop * 10) / 10, innerHeight, document.documentElement.scrollHeight, document.querySelector('.pull-gap')?.offsetHeight ?? '', document.querySelector('.pull-to-refresh')?.dataset.stage ?? '', probe()].join(','); if (row !== was) { rows.push(Math.round(performance.timeOrigin + performance.now()) + ',' + row); was = row } } requestAnimationFrame(look) }; requestAnimationFrame(look); setInterval(() => { if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 1500) })()
 </script>`
-const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
+const page = (from) => readFileSync(join(from, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
+const fixed = dist.replace('dist-lab', 'dist-new')
+const [index, indexNew] = [page(dist), page(fixed)]
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost:8099')
   const json = (body) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
@@ -67,11 +68,11 @@ createServer(async (req, res) => {
     }
     return json([])
   }
-  const file = join(dist, url.pathname)
+  const file = [dist, fixed].map((from) => join(from, url.pathname)).find((file) => existsSync(file)) ?? ''
   if (url.pathname !== '/' && existsSync(file) && statSync(file).isFile()) {
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'max-age=3600' })
     return res.end(readFileSync(file))
   }
   res.writeHead(200, { 'content-type': 'text/html' })
-  res.end(index)
+  res.end(url.search === '?none' ? indexNew : index)
 }).listen(8099)

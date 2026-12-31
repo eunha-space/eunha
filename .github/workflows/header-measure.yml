@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
       - working-directory: frontend
-        run: pnpm install --frozen-lockfile && pnpm exec vite build --outDir dist-lab --emptyOutDir --logLevel warn
+        run: pnpm install --frozen-lockfile && pnpm exec vite build --outDir dist-lab --emptyOutDir --logLevel warn && git checkout -q origin/header-still -- src && pnpm exec vite build --outDir dist-new --emptyOutDir --logLevel warn && grep -c 'overscroll-behavior-y:none' dist-new/assets/*.css
       - run: |
           (which xcodegen || brew install -q xcodegen; which ffmpeg || brew install -q ffmpeg; python3 -c 'import numpy' || pip3 install --break-system-packages numpy) 2>&1 | tail -3
           xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -30
