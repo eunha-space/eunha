@@ -7,7 +7,7 @@ const types = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'applicat
 const account = (name) => ({ id: name, username: name, acct: name, display_name: name, note: '', url: `https://e.invalid/@${name}`, uri: `https://e.invalid/users/${name}`, avatar: `/media/a-${name}.svg`, avatar_static: `/media/a-${name}.svg`, header: '', header_static: '', emojis: [], fields: [], followers_count: 0, following_count: 9, statuses_count: 1, created_at: '2026-01-01T00:00:00Z', last_status_at: null, locked: false, bot: false, group: false })
 const media = (name, h) => ({ id: `m-${name}`, type: 'image', url: `/media/${name}.svg?h=${h}`, preview_url: `/media/${name}.svg?h=${h}`, remote_url: null, description: null, blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj', meta: { small: { width: 480, height: h, aspect: 480 / h } } })
 const words = 'A timeline of posts as long and as short as people write them, with pictures in some. '
-const post = (feed, n) => ({ id: String(n), account: account(`${feed}${n % 17}`), content: `<p>${feed} ${n}. ${words.repeat(1 + (n * 7) % 5)}</p>`, created_at: new Date(1767200000000 - (5000 - n) * 60000).toISOString(), in_reply_to_id: null, in_reply_to_account_id: null, sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: `https://e.invalid/${feed}${n}`, url: `https://e.invalid/s/${feed}${n}`, replies_count: n % 4, reblogs_count: n % 3, favourites_count: n % 5, edited_at: null, mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null, media_attachments: n % 3 === 0 ? [media(`p-${feed}-${n}`, 240 + (n * 53) % 400)] : n % 7 === 0 ? [1, 2, 3].map((i) => media(`q-${feed}-${n}-${i}`, 320)) : [] })
+const post = (feed, n) => ({ id: String(n), account: account(`${feed}${n % 17}`), content: `<p>${feed} ${n}. ${words.repeat(1 + (n * 7) % 5)}</p>`, created_at: new Date(1767200000000 - (5000 - n) * 60000).toISOString(), in_reply_to_id: null, in_reply_to_account_id: null, sensitive: false, spoiler_text: '', visibility: 'public', language: 'en', uri: `https://e.invalid/${feed}${n}`, url: `https://e.invalid/s/${feed}${n}`, replies_count: n % 4, reblogs_count: n % 3, favourites_count: n % 5, edited_at: null, mentions: [], tags: [], emojis: [], reblog: null, card: null, poll: null, media_attachments: (n + 1) % 3 === 0 ? [media(`p-${feed}-${n}`, 240 + (n * 53) % 400)] : n % 7 === 0 ? [1, 2, 3].map((i) => media(`q-${feed}-${n}-${i}`, 320)) : [] })
 const inject = `<script>
 localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]));localStorage.setItem('eunha:active-account', '9');
 (() => {
@@ -15,7 +15,7 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   const put = (what) => rows.push(Math.round(performance.timeOrigin + performance.now()) + ' ' + what)
   const at = () => { const r = document.querySelector('.timeline-scroller'); return r ? (r.scrollLeft / r.clientWidth).toFixed(3) : 'none' }
   const state = () => [at(), location.pathname, document.querySelectorAll('[data-slot="timeline-tabs"] a[aria-current]').length ? [...document.querySelectorAll('[data-slot="timeline-tabs"] a')].findIndex((a) => a.hasAttribute('aria-current')) : -1, [...(document.querySelector('.timeline-scroller')?.children ?? [])].findIndex((p) => !p.inert), document.querySelectorAll('.timeline-peek').length, document.querySelectorAll('.timeline-rest').length, Math.round(scrollY / 50) * 50, document.documentElement.dataset.drawerHeld === '' || document.querySelector('[data-slot="sidebar"][data-mobile="true"]') ? 'drawer' : ''].join(' ')
-  for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (e) => put(type + ' ' + e.touches.length + ' ' + at() + (e.cancelable ? '' : ' uncancelable')), { capture: true, passive: true })
+  for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (e) => put(type + ' ' + e.touches.length + ' ' + at() + (type === 'touchstart' ? ' on ' + e.target.tagName + '<' + e.target.parentElement?.tagName : '') + (e.cancelable ? '' : ' uncancelable')), { capture: true, passive: true })
   let moves = 0
   addEventListener('touchstart', () => { moves = 0 }, { capture: true, passive: true })
   addEventListener('touchmove', (e) => { if (moves++ < 40) put('move ' + Math.round(e.touches[0].clientX) + ',' + Math.round(e.touches[0].clientY) + ' ' + at() + (e.cancelable ? '' : ' uncancelable')) }, { capture: true, passive: true })
@@ -26,7 +26,8 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   addEventListener('error', (e) => put('error ' + e.message))
 })()
 </script>`
-const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
+const css = process.env.LAB_CSS ? `<style>${process.env.LAB_CSS}</style>` : ''
+const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject).replace('</head>', css + '</head>')
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost:8099')
   const json = (body) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }

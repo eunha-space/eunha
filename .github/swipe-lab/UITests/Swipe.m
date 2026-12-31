@@ -123,6 +123,20 @@
   }
   [self say:@"end"];
 }
+- (void)images {
+  self.paths = [NSMutableArray new];
+  [NSThread sleepForTimeInterval:8];
+  [self say:@"check 0 0 opened"];
+  for (int k = 0; k < 2; k++) for (NSNumber *y in @[@480, @440, @225]) for (NSNumber *t in @[@0.25, @0.45, @0.7]) {
+    self.Y = y.doubleValue;
+    NSString *what = y.intValue > 300 ? @"image" : @"words";
+    [self x:345 to:65 in:t.doubleValue gap:0]; [self play:[NSString stringWithFormat:@"on from %@ at %@ in %.2f", what, y, t.doubleValue] expect:1];
+    [self x:55 to:335 in:t.doubleValue gap:0]; [self play:[NSString stringWithFormat:@"back from %@ at %@ in %.2f", what, y, t.doubleValue] expect:0];
+  }
+  [self say:@"end"];
+}
+- (void)testImages { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self images]; }
+- (void)testImagesHost { [[XCUIApplication new] launch]; [self images]; }
 - (void)testHost { self.host = YES; [[XCUIApplication new] launch]; [self go]; }
 - (void)testPlain { XCUIApplication *app = [XCUIApplication new]; app.launchEnvironment = @{@"LAB": @"plain"}; [app launch]; [self go]; }
 - (void)testSafari { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self go]; }

@@ -14,10 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: fixed, ref: origin/swipe-unstuck, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
-          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: safari, test: testSafari, url: 'http://localhost:8099/' }
-          - { name: fixed, ref: origin/swipe-unstuck, mode: host, test: testHost, url: '' }
-          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: host, test: testHost, url: '' }
+          - { name: images, ref: origin/swipe-unstuck, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '' }
+          - { name: images through, ref: origin/swipe-unstuck, mode: safari, test: testImages, url: 'http://localhost:8099/', css: 'article img, [data-media-open] { pointer-events: none }' }
+          - { name: images, ref: origin/swipe-unstuck, mode: host, test: testImagesHost, url: '', css: '' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
@@ -44,3 +43,4 @@ jobs:
           xcodebuild build-for-testing -project .github/swipe-lab/Lab.xcodeproj -scheme Lab -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd" -quiet 2>&1 | grep -E "error|FAILED" | head -30
       - run: bash .github/swipe-lab/run.sh ${{ matrix.mode }} ${{ matrix.test }} '${{ matrix.url }}'
         timeout-minutes: 25
+        env: { LAB_CSS: "${{ matrix.css }}" }

@@ -17,7 +17,7 @@ for (const [t, what] of lines) {
   if (stuck) bad++
   if (wrong) lost++
   console.log(`${stuck || wrong || 'ok'} | ${n} ${name.join(' ')} | wanted ${expect} | ${last?.slice(1).join(' ')}`)
-  if ((stuck || wrong) && shown++ < 40) for (const [at, line] of round) console.log(`      ${at - round[0][0]} ${line}`)
+  if ((stuck || wrong) && shown++ < 14) for (const [at, line] of round) console.log(`      ${at - round[0][0]} ${line}`)
 }
 // How long the row was at rest at a timeline before the page was that one's.
 let since = 0

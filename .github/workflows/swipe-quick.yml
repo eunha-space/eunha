@@ -12,12 +12,12 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { ref: [origin/swipe-unstuck], run: ['--project=chromium quick-measure', '--project=webkit --repeat-each=6 ios-swipe ios-tabs-whole ios-profile-swipe', '--project=chromium --repeat-each=5 mobile-gestures ios-swipe ios-profile-swipe notifications-swipe drawer-swipe back-swipe', 'types'] }
+      matrix: { ref: [origin/swipe-unstuck], run: ['--project=chromium images-measure'] }
       # after the names
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: git checkout ${{ matrix.ref }} -- frontend && cp .github/swipe-lab/quick-measure.spec.ts frontend/e2e/
+      - run: git checkout ${{ matrix.ref }} -- frontend && cp .github/swipe-lab/*-measure.spec.ts frontend/e2e/
       - uses: pnpm/action-setup@v4
         with: { package_json_file: frontend/package.json }
       - uses: actions/setup-node@v4
