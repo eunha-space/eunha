@@ -3,10 +3,11 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { streaming } from './streaming.ts'
 
-// What a reader sees between pressing the button for new posts and reading
-// them, frame by frame, in both engines: the posts are there, whole, before the
-// page reaches them, and nothing changes once it has. What the button does
-// besides is in new-posts.spec.ts.
+// What a reader sees as new posts come in, and between pressing the button for
+// them and reading them, frame by frame, in both engines: nothing moves as they
+// go in above, the posts are there, whole, before the page reaches them, and
+// nothing changes once it has. What the button does besides is in
+// new-posts.spec.ts.
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -133,6 +134,20 @@ async function serve(page: Page, posts: Post[], { path = '/', stream = 'user' as
 }
 
 const text = (page: Page, id: number) => page.getByText(`post ${id}.`, { exact: true })
+// Whether the reader sees it: the bars at the top cover what has gone up under
+// them.
+const inSight = (page: Page, id: number) => text(page, id).last().evaluate((el) => {
+  const { left, top, width, height } = el.getBoundingClientRect()
+  const at = document.elementFromPoint(left + width / 2, top + height / 2)
+  return !!at && el.contains(at)
+})
+// Posts go in a step at a time on an iPhone, and are all there to scroll to once
+// the page has stopped going down with them.
+const allIn = (page: Page) => page.evaluate(async () => {
+  for (let still = 0, at = scrollY; still < 30; still = scrollY === at ? still + 1 : 0, at = scrollY) {
+    await new Promise(requestAnimationFrame)
+  }
+})
 const button = (page: Page) => page.getByRole('button', { name: /^Show .*new posts?$/ })
 // Further down than the first page goes, once the next has come.
 const goTo = (page: Page, top: number) => expect.poll(() => page.evaluate((top) => {
@@ -210,11 +225,21 @@ async function watch(page: Page, newest: number) {
   }
 }
 
-/** The page never moves before the posts are in, is still once it is at the
- *  top with them, and shows no post in part. */
+// The frame in which what was on screen is first not where it was, but for a
+// pixel's rounding.
+const firstMoved = (frames: Frame[]) => {
+  const was = Object.entries(frames[0].posts)
+  return frames.findIndex(({ posts }) => {
+    const left = was.filter(([said]) => said in posts)
+    return !left.length || left.some(([said, top]) => Math.abs(posts[said] - top) > 2)
+  })
+}
+
+/** Nothing on screen moves before the posts are in, it is still once the page
+ *  is at the top with them, and shows no post in part. */
 function expectStill(frames: Frame[]) {
-  const from = frames[0]
-  expect(frames.filter((f) => !f.there && f.top !== from.top), 'moved before the posts were there').toEqual([])
+  const moved = firstMoved(frames)
+  expect(moved < 0 || frames[moved].there, 'moved before the posts were there').toBe(true)
   const arrived = frames.findIndex((f) => f.there && f.top <= 0)
   const end = frames[arrived].posts
   expect(Object.keys(end).length).toBeGreaterThan(1)
@@ -252,7 +277,7 @@ test('they are there at once for less motion', async ({ page }) => {
   await press(page)
   const seen = await frames()
   expectStill(seen)
-  expect(new Set(seen.map((f) => f.top))).toEqual(new Set([1500, 0]))
+  expect(seen.slice(firstMoved(seen)).filter((f) => f.top > 0)).toEqual([])
 })
 
 test('pictures that are slow to come do not hold the posts up', async ({ page }) => {
@@ -264,7 +289,7 @@ test('pictures that are slow to come do not hold the posts up', async ({ page })
   await press(page)
   const seen = await frames()
   // Still in place before the page goes up to them, though not yet whole.
-  expect(seen.filter((f) => !f.there && f.top !== seen[0].top)).toEqual([])
+  expect(seen[firstMoved(seen)].there).toBe(true)
   await expect(text(page, 124)).toBeInViewport()
   await expect(button(page)).toHaveCount(0)
 })
@@ -302,20 +327,22 @@ test('tapping twice neither stops the page on its way nor opens a post', async (
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('posts that come on the way up wait behind the button', async ({ page }) => {
+test('posts that come on the way up are there to scroll up to', async ({ page }) => {
   const server = await serve(page, many(120, 60))
   await goTo(page, 1500)
   for (let id = 121; id <= 124; id++) server.send('update', varied(id))
   await expect(button(page)).toHaveText(/Show 4 new posts$/)
   await server.loaded(124, 4)
-  const frames = await watch(page, 124)
-  const tap = press(page)
-  await expect(text(page, 124)).toHaveCount(1)
+  await press(page)
   server.send('update', post(125))
-  await tap
-  expectStill(await frames())
   await expect(button(page)).toHaveText(/Show 1 new post$/)
-  await expect(text(page, 125)).toHaveCount(0)
+  await expect(text(page, 125)).toHaveCount(1)
+  expect(await inSight(page, 125)).toBe(false)
+  await expect(text(page, 124)).toBeInViewport()
+  await allIn(page)
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+  await expect(text(page, 125)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
 })
 
 test('a timeline loaded anew is there before the page is', async ({ page }) => {
@@ -331,40 +358,50 @@ test('a timeline loaded anew is there before the page is', async ({ page }) => {
   await expect(text(page, 120)).toHaveCount(0)
 })
 
-// Up to the top by hand, as far as the page is concerned: nothing it does itself.
 for (const [name, path, stream] of [['home', '/', 'user'], ['the local timeline', '/local', 'public:local'], ['a hashtag', '/tags/cats', 'hashtag']] as const) {
-  test(`scrolling up to the top of ${name} brings them in as the button does`, async ({ page }) => {
-    const server = await serve(page, many(120, 60), { path, stream })
-    await goTo(page, 1500)
-    for (let id = 121; id <= 124; id++) server.send('update', varied(id))
-    await expect(button(page)).toHaveText(/Show 4 new posts$/)
-    await server.loaded(124, 4)
-    const frames = await watch(page, 124)
-    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
-    const seen = await frames()
-    // From where the reader stopped, at the top.
-    expectStill(seen.slice(seen.findIndex((f) => f.top <= 0)))
-    await expect(button(page)).toHaveCount(0)
-  })
+  for (const [far, top] of [['the top', 0], ['far down', 1500]] as const) {
+    test(`posts go in above ${far} of ${name} with nothing moving, to scroll up to`, async ({ page }) => {
+      const server = await serve(page, many(120, 60), { path, stream })
+      await goTo(page, top)
+      const frames = await watch(page, 124)
+      for (let id = 121; id <= 124; id++) server.send('update', varied(id))
+      await expect(button(page)).toHaveText(/Show 4 new posts$/)
+      await expect(text(page, 124)).toHaveCount(1, { timeout: 10_000 })
+      await allIn(page)
+      // Up by hand, as far as the page is concerned: nothing it does itself.
+      const still = await page.evaluate(async () => {
+        const { length } = (window as unknown as { frames: unknown[] }).frames
+        while (scrollY > 0) {
+          scrollBy({ top: -90, behavior: 'instant' })
+          await new Promise(requestAnimationFrame)
+        }
+        return length
+      })
+      const seen = await frames()
+      const moved = firstMoved(seen)
+      expect(moved, 'moved as they went in').toBeGreaterThanOrEqual(still - 1)
+      expectStill(seen)
+      await expect(button(page)).toHaveCount(0)
+    })
+  }
 }
 
 // Touches are sent through Chromium's DevTools.
-test('they wait for the finger that scrolls up to the top to be lifted', { tag: '@chromium' }, async ({ page }) => {
+test('nothing goes in under a finger', { tag: '@chromium' }, async ({ page }) => {
   const server = await serve(page, many(120, 60))
-  await goTo(page, 300)
-  server.send('update', post(121))
-  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  await goTo(page, 1500)
   const cdp = await page.context().newCDPSession(page)
   const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] })
   await finger('touchStart', 250)
-  for (let y = 270; y <= 750; y += 20) await finger('touchMove', y)
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
-  await page.waitForTimeout(400)
+  for (let y = 270; y <= 450; y += 20) await finger('touchMove', y)
+  server.send('update', post(121))
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
+  await page.waitForTimeout(600)
   await expect(text(page, 121)).toHaveCount(0)
   await finger('touchEnd')
-  await expect(text(page, 121)).toBeInViewport()
-  await expect(button(page)).toHaveCount(0)
+  await expect(text(page, 121)).toHaveCount(1)
+  expect(await inSight(page, 121)).toBe(false)
 })
 
 for (const [name, path, stream] of [['the local timeline', '/local', 'public:local'], ['a hashtag', '/tags/cats', 'hashtag']] as const) {

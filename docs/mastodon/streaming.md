@@ -205,24 +205,36 @@ Web client timelines
 --------------------
 
 The web client's home, local, federated and hashtag timelines follow their
-streams. A post that arrives is held back, so the page does not move under the
-reader, behind a **Show N new posts** button over the timeline with the faces of
-up to three authors. That goes for the top of the timeline as well as further
-down: pressing the button, scrolling up to the top, or loading the timeline anew
-shows them. A timeline with no posts yet draws the first to arrive at once.
+streams. A post that arrives goes in above what is on screen, which stays where
+it is, so the reader scrolls up into it as into any other post. That goes for
+the top of the timeline as well as further down: the page is then no longer at
+its top. A **Show N new posts** button over the timeline, with the faces of up
+to three authors, counts the posts the reader has not scrolled up to yet, fewer
+with each they pass. A timeline with no posts yet draws the first to arrive at
+once.
 
-Scrolling up to the top does what the button does, once the page is at rest
-there with no finger on it, and so does turning the wheel up at the top. A post
-that arrives while the reader is already there waits until they do either.
+Posts go in only while the page is at rest, with no finger on it and nothing
+scrolling, and no menu or dialog open over it, six at a time from the oldest,
+once their pictures have loaded or taken too long. At most about forty are there
+that the reader has not got to; the rest go in as they get nearer. On an iPhone
+or iPad the page comes to reach up to them in steps lower than the tab bar, as
+Safari would otherwise leave the foot of the screen empty for a moment. The rows
+already there stay as they are: a post in a conversation that is on screen gets
+a row of its own further up, until the timeline is loaded again.
 
-Pressing the button puts the posts in above what is on screen, which stays
-where it is, and glides the timeline to the top in a quarter of a second, as
-X's does: they are there before the page reaches them, and nothing changes once
-it has. They go in once what the first of them are drawn with has loaded (see
-[media](../operating/media.md)); until then the page waits where it is, and the
-button turns a spinner if that takes a moment. A reader who has scrolled further
-down meanwhile is left there, with the posts still behind the button, and so are
-posts that arrive after the press.
+Where a post cannot go in without something on screen moving, it is held back:
+with a page's title or the announcements in view over the timeline, or a
+timeline too short to fill the window. Pressing the button, scrolling up to the
+top or turning the wheel up there then shows it.
+
+Pressing the button puts in those still held back and glides the timeline to the
+top in a quarter of a second, as X's does: they are there before the page
+reaches them, and nothing changes once it has. They go in once what the first of
+them are drawn with has loaded (see [media](../operating/media.md)); until then
+the page waits where it is, and the button turns a spinner if that takes a
+moment. A reader who has scrolled further down meanwhile is left there, with the
+posts still behind the button. Posts that arrive after the press go in once the
+page is there.
 
 Going to the top any other way glides too: clicking the navigation's row for the
 page already open, or pressing `.`, both of which load it anew, and clicking a
@@ -247,7 +259,8 @@ seen to go back to.
 What the reader posts themselves does not wait for the stream, which has it only
 once the post has gone to every follower: it is drawn on the home timeline, and
 on the local one where it belongs there, as soon as the server has taken it. It
-goes in its place whether or not they are at the top, without moving the page.
+goes in its place whether or not they are at the top, without moving the page,
+or under the posts they have yet to scroll up to, where they see it.
 For five minutes it is also put back on a timeline loaded without it, unless it
 was deleted. An account that leaves its own posts out of its home timeline
 (`display_own_posts`) does not get them this way either.

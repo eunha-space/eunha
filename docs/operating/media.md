@@ -128,8 +128,9 @@ with how many more there are. Pressing it opens the viewer, which also plays a
 video. In a post drawn whole, audio keeps its player, and a file of an unknown
 kind its link.
 
-A post that streamed in waits behind **Show new posts**, which appears once the
-avatars it shows have loaded, or after three seconds without them. While the
+A post that streamed in is counted by **Show new posts**, which appears once the
+avatars it shows have loaded, or after three seconds without them, and goes in
+above what is on screen once its own pictures have, or as long after. While the
 button is up, the avatars, custom emoji and media of the first posts behind it
 load, about a windowful, at most every two seconds and only while the page is
 visible. Pressing it puts the posts in at once if those are here, and otherwise

@@ -6,6 +6,8 @@ import { getHomeTimeline, getPublicTimeline } from '../api.ts'
 import { useInfiniteFeed } from '../hooks/use-infinite-feed.ts'
 import { useStatusStreaming } from '../hooks/use-status-streaming.ts'
 import { gatherThreads, withoutMessages, type TimelineRow } from '../lib/statuses.ts'
+import { idsOf, rowsOf, viewOf } from '../lib/timeline-view.ts'
+import { runsOf, type UnreadPosts } from '../lib/unread-posts.ts'
 import { useOwnPosts, withOwnPosts } from '../lib/own-posts.ts'
 import { fetchAbove, postsAbove, rowLead, withoutRepeats } from '../lib/posts-above.ts'
 import { EmptyNote, FeedError } from '@/components/page-notes.tsx'
@@ -40,15 +42,25 @@ const EMPTY: Record<TimelineKind, string> = {
   get public() { return t({ id: 'eunha.status_feed.nothing_here_yet', defaultMessage: 'Nothing here yet.' }) },
 }
 
-// Where the reader is in a timeline, to be put back there once a post has gone
-// in above. Only for Safari: other browsers keep the page still themselves
-// (scroll anchoring). `null` at the top, where the post is to be seen.
-function placeIn(list: HTMLElement | null) {
-  if (!list || CSS.supports('overflow-anchor', 'auto')) return null
+// Where the reader is in a timeline, to be put back there once a post of their
+// own has gone in above. Only for Safari: other browsers keep the page still
+// themselves (scroll anchoring). `null` at the top, where the post is to be
+// seen. It is to be seen as well at the first post they have got to, with
+// nothing but `unread` further up, as it goes in under those: it is then
+// `inPlace` of the row.
+function placeIn(list: HTMLElement | null, unread: UnreadPosts) {
+  if (!list) return null
+  const ids = new Set(unread.get().map((s) => s.id))
+  const first = ids.size ? [...rowsOf(list)].find((row) => !idsOf(row).some((id) => ids.has(id))) : undefined
+  if (first) {
+    const y = first.getBoundingClientRect().top
+    if (Math.abs(y - viewOf(list).top) <= 40) return { row: first, y, inPlace: true }
+  }
+  if (CSS.supports('overflow-anchor', 'auto')) return null
   const edge = scrollerOf(list)?.getBoundingClientRect().top ?? 0
   if (list.getBoundingClientRect().top - edge >= -40) return null
-  const row = [...list.children].find((child) => child.getBoundingClientRect().bottom > edge)
-  return row ? { row, y: row.getBoundingClientRect().top } : null
+  const row = [...rowsOf(list)].find((row) => row.getBoundingClientRect().bottom > edge)
+  return row ? { row, y: row.getBoundingClientRect().top, inPlace: false } : null
 }
 
 /**
@@ -129,26 +141,29 @@ export function StatusFeed({
     prepare,
   })
 
+  const { unread } = fresh
+
   // What the reader has just posted goes in as soon as it is made, wherever
   // they are in the timeline: it is what they will look for. Before the
   // browser paints, and after each load, which may be older than the post.
   const own = useOwnPosts(kind, token)
   const { items, mutate } = feed
   // Put back first, as the post goes in only with the next render.
-  const place = useRef<{ row: Element; y: number } | null>(null)
+  const place = useRef<ReturnType<typeof placeIn>>(null)
   useLayoutEffect(() => {
     const was = place.current
     if (!was) return
     place.current = null
     if (!was.row.isConnected) return
-    const moved = was.row.getBoundingClientRect().top - was.y
+    const row = (was.inPlace && was.row.previousElementSibling) || was.row
+    const moved = row.getBoundingClientRect().top - was.y
     if (moved) (scrollerOf(was.row) ?? window).scrollBy({ top: moved, behavior: 'instant' })
   }, [items])
   useLayoutEffect(() => {
     if (!items || withOwnPosts(items, own) === items) return
-    place.current = placeIn(top.current)
+    place.current = placeIn(top.current, unread)
     mutate((now) => withOwnPosts(now, own))
-  }, [items, own, mutate])
+  }, [items, own, mutate, unread])
 
   // Messages are kept out of the home timeline; the public ones never carry
   // them, so the filter is harmless there and applied uniformly.
@@ -162,24 +177,28 @@ export function StatusFeed({
   const arrived = useArrivedIds(ids, top, fresh.gliding, () =>
     peeking || (broughtIn !== null && performance.now() - broughtIn < LANDING))
   const settle = useTurnedOn(statuses !== null) > 0
-  const rows = useMemo<TimelineRow[] | null>(
+  // Those that went in above the reader leave the rows under them as they are
+  // (`groupOf`).
+  const runs = useMemo<TimelineRow[][] | null>(
     () =>
       statuses &&
-      (kind === 'home'
-        ? gatherThreads(statuses)
-        : statuses.map((status) => ({ kind: 'status' as const, status }))),
+      runsOf(statuses).map((run) =>
+        kind === 'home' ? gatherThreads(run) : run.map((status) => ({ kind: 'status' as const, status }))),
     [kind, statuses],
   )
   // Home shows a reply under the conversation's first post and the post it
   // answers, as X does; the other timelines show posts alone.
-  const above = useMemo(() => postsAbove(kind === 'home' && rows ? rows : []), [kind, rows])
+  const above = useMemo(() => postsAbove(kind === 'home' && runs ? runs.flat() : []), [kind, runs])
   const { groupBoosts } = useReadingPreferences()
   // The server's timeline ads, between the posts where its staff set them to go.
   const wide = useRightSidebar()
   const besideSidebar = sidebar ?? wide
   const ads = useTimelineAds(kind, token, besideSidebar, top)
   const newcomers = useNewHere(kind === 'local' && newHere && !after ? token : null, top, SUGGESTIONS_AFTER - 1)
-  const drawn = useMemo(() => rows && withoutRepeats(rows, above, groupBoosts), [rows, above, groupBoosts])
+  const drawn = useMemo(
+    () => runs?.map((rows) => withoutRepeats(rows, above, groupBoosts)),
+    [runs, above, groupBoosts],
+  )
   // The feed's own copy of a post is the one streamed edits reach, so it is
   // drawn above a reply too, now that its own row may be left out.
   const held = useMemo(() => new Map(statuses?.map((s) => [s.id, s])), [statuses])
@@ -210,26 +229,43 @@ export function StatusFeed({
     />
   )
 
-  const drawRow = (row: NonNullable<typeof drawn>[number]) => {
+  const drawRow = (row: TimelineRow) => {
     const posts = row.kind === 'thread' ? row.posts : [row.status]
     const lead = rowLead(row)
     const before = lead && above.get(lead.id)
     const chain = before ? [...before.posts.map((p) => held.get(p.id) ?? p), ...posts] : posts
     const skipped = before?.skipped.length ?? 0
+    const ids = posts.map((p) => p.id).join(' ')
     const key = row.kind === 'thread' ? `thread-${posts[0].id}` : posts[0].id
     const className = posts.some((p) => arrived.has(p.id)) ? 'motion-arrive' : undefined
     if (chain.length === 1) {
       return (
-        <div key={key} data-row className={className}>
+        <div key={key} data-row={ids} className={className}>
           {card(chain[0])}
         </div>
       )
     }
     return (
-      <div key={key} data-row className={className}>
+      <div key={key} data-row={ids} className={className}>
         <ThreadPosts posts={chain} skipped={skipped} card={card} />
       </div>
     )
+  }
+
+  const drawAmong = (row: TimelineRow, i: number, { length }: TimelineRow[]) => {
+    const out = [drawRow(row)]
+    if (kind === 'home' && token && i === Math.min(SUGGESTIONS_AFTER, length) - 1) {
+      out.push(<HomeSuggestions key="suggestions" token={token} />)
+    }
+    if (newcomers && token && i === Math.min(newcomers.after, length - 1)) {
+      out.push(<NewHere key="new-here" token={token} newcomers={newcomers} />)
+    }
+    const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
+    const placed = slot != null ? ads?.queue[slot] : undefined
+    // A sidebar ad that stood in here is the sidebar's once there is one.
+    const elsewhere = besideSidebar && placed?.ad.placement === 'sidebar'
+    if (placed && !elsewhere) out.push(<AdSlot key={`ad-${slot}-${placed.ad.id}`} placement="timeline" placed={placed} token={token} />)
+    return out
   }
 
   return (
@@ -244,22 +280,10 @@ export function StatusFeed({
       )}
       {!!statuses?.length && (
         <TimelineStack ref={top} className={settle ? 'motion-settle' : undefined}>
-          {drawn!.flatMap((row, i) => {
-            const post = drawRow(row)
-            const out = [post]
-            if (kind === 'home' && token && i === Math.min(SUGGESTIONS_AFTER, drawn!.length) - 1) {
-              out.push(<HomeSuggestions key="suggestions" token={token} />)
-            }
-            if (newcomers && token && i === Math.min(newcomers.after, drawn!.length - 1)) {
-              out.push(<NewHere key="new-here" token={token} newcomers={newcomers} />)
-            }
-            const slot = ads && adSlotAfter(i, ads.firstAfter, ads.every)
-            const placed = slot != null ? ads?.queue[slot] : undefined
-            // A sidebar ad that stood in here is the sidebar's once there is one.
-            const elsewhere = besideSidebar && placed?.ad.placement === 'sidebar'
-            if (placed && !elsewhere) out.push(<AdSlot key={`ad-${slot}-${placed.ad.id}`} placement="timeline" placed={placed} token={token} />)
-            return out
-          })}
+          {/* What is between the posts is among those the pages held, to stay
+              there as others go in above. */}
+          {drawn!.slice(0, -1).flat().map(drawRow)}
+          {drawn!.at(-1)?.flatMap(drawAmong)}
         </TimelineStack>
       )}
       {/* All of a page may be above already, with more to come after it. */}

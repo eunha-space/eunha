@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 import type { mastodon } from '../masto.ts'
 import { fetchAbove } from './posts-above.ts'
+import { isUnread } from './unread-posts.ts'
 
 // What the reader has just posted from here. A timeline draws it as soon as
 // the server has taken it, as Mastodon's web client does (`submitCompose`'s
@@ -78,13 +79,14 @@ export function useOwnPosts(kind: 'home' | 'local' | 'public', token: string | n
   )
 }
 
-/** `items`, a timeline's posts, with those of `own` it lacks in their place. */
+/** `items`, a timeline's posts, with those of `own` it lacks in their place, or
+ *  under those the reader has yet to scroll up to. */
 export function withOwnPosts(items: mastodon.v1.Status[], own: mastodon.v1.Status[]): mastodon.v1.Status[] {
   const known = new Set(items.map((s) => s.id))
   let next = items
   for (const status of own) {
     if (known.has(status.id)) continue
-    const at = next.findIndex((other) => BigInt(other.id) < BigInt(status.id))
+    const at = next.findIndex((other) => !isUnread(other) && BigInt(other.id) < BigInt(status.id))
     // Older than all it holds, it is on the next page, unless there is none.
     if (at < 0 && items.length) continue
     next = at < 0 ? [...next, status] : [...next.slice(0, at), status, ...next.slice(at)]

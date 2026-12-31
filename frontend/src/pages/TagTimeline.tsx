@@ -104,13 +104,14 @@ export default function TagTimeline() {
         {!!statuses?.length && (
           <TimelineStack ref={top}>
             {statuses.map((s) => (
-              <StatusCard
-                key={s.id}
-                status={s.reblog ?? s}
-                token={token ?? ''}
-                filterContext="public"
-                boostedBy={s.reblog ? s.account : undefined}
-              />
+              <div key={s.id} data-row={s.id}>
+                <StatusCard
+                  status={s.reblog ?? s}
+                  token={token ?? ''}
+                  filterContext="public"
+                  boostedBy={s.reblog ? s.account : undefined}
+                />
+              </div>
             ))}
           </TimelineStack>
         )}

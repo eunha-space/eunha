@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { streaming } from './streaming.ts'
 
-// What comes in while a timeline is open: posts that arrive wait behind a
-// button, wherever the reader is, until they press it or scroll up to the top,
-// and posts sent while the connection was down are fetched once it is back.
+// What comes in while a timeline is open: posts that arrive go in above what is
+// on screen, wherever the reader is, for them to scroll up to or to be taken to
+// by a button, and posts sent while the connection was down are fetched once it
+// is back.
 const account = (id: string, name: string) => ({
   id, username: name, acct: name, display_name: name, note: '',
   url: `https://example.invalid/@${name}`, uri: `https://example.invalid/users/${name}`,
@@ -44,6 +45,13 @@ async function serve(page: Page, posts: Post[]) {
 }
 const many = (from: number, count: number) => Array.from({ length: count }, (_, i) => post(from - i))
 const text = (page: Page, id: number) => page.getByText(`post ${id}.`, { exact: true })
+// Whether the reader sees it: the bars at the top cover what has gone up under
+// them.
+const inSight = (page: Page, id: number) => text(page, id).last().evaluate((el) => {
+  const { left, top, width, height } = el.getBoundingClientRect()
+  const at = document.elementFromPoint(left + width / 2, top + height / 2)
+  return !!at && el.contains(at)
+})
 const button = (page: Page) => page.getByRole('button', { name: /^Show .*new posts?$/ })
 async function scrollDown(page: Page) {
   await page.mouse.move(600, 400)
@@ -51,12 +59,14 @@ async function scrollDown(page: Page) {
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400)
 }
 
-test('posts arriving at the top wait behind a button too', async ({ page }) => {
+test('posts arriving at the top go in above it, behind a button', async ({ page }) => {
   const server = await serve(page, many(120, 20))
   server.send('update', post(121))
   await expect(button(page)).toHaveText(/Show 1 new post$/)
   await expect(button(page)).toBeInViewport({ ratio: 1 })
-  await expect(text(page, 121)).toHaveCount(0)
+  await expect(text(page, 121)).toHaveCount(1)
+  expect(await inSight(page, 121)).toBe(false)
+  await expect(text(page, 120)).toBeInViewport()
   await button(page).click()
   await expect(text(page, 121)).toBeInViewport()
   await expect(button(page)).toHaveCount(0)
@@ -97,7 +107,8 @@ test('posts arriving further down wait behind a button', async ({ page }) => {
   server.send('update', post(123))
   await expect(button(page)).toHaveText(/Show 3 new posts$/)
   await expect(button(page).locator('[data-slot="avatar"]')).toHaveCount(2)
-  await expect(text(page, 123)).toHaveCount(0)
+  await expect(text(page, 123)).toHaveCount(1)
+  expect(await inSight(page, 123)).toBe(false)
   expect((await seen.boundingBox())!.y).toBe(before)
   // One taken back before it was seen is not counted.
   server.send('delete', '122')
@@ -156,42 +167,109 @@ test('the button jumps straight to the top for less motion', async ({ page }) =>
   await scrollDown(page)
   server.send('update', post(121))
   await expect(button(page)).toBeVisible()
+  await expect(text(page, 121)).toHaveCount(1)
   const stops = await watchScroll(page)
   await button(page).click()
   await expect(text(page, 121)).toBeInViewport()
   expect((await stops()).filter((y) => y > 0)).toEqual([])
 })
 
-test('scrolling back to the top shows the posts that waited', async ({ page }) => {
+test('scrolling up runs into the posts that came', async ({ page }) => {
   const server = await serve(page, many(120, 20))
   await scrollDown(page)
   server.send('update', post(121))
   server.send('update', post(122))
   await expect(button(page)).toHaveText(/Show 2 new posts$/)
-  // Not before the top.
+  await expect(text(page, 122)).toHaveCount(1)
   await page.mouse.wheel(0, -200)
-  await page.waitForTimeout(300)
-  await expect(text(page, 122)).toHaveCount(0)
+  await expect(button(page)).toHaveText(/Show 2 new posts$/)
   await page.mouse.wheel(0, -3000)
   await expect(text(page, 122)).toBeInViewport()
   await expect(text(page, 121)).toHaveCount(1)
   await expect(button(page)).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
-  // One that comes once the reader is there waits, as nothing asked for it.
+  // One that comes once the reader is there leaves them where they are, with
+  // it to scroll up to.
   server.send('update', post(123))
   await expect(button(page)).toHaveText(/Show 1 new post$/)
-  await page.waitForTimeout(300)
-  await expect(text(page, 123)).toHaveCount(0)
+  await expect(text(page, 123)).toHaveCount(1)
+  expect(await inSight(page, 123)).toBe(false)
+  await expect(text(page, 122)).toBeInViewport()
+  await page.mouse.wheel(0, -3000)
+  await expect(text(page, 123)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
 })
 
-test('scrolling up at the top shows the posts that waited', async ({ page }) => {
+test('the button counts fewer as the reader scrolls up past them', async ({ page }) => {
   const server = await serve(page, many(120, 20))
-  server.send('update', post(121))
+  for (let id = 121; id <= 150; id++) server.send('update', post(id))
+  await expect(button(page)).toHaveText(/Show 30 new posts$/)
+  await expect(text(page, 150)).toHaveCount(1, { timeout: 15_000 })
+  await page.mouse.move(600, 400)
+  await page.mouse.wheel(0, -900)
+  await expect(button(page)).toHaveText(/Show (1\d|2\d) new posts$/)
+  // The newest first, whole and in order, once at the top.
+  await page.mouse.wheel(0, -9000)
+  await expect(button(page)).toHaveCount(0)
+  expect(await page.locator('[data-post]').evaluateAll((all) => all.slice(0, 32).map((el) => Number(/post (\d+)\./.exec(el.textContent!)![1]))))
+    .toEqual(Array.from({ length: 32 }, (_, i) => 150 - i))
+})
+
+test('no more go in than the reader is near, however many come', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  for (let id = 121; id <= 200; id++) server.send('update', post(id))
+  await expect(button(page)).toHaveText(/Show 80 new posts$/)
+  await expect(text(page, 160)).toHaveCount(1, { timeout: 15_000 })
+  await page.waitForTimeout(500)
+  await expect(text(page, 190)).toHaveCount(0)
+  await expect(text(page, 120)).toBeInViewport()
+  // The rest are there as they get to those.
+  await page.mouse.move(600, 400)
+  for (let i = 0; i < 12 && (await button(page).count()); i++) {
+    await page.mouse.wheel(0, -9000)
+    await page.waitForTimeout(1500)
+  }
+  await expect(text(page, 200)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('what the reader is looking at stays as a reply to it comes', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  const reply = { ...post(121), in_reply_to_id: '120', in_reply_to_account_id: '2' }
+  await page.route((url) => url.pathname === '/api/v1/statuses', (r) =>
+    r.fulfill({ json: [{ ...reply, above: { posts: [post(120)], skipped: [] } }] }))
+  const seen = text(page, 120).last()
+  const before = (await seen.boundingBox())!.y
+  server.send('update', reply)
+  await expect(text(page, 121)).toHaveCount(1)
+  // In its own place, and over the reply further up.
+  await expect(text(page, 120)).toHaveCount(2)
+  await expect(seen).toBeInViewport()
+  expect(Math.abs((await seen.boundingBox())!.y - before)).toBeLessThan(2)
+  await button(page).click()
+  await expect(text(page, 121)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('posts wait under a page’s title until asked for', async ({ page }) => {
+  await page.route('**/api/v1/timelines/tag/**', (r) => r.fulfill({ json: many(120, 20) }))
+  await serve(page, many(120, 20))
+  const streams = await streaming(page)
+  await page.goto('/tags/cats')
+  await expect(text(page, 120)).toBeVisible()
+  await streams.ready('hashtag')
+  const title = page.getByRole('heading', { name: '#cats' })
+  streams.send('hashtag', 'update', post(121), ['hashtag', 'cats'])
   await expect(button(page)).toHaveText(/Show 1 new post$/)
+  await page.waitForTimeout(500)
+  await expect(title).toBeInViewport()
+  await expect(text(page, 121)).toHaveCount(0)
+  // Scrolling up at the top is asking.
   const box = (await text(page, 119).boundingBox())!
   await page.mouse.move(box.x + 5, box.y + 5)
   await page.mouse.wheel(0, -100)
   await expect(text(page, 121)).toBeInViewport()
+  await expect(title).toBeInViewport()
   await expect(button(page)).toHaveCount(0)
 })
 
@@ -252,6 +330,25 @@ test('a timeline gone back to fetches what came meanwhile', async ({ page }) => 
   await expect(button(page)).toHaveText(/Show 1 new post$/, { timeout: 10_000 })
 })
 
+test('posts not got to are still counted on a timeline gone back to', async ({ page }) => {
+  const posts = many(120, 20)
+  const server = await serve(page, posts)
+  await scrollDown(page)
+  posts.unshift(post(122), post(121))
+  server.send('update', post(121))
+  server.send('update', post(122))
+  await expect(button(page)).toHaveText(/Show 2 new posts$/)
+  await expect(text(page, 122)).toHaveCount(1)
+  await page.locator('aside').getByRole('link', { name: 'Saved' }).click()
+  await expect(page.locator('[data-post]')).toHaveCount(0)
+  await page.goBack()
+  await expect(button(page)).toHaveText(/Show 2 new posts$/)
+  await page.mouse.move(600, 400)
+  await page.mouse.wheel(0, -3000)
+  await expect(text(page, 122)).toBeInViewport()
+  await expect(button(page)).toHaveCount(0)
+})
+
 // The reader's own post, made in the composer, which the server answers with
 // `status`. The stream says nothing of it unless the test does.
 async function write(page: Page, status: Post) {
@@ -288,6 +385,16 @@ test('one’s own post goes in further up without a button or moving the page', 
   await expect(text(page, 121)).toHaveCount(1)
   await expect(button(page)).toHaveCount(0)
   await expect(inView).toBeInViewport()
+})
+
+test('one’s own post is seen under posts not got to', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  server.send('update', post(121))
+  await expect(text(page, 121)).toHaveCount(1)
+  await write(page, post(122, mine))
+  await expect(text(page, 122)).toBeInViewport()
+  expect(await inSight(page, 121)).toBe(false)
+  await expect(button(page)).toHaveText(/Show 1 new post$/)
 })
 
 test('one’s own post is on a timeline loaded before the server had it there', async ({ page }) => {
@@ -398,7 +505,7 @@ test('a post asked for is drawn with its avatar and emoji', async ({ page }) => 
   // The one after it has nothing to wait for but its turn.
   server.send('update', post(122))
   await expect(button(page)).toHaveText(/Show 2 new posts$/)
-  // It loads before it is asked for, and does not go in by itself.
+  // It loads before it is asked for, and does not go in without.
   await expect.poll(() => asked).toContain('/media/blob.png')
   await expect(text(page, 121)).toHaveCount(0)
   await expect(text(page, 122)).toHaveCount(0)
@@ -456,8 +563,10 @@ test('posts held back load their pictures before they are asked for', async ({ p
   await expect(button(page)).toHaveText(/Show 1 new post$/)
   await expect.poll(() => asked).toContain('/media/blob.png')
   // The page stays where it is until they are asked for.
-  answer()
   await expect(text(page, 121)).toHaveCount(0)
+  answer()
+  await expect(text(page, 121)).toHaveCount(1)
+  expect(await inSight(page, 121)).toBe(false)
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(400)
   await button(page).click()
   await expect(text(page, 121)).toBeInViewport()

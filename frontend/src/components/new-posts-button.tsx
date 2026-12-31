@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
 
@@ -28,12 +28,14 @@ function Waiting() {
  * and no one for a boost. Goes before the timeline, in what scrolls with it.
  * It comes down from above the window as it appears, with their avatars loaded
  * (`useStatusStreaming`), and stays until the page has gone up to the posts,
- * which scrolling up to the top does as well as pressing it.
+ * by pressing it, or by scrolling, as which it counts fewer with each.
  */
 export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
   const overlay = useContext(FeedOverlayContext)
-  if ((!fresh.posts.length && !fresh.more) || overlay === null) return null
-  const authors = buttonAuthors(fresh.posts)
+  const unread = useSyncExternalStore(fresh.unread.subscribe, fresh.unread.get)
+  const posts = fresh.asked ? fresh.posts : [...fresh.posts, ...unread]
+  if ((!posts.length && !fresh.more) || overlay === null) return null
+  const authors = buttonAuthors(posts)
   const button = (
     // No height and no margin, so nothing moves as it comes and goes. Held
     // as far down from the top of the window, or from the timelines' tabs
@@ -59,7 +61,7 @@ export function NewPostsButton({ fresh }: { fresh: FreshPosts }) {
                 id: 'eunha.new_posts.show_count',
                 defaultMessage: 'Show {count, plural, one {# new post} other {# new posts}}',
               },
-              { count: fresh.posts.length },
+              { count: posts.length },
             )}
       </Button>
     </div>
