@@ -177,12 +177,23 @@ uses Eunha's own endpoints, which gather them by whom they are with
 (`account_conversations.participant_account_ids`):
 
  -  `GET /api/eunha/v1/chats` lists the chats, newest first, each a
-    `Conversation` with the `id` of its newest one, unread if any of them is.
-    `account_ids[]` asks for the chat with exactly those people.
- -  `GET /api/eunha/v1/chat_messages` is the messages of the chat with exactly
+    `Conversation` with the `id` of its newest one, unread if any of them is,
+    and with `account_ids`, whom it is with. `account_ids[]` asks for the chat
+    with exactly those people.
+ -  `GET /api/eunha/v1/chats/messages` is the messages of the chat with exactly
     `account_ids[]`, newest first.
- -  `POST /api/eunha/v1/chats/:id/read` and `DELETE /api/eunha/v1/chats/:id`
-    read, or take off the list, every conversation of the chat.
+ -  `POST /api/eunha/v1/chats/read` and `DELETE /api/eunha/v1/chats` read, or
+    take off the list, every conversation of the chat with exactly
+    `account_ids[]`, and answer 404 when there is none.
+
+Whom a chat is with is what names it, as its `id` is another once a new thread
+starts. `account_ids` is everyone in it but the member, or the member alone for
+their notes to themself. An account since removed is still in it, while
+`accounts` leaves it out, so a client goes by `account_ids`. Asking for
+messages, reading or removing without any `account_ids[]` is refused with a
+422, rather than taken to be the notes. The `conversation` event of the
+[streaming API](./streaming.md) has `account_ids` too, and
+`GET /api/v1/conversations` does not.
 
 Different people make a different chat, always. Nobody can be added to one: the
 button in a chat's header opens **Create group** with its people chosen, for the

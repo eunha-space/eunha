@@ -43,7 +43,7 @@ async function start(page: Page, path: string) {
     }
     if (pathname === CHATS) {
       return route.fulfill({
-        json: [{ id: '6', unread: true, accounts: [person('2', 'bob')], last_status: post('32', 'direct') }],
+        json: [{ id: '6', unread: true, accounts: [person('2', 'bob')], account_ids: [person('2'.id, 'bob').id], last_status: post('32', 'direct') }],
       })
     }
     if (pathname === TRENDS) return route.fulfill({ json: ['41', '42', '43', '44', '45'].map((id) => post(id)) })

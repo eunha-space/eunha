@@ -291,11 +291,10 @@ async fn test_notifications_read_position() {
         .json()
         .await
         .unwrap();
-    let read = format!(
-        "/api/eunha/v1/chats/{}/read",
-        list[0]["id"].as_str().unwrap()
-    );
-    ctx.api.post_form(&read, Some(&ctx.bob_token), &[]).await;
+    let with = [("account_ids[]", list[0]["account_ids"][0].as_str().unwrap())];
+    ctx.api
+        .post_form("/api/eunha/v1/chats/read", Some(&ctx.bob_token), &with)
+        .await;
     assert_eq!(chats().await, 0);
     // The marker went on to those messages' notifications.
     let latest = position(ctx.api.get(PATH, Some(&reader)).await).await;

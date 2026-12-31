@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { CONVERSATIONS_CHANGED } from '../api.ts'
+import { CONVERSATIONS_CHANGED, type ChatChange } from '../api.ts'
 import { getToken } from '../auth.ts'
 import type { mastodon } from '../masto.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
@@ -20,7 +20,7 @@ export function MessagesStream() {
 
   // The open chat marks what it shows as read, and the badge asks again after
   // that: asking before would flash it for a message already being read.
-  const tell = useCallback((conversation: mastodon.v1.Conversation | null) => {
+  const tell = useCallback((conversation: ChatChange | null) => {
     if (chatChanged(conversation)) window.dispatchEvent(new Event(CONVERSATIONS_CHANGED))
   }, [])
   const onEvent = useCallback((event: mastodon.streaming.Event) => {
@@ -28,7 +28,8 @@ export function MessagesStream() {
     const { lastStatus, accounts } = event.payload
     // Its notification may be what is pressed next.
     if (lastStatus) knowMessage(lastStatus, accounts)
-    tell(event.payload)
+    // Eunha adds whom the chat is with to Mastodon's conversation.
+    tell(event.payload as ChatChange)
   }, [tell])
   const onOpen = useCallback((again: boolean) => {
     if (again) tell(null)

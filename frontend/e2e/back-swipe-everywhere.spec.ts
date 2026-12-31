@@ -263,10 +263,10 @@ test.describe('a finger going aslant', () => {
       const message = { ...post(90, 'the newest'), visibility: 'direct', mentions: [{ id: '1', username: 'alice', acct: 'alice', url: '' }] }
       await page.route('**/followers?**', (r) => r.fulfill({ json: people }))
       await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: people.map((who) => ({
-        id: who.id, unread: false, accounts: [who], last_status: message })) }))
+        id: who.id, unread: false, accounts: [who], account_ids: [who.id], last_status: message })) }))
       // The post is a chat's.
       await page.route('**/api/v1/statuses/90', (r) => r.fulfill({ json: message }))
-      await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: Array.from({ length: 40 }, (_, i) => ({
+      await page.route('**/api/eunha/v1/chats/messages**', (r) => r.fulfill({ json: Array.from({ length: 40 }, (_, i) => ({
         ...message, id: String(90 - i), content: `<p>message ${i}</p>` })) }))
       const drawer = path === '/messages'
       const moves = (drawer ? drawerMoves : pageMoves)(page)

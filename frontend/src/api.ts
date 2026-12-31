@@ -944,14 +944,22 @@ async function cursorPage<T>(
   return { items: camelize(await res.json()) as T[], next: next?.[1] ?? null }
 }
 
+/**
+ * A chat as it is told of when it changes: a conversation, and whom the chat is
+ * with, which is what tells one from another. That is everyone but the reader,
+ * or the reader alone for their notes to themself. `accounts` leaves out one
+ * whose account has been removed since.
+ */
+export type ChatChange = mastodon.v1.Conversation & { accountIds: string[] }
+
 /** A chat in the list, with the name its people gave it, if it is a group's. */
-export type Chat = mastodon.v1.Conversation & { name: string | null }
+export type Chat = ChatChange & { name: string | null }
 
 /**
  * The reader's chats, newest first, a page at a time. A chat is every direct
  * message between the same people, whichever threads they are in:
  * `/api/eunha/v1/chats`, where Mastodon's conversations are one for each
- * thread. Its `id` is that of its newest conversation.
+ * thread.
  */
 export async function* getChats(token: string): AsyncGenerator<Chat[]> {
   let maxId: string | null = null
@@ -1005,7 +1013,7 @@ export const setChatName = (token: string, accountIds: string[], name: string) =
  * reader, newest first; `next` is the `maxId` of the page before, if any.
  */
 export function getChatMessages(token: string, accountIds: string[], maxId?: string) {
-  return cursorPage<mastodon.v1.Status>('/api/eunha/v1/chat_messages', token, { accountIds, maxId })
+  return cursorPage<mastodon.v1.Status>('/api/eunha/v1/chats/messages', token, { accountIds, maxId })
 }
 
 /** Fired when a chat is read, so the Messages badge asks again. */
@@ -1021,8 +1029,9 @@ export async function getUnreadChatCount(token: string): Promise<number> {
   return count
 }
 
-async function changeChat(token: string, path: string, method: string) {
-  const res = await fetch(`${window.location.origin}/api/eunha/v1/chats/${path}`, {
+async function changeChat(token: string, accountIds: string[], path: string, method: string) {
+  const params = new URLSearchParams(accountIds.map((id) => ['account_ids[]', id]))
+  const res = await fetch(`${window.location.origin}/api/eunha/v1/chats${path}?${params}`, {
     method,
     headers: { Authorization: `Bearer ${token}` },
   })
@@ -1030,10 +1039,13 @@ async function changeChat(token: string, path: string, method: string) {
   window.dispatchEvent(new Event(CONVERSATIONS_CHANGED))
 }
 
-export const markChatRead = (token: string, id: string) => changeChat(token, `${id}/read`, 'POST')
+/** Marks the chat with `accountIds` read. */
+export const markChatRead = (token: string, accountIds: string[]) =>
+  changeChat(token, accountIds, '/read', 'POST')
 
-/** Takes a chat off the reader's list. Its messages are not deleted. */
-export const deleteChat = (token: string, id: string) => changeChat(token, id, 'DELETE')
+/** Takes the chat with `accountIds` off the reader's list. Its messages are not deleted. */
+export const deleteChat = (token: string, accountIds: string[]) =>
+  changeChat(token, accountIds, '', 'DELETE')
 
 export async function getNotifications(
   token: string,

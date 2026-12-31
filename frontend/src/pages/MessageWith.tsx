@@ -53,7 +53,7 @@ export default function MessageWith() {
         if (!active) return
         const last = chat?.lastStatus
         if (chat && last) {
-          if (chat.unread) markChatRead(token, chat.id).catch(() => {})
+          if (chat.unread) markChatRead(token, chat.accountIds).catch(() => {})
           knowMessage(last, chat.accounts)
           navigate(`/@${last.account.acct}/${last.id}`, { replace: true })
         } else {

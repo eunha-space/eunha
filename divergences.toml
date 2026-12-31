@@ -4767,12 +4767,14 @@ mastodon = """
 Every direct message that answers nothing starts a conversation, so the same \
 people have one for each thread, listed and opened apart."""
 eunha = """
-`GET /api/eunha/v1/chats` and `GET /api/eunha/v1/chat_messages` gather the \
+`GET /api/eunha/v1/chats` and `GET /api/eunha/v1/chats/messages` gather the \
 conversations with the same people, `GET /api/eunha/v1/chats/unread_count` counts \
-the unread ones, and the web client shows them as one chat, \
+the unread ones, `POST /api/eunha/v1/chats/read` and `DELETE /api/eunha/v1/chats` \
+read and remove them, and the web client shows them as one chat, \
 which a new message to those people goes on with. With anybody more it is \
-another chat, started by a message that answers nothing. `GET /api/v1/conversations` \
-is Mastodon's, for other apps."""
+another chat, started by a message that answers nothing. A chat is named by the \
+`account_ids` of those in it, which the streamed `conversation` has as well. \
+`GET /api/v1/conversations` is Mastodon's, for other apps."""
 why = """
 Writing to somebody again is going on with a chat, not starting another, and \
 an app that starts a thread with each message should not split it."""

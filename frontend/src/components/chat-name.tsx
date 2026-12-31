@@ -8,6 +8,7 @@ import { XButton } from '@/components/ui/x-button.tsx'
 import { Checkbox } from '@/components/ui/checkbox.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
+import { chatKey } from '@/components/message-bubble.tsx'
 import { chatNames } from '@/lib/open-chats.ts'
 import { errorMessage } from '@/lib/utils.ts'
 import { t } from '@/i18n.tsx'
@@ -54,7 +55,7 @@ export function useChatHeading(
   }, [group, token, changes])
   useChatChanges((conversation) => {
     if (!group) return
-    if (conversation && conversation.accounts.map((a) => a.id).sort().join(',') !== people) return
+    if (conversation && chatKey(conversation.accountIds) !== people) return
     setChanges((n) => n + 1)
   })
 

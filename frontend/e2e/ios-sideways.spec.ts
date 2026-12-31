@@ -78,10 +78,10 @@ async function signIn(page: Page, locale: string) {
     if (pathname.endsWith('/unread_count')) return json({ count: 1 })
     if (pathname.endsWith('/chats/name')) return json({ name: LONG.slice(0, 50), own: false })
     if (pathname.endsWith('/chats')) return json(searchParams.has('account_ids[]') ? [] : [
-      { id: '9', unread: true, accounts: [bob], last_status: chat[0] },
-      { id: '8', unread: false, accounts: [bob, carol], last_status: last, name: LONG.slice(0, 50) },
+      { id: '9', unread: true, accounts: [bob], account_ids: [bob.id], last_status: chat[0] },
+      { id: '8', unread: false, accounts: [bob, carol], account_ids: [bob.id, carol.id], last_status: last, name: LONG.slice(0, 50) },
     ])
-    if (pathname.endsWith('/chat_messages')) return json([...chat].reverse())
+    if (pathname.endsWith('/chats/messages')) return json([...chat].reverse())
     if (pathname.endsWith('/context')) return json({ ancestors: [], descendants: [] })
     if (/\/statuses\/\d+$/.test(pathname)) return json(last)
     if (pathname.endsWith('/following')) return json([bob, carol])

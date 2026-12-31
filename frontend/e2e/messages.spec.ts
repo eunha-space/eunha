@@ -114,8 +114,8 @@ test('the messages page lists chats and marks the unread ones', async ({
   await page.route('**/api/eunha/v1/chats**', (r) =>
     r.fulfill({
       json: [
-        { id: '9', unread: true, accounts: [bob], last_status: status('2', 'are you there', 'direct') },
-        { id: '8', unread: false, accounts: [account('4', 'carol', 'Carol')], last_status: status('1', 'older thread', 'direct') },
+        { id: '9', unread: true, accounts: [bob], account_ids: [bob.id], last_status: status('2', 'are you there', 'direct') },
+        { id: '8', unread: false, accounts: [account('4', 'carol', 'Carol')], account_ids: ['4'], last_status: status('1', 'older thread', 'direct') },
       ],
     }),
   )
@@ -591,7 +591,7 @@ test('the list calls a group by its name', async ({ page }) => {
   const carol = account('4', 'carol', 'Carol')
   const last = { ...status('2', 'see you', 'direct'), mentions: [mention(me), mention(carol)] }
   await page.route('**/api/eunha/v1/chats?**', (r) =>
-    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob, carol], last_status: last, name: 'Hikers' }] }))
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob, carol], account_ids: [bob.id, carol.id], last_status: last, name: 'Hikers' }] }))
   await page.goto('/messages')
   await expect(page.getByRole('link', { name: /Hikers/ })).toBeVisible()
 })
@@ -605,7 +605,7 @@ test('a group already written in is renamed for everyone, or for the reader alon
   await page.route('**/api/v1/statuses/2/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: last }))
   await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [last] }))
+  await page.route('**/api/eunha/v1/chats/messages**', (r) => r.fulfill({ json: [last] }))
   let given = { name: 'Hikers', own: false }
   await page.route('**/api/eunha/v1/chats/name**', (r) => {
     if (r.request().method() === 'PUT') given = { name: r.request().postDataJSON().name, own: true }
@@ -700,16 +700,16 @@ test('a chat opened from the list goes through nothing else', async ({ page }) =
   }))
   let unread = true
   await page.route('**/api/eunha/v1/chats?**', (r) =>
-    r.fulfill({ json: [{ id: '7', unread, accounts: [bob], last_status: chat[29] }] }),
+    r.fulfill({ json: [{ id: '7', unread, accounts: [bob], account_ids: [bob.id], last_status: chat[29] }] }),
   )
-  await page.route('**/api/eunha/v1/chats/7/read', (r) => {
+  await page.route('**/api/eunha/v1/chats/read?**', (r) => {
     unread = false
     return r.fulfill({ json: {} })
   })
   // The server answers about the chat only once told to.
   let answer = () => {}
   let told = new Promise<void>((resolve) => { answer = resolve })
-  await page.route('**/api/eunha/v1/chat_messages**', async (r) => {
+  await page.route('**/api/eunha/v1/chats/messages**', async (r) => {
     await told
     await r.fulfill({ json: [...chat].reverse() })
   })
@@ -880,7 +880,7 @@ test('a picture sent alone shows no handle', async ({ page }) => {
   await page.route('**/api/v1/statuses/3/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.route('**/api/v1/statuses/3', (r) => r.fulfill({ json: alone }))
   await page.route('**/api/eunha/v1/chats**', (r) =>
-    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], last_status: alone }] }),
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], account_ids: [bob.id], last_status: alone }] }),
   )
 
   await page.goto('/@alice/3')
@@ -902,7 +902,7 @@ test('a message of only media is listed by what it is', async ({ page }) => {
   const chat = (id: string, media: object[]) => {
     const who = account(id, `p${id}`, `Person ${id}`)
     return {
-      id, unread: false, accounts: [who],
+      id, unread: false, accounts: [who], account_ids: [who.id],
       last_status: { ...status(id, '', 'direct', who), content: '', media_attachments: media },
     }
   }
@@ -1091,7 +1091,7 @@ test('the conversation with an account opens as its thread', async ({ page }) =>
     const ids = new URL(r.request().url()).searchParams.getAll('account_ids[]')
     if (ids.length) asked.push(ids)
     return r.fulfill({
-      json: [{ id: '7', unread: false, accounts: [bob], last_status: { ...status('2', 'just us', 'direct'), mentions: [mention(me)] } }],
+      json: [{ id: '7', unread: false, accounts: [bob], account_ids: [bob.id], last_status: { ...status('2', 'just us', 'direct'), mentions: [mention(me)] } }],
     })
   })
   await page.route('**/api/v1/statuses/2/context', (r) =>
@@ -1155,15 +1155,15 @@ test('a new message goes on with the chat its people have', async ({ page }) => 
     in_reply_to_id: '4', mentions: [mention(bob)],
   }
   await page.route('**/api/eunha/v1/chats?**', (r) =>
-    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], last_status: chat[0] }] }),
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], account_ids: [bob.id], last_status: chat[0] }] }),
   )
-  await page.route('**/api/eunha/v1/chat_messages**', (r) => {
+  await page.route('**/api/eunha/v1/chats/messages**', (r) => {
     const params = new URL(r.request().url()).searchParams
     expect(params.getAll('account_ids[]').sort()).toEqual(['1', '3'])
     if (params.get('max_id') === '2') return r.fulfill({ json: [theirs('1', 'long ago')] })
     return r.fulfill({
       json: chat,
-      headers: { Link: '<http://localhost/api/eunha/v1/chat_messages?max_id=2>; rel="next"' },
+      headers: { Link: '<http://localhost/api/eunha/v1/chats/messages?max_id=2>; rel="next"' },
     })
   })
   let sent: Record<string, unknown> | undefined
@@ -1210,17 +1210,17 @@ test('an open chat shows messages as they arrive', async ({ page }) => {
   const chat = Array.from({ length: 30 }, (_, i) => say(i + 1))
   let unread = false
   let reads = 0
-  const row = () => ({ id: '7', unread, accounts: [bob], last_status: chat.at(-1) })
+  const row = () => ({ id: '7', unread, accounts: [bob], account_ids: [bob.id], last_status: chat.at(-1) })
   await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: [row()] }))
   await page.route('**/api/eunha/v1/chats/unread_count', (r) =>
     r.fulfill({ json: { count: unread ? 1 : 0 } }),
   )
-  await page.route('**/api/eunha/v1/chats/7/read', (r) => {
+  await page.route('**/api/eunha/v1/chats/read?**', (r) => {
     reads++
     unread = false
     return r.fulfill({ json: {} })
   })
-  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [...chat].reverse() }))
+  await page.route('**/api/eunha/v1/chats/messages**', (r) => r.fulfill({ json: [...chat].reverse() }))
   await page.route('**/api/v1/statuses/30/context', (r) =>
     r.fulfill({ json: { ancestors: [], descendants: [] } }),
   )
@@ -1279,7 +1279,7 @@ test('a message shows who reacted to it', async ({ page }) => {
     say('1', 'lunch?', [like, { name: '👍', account: carol }, { name: '❤️', account: me }]),
     say('2', 'or dinner'),
   ]
-  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [...chat].reverse() }))
+  await page.route('**/api/eunha/v1/chats/messages**', (r) => r.fulfill({ json: [...chat].reverse() }))
   await page.route('**/api/v1/statuses/2/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.route('**/api/v1/statuses/2', (r) => r.fulfill({ json: chat[1] }))
   const streams = await streaming(page)
@@ -1322,7 +1322,7 @@ test('a message is reacted to with any emoji', async ({ page }) => {
       : { favourited: true, favourites_count: 1, reacted_by: [{ name: reacted, account: me }] }),
   })
   await page.route('**/api/v1/custom_emojis', (r) => r.fulfill({ json: [] }))
-  await page.route('**/api/eunha/v1/chat_messages**', (r) => r.fulfill({ json: [message()] }))
+  await page.route('**/api/eunha/v1/chats/messages**', (r) => r.fulfill({ json: [message()] }))
   await page.route('**/api/v1/statuses/1/context', (r) => r.fulfill({ json: { ancestors: [], descendants: [] } }))
   await page.route('**/api/v1/statuses/1', (r) => r.fulfill({ json: message() }))
   await page.route('**/api/v1/statuses/1/unfavourite', (r) => {
@@ -1378,10 +1378,13 @@ test('a message is reacted to with any emoji', async ({ page }) => {
 test('deleting a chat asks first', async ({ page }) => {
   await signedIn(page)
   await page.route('**/api/eunha/v1/chats?**', (r) =>
-    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], last_status: status('1', 'from bob', 'direct') }] }),
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], account_ids: [bob.id], last_status: status('1', 'from bob', 'direct') }] }),
   )
   let deleted = 0
-  await page.route('**/api/eunha/v1/chats/7', (r) => {
+  await page.route('**/api/eunha/v1/chats?**', (r) => {
+    if (r.request().method() !== 'DELETE') return r.fallback()
+    // By whom it is with, not by the id of one of its conversations.
+    expect(new URL(r.request().url()).searchParams.getAll('account_ids[]')).toEqual(['3'])
     deleted++
     return r.fulfill({ json: {} })
   })
@@ -1403,8 +1406,8 @@ test('the Messages list moves a chat to the top when a message arrives', async (
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')
   let chats = [
-    { id: '8', unread: false, accounts: [carol], last_status: status('2', 'from carol', 'direct', carol) },
-    { id: '7', unread: false, accounts: [bob], last_status: status('1', 'from bob', 'direct') },
+    { id: '8', unread: false, accounts: [carol], account_ids: [carol.id], last_status: status('2', 'from carol', 'direct', carol) },
+    { id: '7', unread: false, accounts: [bob], account_ids: [bob.id], last_status: status('1', 'from bob', 'direct') },
   ]
   await page.route('**/api/eunha/v1/chats?**', (r) => r.fulfill({ json: chats }))
   const streams = await streaming(page)
@@ -1415,7 +1418,7 @@ test('the Messages list moves a chat to the top when a message arrives', async (
   await streams.ready('direct')
 
   // Bob starts a new thread, which is still his one chat.
-  const next = { id: '9', unread: true, accounts: [bob], last_status: status('3', 'from bob again', 'direct') }
+  const next = { id: '9', unread: true, accounts: [bob], account_ids: [bob.id], last_status: status('3', 'from bob again', 'direct') }
   chats = [next, chats[0]]
   streams.send('direct', 'conversation', next)
   await expect(page.getByText('from bob again')).toBeVisible()
@@ -1441,9 +1444,9 @@ test('a chat with more people is a new conversation', async ({ page }) => {
   await page.route('**/api/v1/accounts?**', (r) => r.fulfill({ json: [carol, bob] }))
   await page.route('**/api/eunha/v1/chats?**', (r) => {
     const ids = new URL(r.request().url()).searchParams.getAll('account_ids[]')
-    return r.fulfill({ json: ids.includes('5') ? [] : [{ id: '7', unread: false, accounts: [bob, carol], last_status: old }] })
+    return r.fulfill({ json: ids.includes('5') ? [] : [{ id: '7', unread: false, accounts: [bob, carol], account_ids: [bob.id, carol.id], last_status: old }] })
   })
-  await page.route('**/api/eunha/v1/chat_messages**', (r) => {
+  await page.route('**/api/eunha/v1/chats/messages**', (r) => {
     const ids = new URL(r.request().url()).searchParams.getAll('account_ids[]')
     return r.fulfill({ json: ids.includes('5') ? [posted] : [old] })
   })

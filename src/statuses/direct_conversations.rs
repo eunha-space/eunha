@@ -92,9 +92,21 @@ pub(crate) async fn try_add_status(
     Ok(())
 }
 
+/// Whom `viewer`'s chat with `participants` is with, as Eunha's chats name it
+/// (`crate::api::eunha::chats`): everyone else in it, whether or not their
+/// account is still here, or the viewer alone for their notes to themself.
+#[must_use]
+pub fn chat_account_ids(participants: &[i64], viewer: i64) -> Vec<String> {
+    if participants.is_empty() {
+        return vec![viewer.to_string()];
+    }
+    participants.iter().map(i64::to_string).collect()
+}
+
 /// `AccountConversation#push_to_streaming_api` (`after_commit`) and
 /// `PushConversationWorker`: the conversation as rendered for its account, to
-/// the account's `direct` stream, when somebody streams it.
+/// the account's `direct` stream, when somebody streams it. Eunha's adds the
+/// chat's `account_ids`.
 pub async fn push_to_streaming(state: &AppState, row_id: i64) {
     let Ok(Some(row)) = sqlx::query!(
         "SELECT account_id, unread, participant_account_ids, last_status_id FROM account_conversations WHERE id = $1",
@@ -109,6 +121,7 @@ pub async fn push_to_streaming(state: &AppState, row_id: i64) {
     if !state.streaming.is_subscribed(&channel).await {
         return;
     }
+    let account_ids = chat_account_ids(&row.participant_account_ids, row.account_id);
     let Ok(conversation) = build_conversation_response(
         state,
         row.account_id,
@@ -121,7 +134,8 @@ pub async fn push_to_streaming(state: &AppState, row_id: i64) {
     else {
         return;
     };
-    if let Ok(payload) = serde_json::to_value(&conversation) {
+    if let Ok(mut payload) = serde_json::to_value(&conversation) {
+        payload["account_ids"] = serde_json::json!(account_ids);
         state
             .streaming
             .publish(

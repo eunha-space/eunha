@@ -47,8 +47,8 @@ function ConversationRow({
   /** Moved aside, off its Delete button. */
   aside: boolean
   onAside: () => void
-  onRead: (id: string) => void
-  onRemoved: (id: string) => void
+  onRead: () => void
+  onRemoved: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const confirm = useConfirm()
@@ -70,8 +70,8 @@ function ConversationRow({
     }
     if (conversation.unread) {
       // At once, so that the list has it as read on coming back to it.
-      onRead(conversation.id)
-      markChatRead(token, conversation.id).catch(() => {})
+      onRead()
+      markChatRead(token, conversation.accountIds).catch(() => {})
     }
   }
 
@@ -87,8 +87,8 @@ function ConversationRow({
     if (!sure) return
     setBusy(true)
     try {
-      await deleteChat(token, conversation.id)
-      onRemoved(conversation.id)
+      await deleteChat(token, conversation.accountIds)
+      onRemoved()
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -208,7 +208,7 @@ export function NewMessageButton() {
 }
 
 // Whom a chat is with, which is what makes it the same chat.
-const peopleIn = (c: Chat) => c.accounts.map((a) => a.id).sort().join(',')
+const peopleIn = (c: Chat) => c.accountIds.join(',')
 
 // Messages from people the reader does not follow and has not written to are
 // held as requests, so the list says that they are there.
@@ -236,7 +236,7 @@ function MessageRequestsLink({ token }: { token: string }) {
 
 /** Fetches the newest chats before the page is opened. */
 export const preloadMessages = (token: string) =>
-  preloadList<mastodon.v1.Conversation>(() => getChats(token), [token], 'messages')
+  preloadList<Chat>(() => getChats(token), [token], 'messages')
 
 export function MessagesFeed() {
   const token = getToken()
@@ -248,10 +248,10 @@ export function MessagesFeed() {
   const conversations = feed.items
   // The chat moved aside, off its Delete button. A tap anywhere but on the
   // button puts it back and does nothing else, as does a scroll.
-  const [asideId, setAsideId] = useState<string | null>(null)
+  const [aside, setAside] = useState<string | null>(null)
   useEffect(() => {
-    if (!asideId) return
-    const close = () => setAsideId(null)
+    if (!aside) return
+    const close = () => setAside(null)
     const onClick = (event: MouseEvent) => {
       close()
       if (event.target instanceof Element && event.target.closest('[data-delete-chat]')) return
@@ -264,7 +264,7 @@ export function MessagesFeed() {
       document.removeEventListener('click', onClick, true)
       window.removeEventListener('scroll', close)
     }
-  }, [asideId])
+  }, [aside])
 
   // A message arrived, or a chat was read: the newest chats go in at the top,
   // each in place of what the list had of it. A burst is asked about once.
@@ -280,8 +280,7 @@ export function MessagesFeed() {
         .then(({ value }) => {
           const newest: Chat[] = value ?? []
           const people = new Set(newest.map(peopleIn))
-          const ids = new Set(newest.map((c) => c.id))
-          mutate((items) => [...newest, ...items.filter((c) => !people.has(peopleIn(c)) && !ids.has(c.id))])
+          mutate((items) => [...newest, ...items.filter((c) => !people.has(peopleIn(c)))])
         })
         .catch(() => {})
     }, 200)
@@ -305,17 +304,17 @@ export function MessagesFeed() {
         )}
         {conversations?.map((c) => (
           <ConversationRow
-            key={c.id}
+            key={peopleIn(c)}
             conversation={c}
             token={token}
-            aside={asideId === c.id}
-            onAside={() => setAsideId(c.id)}
-            onRead={(id) =>
+            aside={aside === peopleIn(c)}
+            onAside={() => setAside(peopleIn(c))}
+            onRead={() =>
               feed.mutate((items) =>
-                items.map((item) => (item.id === id ? { ...item, unread: false } : item)),
+                items.map((item) => (peopleIn(item) === peopleIn(c) ? { ...item, unread: false } : item)),
               )
             }
-            onRemoved={(id) => feed.mutate((items) => items.filter((i) => i.id !== id))}
+            onRemoved={() => feed.mutate((items) => items.filter((i) => peopleIn(i) !== peopleIn(c)))}
           />
         ))}
         {conversations?.length === 0 && (

@@ -175,10 +175,10 @@ const answers: [RegExp, Answer | ((url: URL) => Answer)][] = [
   [/v1\/imports$/, [{ id: '1', type: 'following', state: 'finished', overwrite: false, original_filename: 'following.csv', likely_mismatched: false, missing_status: false, total_items: 10, processed_items: 10, imported_items: 9, failure_count: 1, created_at: T0, finished_at: T0 }]],
   [/eunha\/v1\/applications\/\d+$/, { id: '1', name: 'Bot 1', website: null, scopes: ['read'], redirect_uris: ['urn:ietf:wg:oauth:2.0:oob'], created_at: T0, client_id: 'x'.repeat(43), client_secret: 'x'.repeat(43), access_token: 'x'.repeat(43) }],
   [/eunha\/v1\/applications$/, [1, 2].map((n) => ({ id: String(n), name: `Bot ${n}`, website: null, scopes: ['read'], redirect_uris: [], created_at: T0 }))],
-  [/chat_messages$/, chat],
+  [/chats\/messages$/, chat],
   [/chats\/name$/, { name: null }],
   [/eunha\/v1\/chats$/, (u) => u.searchParams.has('max_id') ? [] : [
-    { id: '61', unread: true, accounts: [bob], last_status: chat[0] }, { id: '60', unread: false, accounts: [carol], last_status: message(90, carol, 'See you there') }, { id: '59', unread: false, accounts: [dave], last_status: message(80, dave, 'Thanks!') }]],
+    { id: '61', unread: true, accounts: [bob], account_ids: [bob.id], last_status: chat[0] }, { id: '60', unread: false, accounts: [carol], account_ids: [carol.id], last_status: message(90, carol, 'See you there') }, { id: '59', unread: false, accounts: [dave], account_ids: [dave.id], last_status: message(80, dave, 'Thanks!') }]],
   [/conversations$/, []],
   [/eunha\/v1\/ads$/, []],
   [/terms_of_service\/interstitial$/, null],

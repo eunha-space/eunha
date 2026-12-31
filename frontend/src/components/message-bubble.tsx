@@ -30,6 +30,7 @@ import { discardChanges, useConfirm } from '@/components/confirm.tsx'
 import { DeletePostDialog } from '@/components/delete-post-dialog.tsx'
 import { ReportDialog } from '@/components/report-dialog.tsx'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
+import { accountIdsOf } from '@/lib/open-chats.ts'
 import { tapFeedback } from '@/lib/haptics.ts'
 import { actedOn, currentPost } from '@/lib/acted.ts'
 import { localizeLinks, stripQuoteFallback } from '@/lib/content.ts'
@@ -474,12 +475,12 @@ export function MessageBubble({
 // mentions, as the server tells one conversation from another
 // (`participant_account_ids`). Mastodon has no group to belong to: messages to
 // different people are different conversations, though one answers the other.
-export function audienceKey(status: mastodon.v1.Status): string {
+export const audienceKey = (status: mastodon.v1.Status): string => chatKey(accountIdsOf(status))
+
+/** The `audienceKey` of the messages in the chat with `accountIds`. */
+export function chatKey(accountIds: string[]): string {
   const me = readerId()
-  return [...new Set([status.account.id, ...status.mentions.map((m) => m.id)])]
-    .filter((id) => id !== me)
-    .sort()
-    .join(',')
+  return [...new Set(accountIds)].filter((id) => id !== me).sort().join(',')
 }
 
 function SenderAvatar({ account }: { account: mastodon.v1.Account }) {

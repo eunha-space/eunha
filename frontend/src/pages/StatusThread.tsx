@@ -21,7 +21,7 @@ import { ReplyBox } from '@/components/reply-box.tsx'
 import { StatusCard } from '@/components/status-card.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { audienceKey, excerpt, MessageList, readerId } from '@/components/message-bubble.tsx'
+import { audienceKey, chatKey, excerpt, MessageList, readerId } from '@/components/message-bubble.tsx'
 import { useChatHeading } from '@/components/chat-name.tsx'
 import { MessageComposer } from '@/components/message-composer.tsx'
 import { useNewMessage } from '@/components/new-message.tsx'
@@ -357,7 +357,7 @@ function Thread({ id }: { id: string }) {
   // the reader is there to see them: the window showing, at the newest
   // message. Until then the chat stays unread; and scrolled further up, the
   // page stays where it is.
-  const unread = useRef<string | null>(null)
+  const unread = useRef<string[] | null>(null)
   const chatPeople = direct && status ? audienceKey(status) : null
   useEffect(() => {
     if (ready && chatPeople !== null && chat?.messages.length) keepChat(chatPeople, { chat, context })
@@ -369,13 +369,12 @@ function Thread({ id }: { id: string }) {
   }, [token])
   useChatChanges((conversation) => {
     if (chatPeople === null) return
-    const people = conversation?.accounts.map((a) => a.id).sort().join(',')
-    if (conversation && people !== chatPeople) return
+    if (conversation && chatKey(conversation.accountIds) !== chatPeople) return
     const seen = seesNewest()
     follow.current ||= atNewest()
     setChanges((n) => n + 1)
     if (!conversation?.unread) return
-    unread.current = conversation.id
+    unread.current = conversation.accountIds
     readSeen()
     return seen
   })

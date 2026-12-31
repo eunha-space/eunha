@@ -922,8 +922,11 @@ async fn test_writing_to_someone_lets_their_messages_in() {
         }
     };
     let requests = "/api/v1/notifications/requests".to_owned();
-    let with_alice = format!("/api/eunha/v1/chat_messages?account_ids[]={}", ctx.alice_id);
-    let with_bob = format!("/api/eunha/v1/chat_messages?account_ids[]={}", ctx.bob_id);
+    let with_alice = format!(
+        "/api/eunha/v1/chats/messages?account_ids[]={}",
+        ctx.alice_id
+    );
+    let with_bob = format!("/api/eunha/v1/chats/messages?account_ids[]={}", ctx.bob_id);
 
     let first = send("@bob hello", ctx.alice_token.clone()).await;
     assert!(ids(with_alice.clone(), ctx.bob_token.clone())
@@ -956,7 +959,7 @@ async fn test_chats_need_a_sign_in() {
         "/api/eunha/v1/chats",
         "/api/eunha/v1/chats/unread_count",
         "/api/eunha/v1/chats/name",
-        "/api/eunha/v1/chat_messages",
+        "/api/eunha/v1/chats/messages",
     ] {
         for token in [None, Some("no-such-token")] {
             let resp = ctx.api.get(path, token).await;
@@ -965,7 +968,7 @@ async fn test_chats_need_a_sign_in() {
     }
 }
 
-/// `/api/eunha/v1/chats` and `chat_messages`: one chat for each set of people,
+/// `/api/eunha/v1/chats` and `chats/messages`: one chat for each set of people,
 /// whichever threads their messages are in, where `/api/v1/conversations` has
 /// one conversation for each thread.
 #[tokio::test]
@@ -1024,7 +1027,11 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
     assert_eq!(chats[0]["last_status"]["id"], third);
     assert_eq!(chats[0]["unread"], true);
     assert_eq!(chats[0]["accounts"].as_array().unwrap().len(), 1);
+    assert_eq!(chats[0]["account_ids"], json!([ctx.alice_id]));
     assert_eq!(chats[1]["last_status"]["id"], group);
+    let mut others = vec![ctx.alice_id.clone(), carol_id.clone()];
+    others.sort_by_key(|id| id.parse::<i64>().unwrap());
+    assert_eq!(chats[1]["account_ids"], json!(others));
     let unread = || async {
         let resp = ctx
             .api
@@ -1048,7 +1055,7 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["id"], chats[0]["id"]);
     let messages = list(
-        format!("/api/eunha/v1/chat_messages?{with_alice}&account_ids[]={bob_id}"),
+        format!("/api/eunha/v1/chats/messages?{with_alice}&account_ids[]={bob_id}"),
         bob.clone(),
     )
     .await;
@@ -1057,57 +1064,58 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
         [third.clone(), second.clone(), first.clone()]
     );
     let page = list(
-        format!("/api/eunha/v1/chat_messages?{with_alice}&max_id={third}&limit=1"),
+        format!("/api/eunha/v1/chats/messages?{with_alice}&max_id={third}&limit=1"),
         bob.clone(),
     )
     .await;
     assert_eq!(ids(&page), [second]);
     let both = list(
-        format!("/api/eunha/v1/chat_messages?{with_alice}&account_ids[]={carol_id}"),
+        format!("/api/eunha/v1/chats/messages?{with_alice}&account_ids[]={carol_id}"),
         bob.clone(),
     )
     .await;
     assert_eq!(ids(&both), [group]);
     // Naming two people does not show their chat to somebody else.
     let others = list(
-        format!("/api/eunha/v1/chat_messages?{with_alice}&account_ids[]={bob_id}"),
+        format!("/api/eunha/v1/chats/messages?{with_alice}&account_ids[]={bob_id}"),
         carol_token,
     )
     .await;
     assert!(!ids(&others).contains(&first));
 
     // Reading and removing take the whole chat, and nothing of the other.
-    let chat = chats[0]["id"].as_str().unwrap();
-    let resp = ctx
-        .api
-        .post_json(
-            &format!("/api/eunha/v1/chats/{chat}/read"),
-            Some(&ctx.alice_token),
-            &json!({}),
-        )
-        .await;
+    let read = |ids: Value, token: String| {
+        let api = &ctx.api;
+        async move {
+            api.post_json(
+                "/api/eunha/v1/chats/read",
+                Some(&token),
+                &json!({ "account_ids": ids }),
+            )
+            .await
+            .status()
+        }
+    };
     assert_eq!(
-        resp.status(),
+        read(json!([carol_id]), bob.clone()).await,
         StatusCode::NOT_FOUND,
-        "another member's chat"
+        "no chat with just carol"
     );
-    let resp = ctx
-        .api
-        .post_json(
-            &format!("/api/eunha/v1/chats/{chat}/read"),
-            Some(bob),
-            &json!({}),
-        )
-        .await;
-    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        read(chats[0]["account_ids"].clone(), bob.clone()).await,
+        StatusCode::OK
+    );
     let chats = list("/api/eunha/v1/chats".into(), bob.clone()).await;
     assert_eq!(chats[0]["unread"], false);
     assert_eq!(chats[1]["unread"], true);
     assert_eq!(unread().await, 1);
-    let resp = ctx
-        .api
-        .delete(&format!("/api/eunha/v1/chats/{chat}"), bob)
-        .await;
+    assert_eq!(
+        read(chats[0]["account_ids"].clone(), bob.clone()).await,
+        StatusCode::OK,
+        "a chat already read"
+    );
+    let remove = format!("/api/eunha/v1/chats?{with_alice}");
+    let resp = ctx.api.delete(&remove, bob).await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(
         list("/api/v1/conversations".into(), bob.clone())
@@ -1115,6 +1123,108 @@ async fn test_chats_gather_the_threads_between_the_same_people() {
             .len(),
         1
     );
+}
+
+/// What is about one chat says which: without anybody named, nothing is read or
+/// removed, least of all the member's notes to themself.
+#[tokio::test]
+async fn test_a_chat_is_named_by_its_people() {
+    let ctx = TestContext::new("conv-chats-unnamed").await;
+    let note = ctx
+        .api
+        .post_status(&ctx.bob_token, "a note", "direct")
+        .await;
+    let messages = "/api/eunha/v1/chats/messages";
+    let read = "/api/eunha/v1/chats/read";
+    let bob = Some(ctx.bob_token.as_str());
+    for path in [messages.to_owned(), format!("{messages}?account_ids[]=")] {
+        let resp = ctx.api.get(&path, bob).await;
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{path}");
+    }
+    for body in [json!({}), json!({"account_ids": []})] {
+        let resp = ctx.api.post_json(read, bob, &body).await;
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    }
+    let resp = ctx.api.delete("/api/eunha/v1/chats", &ctx.bob_token).await;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    // Nobody to talk to yet is an empty chat, but not one to read or remove.
+    let alice = format!("account_ids[]={}", ctx.alice_id);
+    let resp = ctx.api.get(&format!("{messages}?{alice}"), bob).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.json::<Value>().await.unwrap(), json!([]));
+    let resp = ctx
+        .api
+        .delete(&format!("/api/eunha/v1/chats?{alice}"), &ctx.bob_token)
+        .await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+    // The notes are the chat with the member alone.
+    let chats: Value = ctx
+        .api
+        .get("/api/eunha/v1/chats", bob)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(chats.as_array().unwrap().len(), 1);
+    assert_eq!(chats[0]["account_ids"], json!([ctx.bob_id]));
+    let mine = format!("account_ids[]={}", ctx.bob_id);
+    let notes: Value = ctx
+        .api
+        .get(&format!("{messages}?{mine}"), bob)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(notes[0]["id"], note["id"]);
+}
+
+/// A chat with somebody whose account has been removed is still the chat with
+/// them, which `accounts` can no longer say, and not the member's notes.
+#[tokio::test]
+async fn test_a_chat_outlives_an_account_in_it() {
+    let ctx = TestContext::new("conv-chats-gone").await;
+    accept_private_mentions(&ctx).await;
+    let (carol, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    let note = ctx
+        .api
+        .post_status(&ctx.bob_token, "a note", "direct")
+        .await;
+    let said = ctx
+        .api
+        .post_status(&ctx.bob_token, "@carol hello", "direct")
+        .await;
+    sqlx::query("DELETE FROM accounts WHERE id = $1")
+        .bind(carol)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+
+    let list = async |path: &str| -> Value {
+        let resp = ctx.api.get(path, Some(&ctx.bob_token)).await;
+        assert_eq!(resp.status(), StatusCode::OK, "{path}");
+        resp.json().await.unwrap()
+    };
+    let chats = list("/api/eunha/v1/chats").await;
+    assert_eq!(chats.as_array().unwrap().len(), 2, "{chats}");
+    assert_eq!(chats[0]["last_status"]["id"], said["id"]);
+    assert_eq!(chats[0]["accounts"], json!([]));
+    assert_eq!(chats[0]["account_ids"], json!([carol.to_string()]));
+    let with_carol = format!("account_ids[]={carol}");
+    let messages = list(&format!("/api/eunha/v1/chats/messages?{with_carol}")).await;
+    assert_eq!(messages.as_array().unwrap().len(), 1);
+    assert_eq!(messages[0]["id"], said["id"]);
+
+    // Removing it leaves the notes.
+    let resp = ctx
+        .api
+        .delete(&format!("/api/eunha/v1/chats?{with_carol}"), &ctx.bob_token)
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let chats = list("/api/eunha/v1/chats").await;
+    assert_eq!(chats.as_array().unwrap().len(), 1);
+    assert_eq!(chats[0]["last_status"]["id"], note["id"]);
 }
 
 /// `/api/eunha/v1/chats/name`: a group is called by everyone in it what its

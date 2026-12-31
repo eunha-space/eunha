@@ -595,6 +595,7 @@ async fn test_direct_stream() {
     assert_eq!(event["event"], "conversation");
     assert_eq!(event["stream"], json!(["direct"]));
     let conversation = payload(&event);
+    assert_eq!(conversation["account_ids"], json!([ctx.bob_id]));
     assert!(conversation["last_status"]["content"]
         .as_str()
         .unwrap()

@@ -666,7 +666,7 @@ export function Compose({
         addOwnPost(posted, token, ownPostsAtHome)
         onPosted(posted)
         // A message opens as its chat, where the answer will be.
-        if (chat?.unread) markChatRead(token, chat.id).catch(() => {})
+        if (chat?.unread) markChatRead(token, chat.accountIds).catch(() => {})
         if (isMessage) {
           knowMessage(posted, chat?.accounts)
           navigate(path)

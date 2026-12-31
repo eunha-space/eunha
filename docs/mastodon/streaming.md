@@ -122,7 +122,8 @@ The hashtag in a subscription is normalized as the streaming server's
     through.
  -  `conversation` on `direct` when a direct message arrives or an accepted
     notification request brings one in, a deleted post leaves one with others
-    in it, or the conversation is marked read or unread.
+    in it, or the conversation is marked read or unread. Eunha adds
+    `account_ids`, whom the [chat](./statuses.md) is with.
  -  `announcement`, `announcement.reaction` and `announcement.delete` to the
     `user` stream of every user who signed in within a week.
  -  `filters_changed` is published on `timeline:<id>` with no payload, so it

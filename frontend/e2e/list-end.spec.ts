@@ -29,7 +29,7 @@ test('a short list of messages goes on to its end, and says so only where there 
     const id = max === '2' ? '1' : '2'
     url.searchParams.set('max_id', id)
     return r.fulfill({
-      json: [{ id, unread: false, accounts: [{ ...bob, id: `3${id}`, display_name: `Bob ${id}`, acct: `bob${id}` }], last_status: null }],
+      json: [{ id, unread: false, accounts: [{ ...bob, id: `3${id}`, display_name: `Bob ${id}`, acct: `bob${id}` }], account_ids: [{ ...bob.id, id: `3${id}`.id, display_name: `Bob ${id}`.id, acct: `bob${id}` }.id], last_status: null }],
       headers: { Link: `<${url}>; rel="next"` },
     })
   })
@@ -54,7 +54,7 @@ test('a page that fails is not asked for in a loop', async ({ page }) => {
     }
     url.searchParams.set('max_id', '2')
     return r.fulfill({
-      json: [{ id: '2', unread: false, accounts: [bob], last_status: null }],
+      json: [{ id: '2', unread: false, accounts: [bob], account_ids: [bob.id], last_status: null }],
       headers: { Link: `<${url}>; rel="next"` },
     })
   })
@@ -78,7 +78,7 @@ test('a page that failed can be asked for again, where the list stopped', async 
     const id = max === '2' ? '1' : '2'
     url.searchParams.set('max_id', id)
     return r.fulfill({
-      json: [{ id, unread: false, accounts: [{ ...bob, id: `3${id}`, display_name: `Bob ${id}`, acct: `bob${id}` }], last_status: null }],
+      json: [{ id, unread: false, accounts: [{ ...bob, id: `3${id}`, display_name: `Bob ${id}`, acct: `bob${id}` }], account_ids: [{ ...bob.id, id: `3${id}`.id, display_name: `Bob ${id}`.id, acct: `bob${id}` }.id], last_status: null }],
       headers: { Link: `<${url}>; rel="next"` },
     })
   })
