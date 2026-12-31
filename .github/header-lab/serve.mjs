@@ -14,6 +14,7 @@ if (location.search.includes('standalone')) Object.defineProperty(navigator, 'st
 const look = location.search.slice(1);
 const css = (text) => document.write('<style>@media (max-width: 767px) {' + text + '}</'+'style>');
 const stuck = '.mobile-header.mobile-header:not(:is(.page-over, .page-before) *) { position: sticky; margin-inline: calc(var(--frame-gutter, 0px) * -1); margin-block: calc(var(--frame-gutter, 0px) * -1) 0 }';
+if (look === 'none') css('html[data-pull-to-refresh] { overscroll-behavior-y: none !important }');
 if (look.includes('nogap')) css('html .pull-gap.pull-gap[data-open] { padding-bottom: 0 }');
 if (look.includes('sticky')) css('html[data-pull-to-refresh] ' + stuck + ' html .pull-gap.pull-gap { height: 0; margin: 0 }');
 if (look === 'pinned') {

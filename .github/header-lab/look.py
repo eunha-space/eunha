@@ -6,10 +6,13 @@ began = next((int(l.split()[1]) for l in open(log) if 'recording' in l), 0)
 w, h = map(int, subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', video]).decode().strip().split('x')[:2])
 raw = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', video, '-vf', f'fps=30,crop=6:{h}:6:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
 frames = []
+shades = []
 while True:
     data = raw.stdout.read(6 * h * 3)
     if len(data) < 6 * h * 3: break
     a = np.frombuffer(data, np.uint8).reshape(h, 6, 3).astype(int).mean(axis=1)
+    top = a[60:75].mean(axis=0)
+    shades.append('now' if top[0] > 150 and top[1] < 110 and top[2] < 110 else 'none' if top[1] > 150 and top[0] < 130 and top[2] < 130 else 'sticky' if top[2] > 150 and top[0] < 110 and top[1] < 110 else '')
     m = (a[:, 0] > 180) & (a[:, 1] < 100) & (a[:, 2] > 180)
     edges = np.flatnonzero(np.diff(np.concatenate([[0], m.astype(int), [0]])))
     runs = [list(map(int, r)) for r in zip(edges[::2], edges[1::2])]
@@ -26,30 +29,20 @@ usual = ((62, 158),)
 import zlib
 tops = ';'.join(f'{f[0][0]},{f[-1][1]}' if f else '' for f in frames)
 print('FRAMES', began, base64.b64encode(zlib.compress(tops.encode(), 9)).decode())
-marks = [(int(l.split()[1]), ' '.join(l.split()[2:])) for l in open(log) if l.startswith('#')]
-def at(i): return began + i * 1000 / 30
-def look(i):
-    name = '?'
-    for t, words in marks:
-        if t <= at(i) + 300 and words.startswith('LOOK'): name = words[5:]
-    return name
-def turn(i):
-    name = ''
-    for t, words in marks:
-        if t <= at(i) + 300: name = words
-    return name
-# Stretches where the header is anywhere but in its place.
-start, odd = None, []
-for i, f in enumerate(frames + [usual]):
-    away = not f or abs(f[0][0] - usual[0][0]) > 3 or abs(f[-1][1] - usual[-1][1]) > 3
-    if away and start is None: start = i
-    if not away and start is not None:
-        if i - start >= 2:
-            tops = [g[0][0] if g else None for g in frames[start:i]]
-            seen = [t for t in tops if t is not None]
-            print(f'{look(start)} | {turn(start)} | {start / 30:.2f}s for {(i - start) / 30:.2f}s | gone {tops.count(None)} of {len(tops)} | top {min(seen) if seen else "-"} to {max(seen) if seen else "-"}')
-            if i - start > 5: odd.append(start + min(20, (i - start) // 2))
-        start = None
-for i in odd[::max(1, len(odd) // 14)][:14]:
-    out = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', f'{i / 30:.3f}', '-i', video, '-frames:v', '1', '-vf', 'scale=200:-1', '-q:v', '8', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'])
-    print(f'PICTURE {look(i)} {i / 30:.2f} {base64.b64encode(out).decode()}')
+def state(f):
+    if f == usual: return 'in place'
+    if not f: return 'gone'
+    if f[0][0] <= 63 and f[-1][1] < 157: return 'clipped'
+    return 'below its place'
+for name in ('none', 'now', 'sticky'):
+    at = [i for i, s in enumerate(shades) if s == name]
+    if not at: print(name, 'not seen'); continue
+    # From when its page is first there.
+    first = next((i for i in at if frames[i] == usual), at[0])
+    at = [i for i in at if i >= first]
+    count = Counter(state(frames[i]) for i in at)
+    print('RESULT', name, f'{len(at) / 30:.0f}s', {k: f'{v / len(at):.1%}' for k, v in count.items()}, 'lowest', max((frames[i][0][0] for i in at if frames[i]), default=0))
+    worst = [i for i in at if state(frames[i]) != 'in place']
+    for i in worst[::max(1, len(worst) // 5)][:6] + at[len(at) // 3:][:1]:
+        out = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', f'{i / 30:.3f}', '-i', video, '-frames:v', '1', '-vf', 'scale=260:-1', '-q:v', '6', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'])
+        print(f'PICTURE {name} {i / 30:.2f} {base64.b64encode(out).decode()}')

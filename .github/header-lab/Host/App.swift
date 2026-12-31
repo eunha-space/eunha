@@ -26,9 +26,19 @@ struct Page: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {}
 }
 @main struct Lab: App {
+    // Which look this is, for the recording to say so, over the page.
+    private var shade: Color {
+        switch ProcessInfo.processInfo.environment["LOOK"] ?? "" {
+        case "now": Color(red: 1, green: 0, blue: 0)
+        case "none": Color(red: 0, green: 1, blue: 0)
+        default: Color(red: 0, green: 0, blue: 1)
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             Page().ignoresSafeArea(.container, edges: .bottom)
+                .background { shade.ignoresSafeArea() }
                 .overlay(alignment: .bottom) { Color.gray.frame(height: 84).ignoresSafeArea() }
         }
     }

@@ -63,7 +63,7 @@ final class Scroll: XCTestCase {
         }
     }
     func testHost() {
-        for look in ["now", "steady", "stickynogap", "alive", "header", "nogapheader"] {
+        for look in ["none", "now", "stickynogap"] {
             let app = XCUIApplication()
             app.launchEnvironment["LOOK"] = look
             app.launch()
