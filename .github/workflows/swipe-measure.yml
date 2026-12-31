@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - { name: images, ref: origin/swipe-unstuck, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '' }
-          - { name: images through, ref: origin/swipe-unstuck, mode: safari, test: testImages, url: 'http://localhost:8099/', css: 'article img, [data-media-open] { pointer-events: none }' }
+          - { name: images not dragged, ref: origin/swipe-unstuck, mode: safari, test: testImages, url: 'http://localhost:8099/', css: 'img, a { -webkit-user-drag: none }' }
           - { name: images, ref: origin/swipe-unstuck, mode: host, test: testImagesHost, url: '', css: '' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:

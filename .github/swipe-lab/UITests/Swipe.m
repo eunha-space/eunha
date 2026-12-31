@@ -18,6 +18,7 @@
 @property double until;
 @property double Y;
 @property int count;
+@property double rests;
 @property BOOL host;
 @end
 
@@ -45,14 +46,17 @@
 - (void)from:(CGPoint)a to:(CGPoint)b in:(double)time gap:(double)gap hold:(double)hold {
   double t = MAX(0, self.until + gap);
   id p = [[NSClassFromString(@"XCPointerEventPath") alloc] initForTouchAtPoint:a offset:t];
+  // Down a while before it moves.
+  double lift = t + self.rests + time + hold;
+  t += self.rests;
   int n = MAX(1, (int)round(time / 0.0167));
   if (a.x != b.x || a.y != b.y) for (int i = 1; i <= n; i++) {
     double f = (double)i / n;
     [p moveToPoint:CGPointMake(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f) atOffset:t + time * f];
   }
-  [p liftUpAtOffset:t + time + hold];
+  [p liftUpAtOffset:lift];
   [self.paths addObject:p];
-  self.until = t + time + hold;
+  self.until = lift;
 }
 - (void)x:(double)a to:(double)b in:(double)time gap:(double)gap { [self from:CGPointMake(a, self.Y) to:CGPointMake(b, self.Y + 4) in:time gap:gap hold:0]; }
 - (void)on:(double)gap { [self x:330 to:130 in:0.09 gap:gap]; }
@@ -127,11 +131,12 @@
   self.paths = [NSMutableArray new];
   [NSThread sleepForTimeInterval:8];
   [self say:@"check 0 0 opened"];
-  for (int k = 0; k < 2; k++) for (NSNumber *y in @[@480, @440, @225]) for (NSNumber *t in @[@0.25, @0.45, @0.7]) {
+  for (int k = 0; k < 2; k++) for (NSNumber *r in @[@0, @0.1, @0.2, @0.35]) for (NSNumber *y in @[@480, @225]) {
     self.Y = y.doubleValue;
+    self.rests = r.doubleValue;
     NSString *what = y.intValue > 300 ? @"image" : @"words";
-    [self x:345 to:65 in:t.doubleValue gap:0]; [self play:[NSString stringWithFormat:@"on from %@ at %@ in %.2f", what, y, t.doubleValue] expect:1];
-    [self x:55 to:335 in:t.doubleValue gap:0]; [self play:[NSString stringWithFormat:@"back from %@ at %@ in %.2f", what, y, t.doubleValue] expect:0];
+    [self x:345 to:65 in:0.45 gap:0]; [self play:[NSString stringWithFormat:@"on from %@, after %.2f", what, self.rests] expect:1];
+    [self x:55 to:335 in:0.45 gap:0]; [self play:[NSString stringWithFormat:@"back from %@, after %.2f", what, self.rests] expect:0];
   }
   [self say:@"end"];
 }
