@@ -431,12 +431,6 @@ impl Locale {
             (Self::Ko, "delete_warning_data_removal") => {
                 "당신의 게시물과 다른 정보들은 영구적으로 삭제 됩니다"
             }
-            (Self::En, "delete_warning_caches") => {
-                "Other sites may keep copies of what you posted"
-            }
-            (Self::Ko, "delete_warning_caches") => {
-                "다른 사이트에는 내 게시물의 사본이 남아 있을 수 있습니다"
-            }
             (Self::En, "delete_confirm_password") => {
                 "Enter your current password to verify your identity"
             }
