@@ -996,10 +996,10 @@ browser rather than the account: each browser keeps its own, and draws with
 them from first paint. Text size scales the page's root
 font size, so the whole layout grows with the text rather than being zoomed; on
 an iPhone or iPad it goes on top of the size chosen in the phone's own settings,
-which the page follows from 85% to 135%, as Android's browsers and web views
-already have a page do. Corner roundness changes every rounded corner but
-leaves avatars and pills round. Both are Eunha's own
-(`web-text-size-and-corners`).
+which the page follows from 85% to 135%, also as it is changed with the page
+open, as Android's browsers and web views already have a page do. Corner
+roundness changes every rounded corner but leaves avatars and pills round. Both
+are Eunha's own (`web-text-size-and-corners`).
 
 The same section saves the colour palette, reduced motion and contrast to the
 account (`theme_color`, `reduce_motion` and `contrast` above), so they follow

@@ -67,6 +67,21 @@ test('text size and corners are drawn at once and kept for the next load', async
   expect(await rootFontSize(page)).toBe('20px')
 })
 
+test.describe('on an iPhone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' })
+
+  test("the text goes with the phone's own size as it is changed", async ({ page }) => {
+    await signedIn(page)
+    await page.goto('/settings/preferences/appearance')
+    await expect(page.getByRole('combobox', { name: 'Text size' })).toBeVisible()
+    const before = parseFloat(await rootFontSize(page))
+    // Only an iPhone has its text (`-apple-system-body`): here what watches it
+    // has the size of the text around it.
+    await page.evaluate(() => { document.body.style.fontSize = '22px' })
+    await expect.poll(async () => parseFloat(await rootFontSize(page))).toBeGreaterThan(before)
+  })
+})
+
 test('reduced motion and contrast are saved to the account', async ({ page }) => {
   const patches = await signedIn(page)
   await page.goto('/settings/preferences/appearance')

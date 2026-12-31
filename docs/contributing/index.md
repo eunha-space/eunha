@@ -206,6 +206,14 @@ window ended. What is made for this is shared, and nothing does it by itself:
     (*frontend/src/lib/keyboard.ts*), not `visualViewport.height`, which in
     Chrome on Android counts the system's bar behind the keyboard as seen.
 
+As the keyboard comes up, an iPhone holds the page's frames back, and puts what
+is fixed over the page out of sight until the page is laid out anew. So a tap on
+a field in a sheet has the sheet go to where the keyboard is about to end, by
+the height it had last (`eunha:keyboard` in the browser's storage), and only
+then gives the field the focus. While the keyboard is up, the sheet is a part of
+the page (`data-in-page`). If no keyboard comes, as with one of keys connected,
+the sheet goes back down, and stays there for the next tap.
+
 A sheet sets off once it has been drawn, not as it is made (`SheetGrip`): the
 time it takes to make would be taken from what is seen of it coming up.
 

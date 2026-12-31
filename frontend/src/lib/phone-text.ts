@@ -7,28 +7,27 @@ const USUAL = 17
 const LEAST = 0.85
 const MOST = 1.35
 
-/** How much larger the owner of this iPhone or iPad has text drawn than usual. */
-function chosen(): number {
-  const probe = document.createElement('span')
-  probe.style.font = '-apple-system-body'
-  probe.style.position = 'absolute'
-  document.body.append(probe)
-  const size = parseFloat(getComputedStyle(probe).fontSize)
-  probe.remove()
-  return Math.min(MOST, Math.max(LEAST, size / USUAL || 1))
-}
-
 /**
  * Has the page's text go with the size chosen in the settings of an iPhone or
  * iPad (`--phone-text` in styles.css), which its apps follow and a page does
  * not by itself. Android's web views and browsers enlarge a page's text on
- * their own. The settings are another app, so it is looked at as the page is
- * come back to.
+ * their own. It may be changed with the page still there, from the Control
+ * Center or beside it on an iPad, so a letter's width in the phone's own text
+ * is watched, out of sight.
  */
 export function followPhoneText() {
   if (!isIos()) return
-  const tell = () => document.documentElement.style.setProperty('--phone-text', String(chosen()))
+  const probe = document.createElement('span')
+  probe.ariaHidden = 'true'
+  probe.style.cssText = 'font: -apple-system-body; position: fixed; top: 0; left: 0; width: 1em; height: 1em; visibility: hidden; pointer-events: none'
+  document.body.append(probe)
+  const tell = () => {
+    const size = parseFloat(getComputedStyle(probe).fontSize)
+    const larger = Math.min(MOST, Math.max(LEAST, size / USUAL || 1))
+    document.documentElement.style.setProperty('--phone-text', String(larger))
+  }
   tell()
+  new ResizeObserver(tell).observe(probe)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tell()
   })

@@ -82,7 +82,7 @@ function DialogContent({
           showCloseButton && "[&_[data-slot=dialog-header]]:pr-7",
           sheet && "phone-sheet phone-sheet-window",
           fillsPhone &&
-            "max-md:covers-page max-md:inset-0 max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:bg-background max-md:ring-0 max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-4 max-md:data-closed:zoom-out-100 max-md:data-closed:slide-out-to-bottom-2",
+            "max-md:covers-page max-md:transition-none max-md:inset-0 max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:bg-background max-md:ring-0 max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-4 max-md:data-closed:zoom-out-100 max-md:data-closed:slide-out-to-bottom-2",
           className
         )}
         {...props}

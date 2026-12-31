@@ -82,3 +82,45 @@ test('a sheet comes all the way up, and one closed as it opens stays closed', as
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
 })
+
+test.describe('on an iPhone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' })
+
+  /** Opens the sheet and taps its field; says how far down the field is as it gets the focus. */
+  async function tapField(page: Page) {
+    await openPage(page, '/lists', { locale: 'en', app: false })
+    await page.getByRole('button', { name: 'New list' }).tap()
+    const sheet = page.getByRole('dialog')
+    const field = sheet.getByRole('textbox')
+    await expect(sheet.getByRole('button').last()).toBeInViewport({ ratio: 1 })
+    const bottom = field.evaluate((el) => {
+      el.blur()
+      return new Promise<number>((resolve) => {
+        el.addEventListener('focus', () => resolve(el.getBoundingClientRect().bottom), { once: true })
+      })
+    })
+    await expect(field).not.toBeFocused()
+    await field.tap()
+    return { sheet, field, bottom: await bottom }
+  }
+
+  test('a sheet is out of the way of a keyboard before it comes, and back down after it', async ({ page }) => {
+    const { sheet, field, bottom } = await tapField(page)
+    expect(bottom).toBeLessThan(short.height)
+    await page.setViewportSize(short)
+    await expect(field).toBeFocused()
+    await expect(field).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize(size)
+    await expect(sheet).not.toHaveAttribute('data-in-page')
+    await expect(sheet.getByRole('button').last()).toBeInViewport({ ratio: 1 })
+  })
+
+  test('a sheet goes back down when no keyboard comes, and can be typed in', async ({ page }) => {
+    const { sheet, field } = await tapField(page)
+    await expect(sheet).not.toHaveAttribute('data-in-page')
+    await expect(field).toBeFocused()
+    await page.keyboard.type('Friends')
+    await expect(field).toHaveValue('Friends')
+    await expect(sheet.getByRole('button').last()).toBeInViewport({ ratio: 1 })
+  })
+})

@@ -1221,6 +1221,11 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     translate: 0 -100%;
   }
 
+  /* In the page rather than over it, while a keyboard is up (`useSeen`). */
+  :is(.phone-sheet-place, .phone-sheet-window)[data-in-page] {
+    position: absolute !important;
+  }
+
   .phone-sheet-dims {
     background: var(--sheet-shade);
     backdrop-filter: none;
@@ -1232,12 +1237,17 @@ html[data-site-background] [data-slot='dropdown-menu-content'].account-menu[data
     max-height: calc(var(--seen-height, 100dvh) - 3.5rem);
     --sheet-foot: 0.5rem;
     padding-top: 0;
-    padding-bottom: max(var(--sheet-foot), env(safe-area-inset-bottom));
+    /* Clear of the home indicator, by less the higher over it the sheet is: an
+       iPhone has the indicator come and go in one step as a keyboard does. */
+    padding-bottom: max(var(--sheet-foot), env(safe-area-inset-bottom) - var(--seen-below, 0px));
     border-radius: 1rem 1rem 0 0;
     box-shadow: none;
     white-space: normal;
     overscroll-behavior: contain;
     will-change: transform;
+    /* `duration-100` is for its animation, but has all else take that long as
+       well: as a keyboard comes up, the sheet would be out of sight meanwhile. */
+    transition: none;
     /* An iPhone's own sheets' curve: it is seen to come up all the way. */
     animation: sheet-in 380ms cubic-bezier(0.32, 0.72, 0, 1);
   }
