@@ -109,6 +109,48 @@ test('the bar goes with the row, moved by the scrolling', async ({ page }) => {
   await on(page, 'localhost')
 })
 
+test('once a finger lets go, the timelines and the bar are there before the row is', async ({ page }) => {
+  await open(page)
+  const bar = page.locator('[data-slot="timeline-indicator"]')
+  await finger(page, 'touchstart')
+  await row(page).evaluate((el) => {
+    el.style.scrollSnapType = 'none'
+    el.scrollLeft = el.clientWidth * 0.4
+  })
+  await expect(page.locator('.timeline-peek')).toHaveCount(1)
+  // It leaves, and the browser takes the row on at once, up to where it is
+  // nearly at rest: left alone there, the page would.
+  const at = await row(page).evaluate(async (el) => {
+    const frames = async (n: number) => { while (n-- > 0) await new Promise(requestAnimationFrame) }
+    const bar = document.querySelector('[data-slot="timeline-indicator"]')!
+    const look = () => {
+      const left = (it: Element) => it.getBoundingClientRect().left
+      const place = left(el.children[1]) - left(el)
+      return { place, slide: place + left(el.children[1].firstElementChild!) - left(el.children[1]) - gutter, bar: left(bar) }
+    }
+    const gutter = parseFloat(getComputedStyle(el.children[1]).paddingLeft)
+    const looks = []
+    const touch = { identifier: 1, target: el, clientX: 200, clientY: 500 }
+    el.dispatchEvent(Object.assign(new Event('touchend', { bubbles: true }), { touches: [], changedTouches: [touch] }))
+    for (const part of [0.45, 0.5, 0.75, 0.97]) {
+      el.scrollLeft = el.clientWidth * part
+      await frames(2)
+      looks.push(look())
+    }
+    el.style.scrollSnapType = ''
+    return looks
+  })
+  // Not a jump: right with the row at first.
+  expect(Math.abs(at[1].slide - at[1].place)).toBeLessThan(5)
+  expect(at[2].slide).toBeLessThan(at[2].place)
+  expect(at[3].place).toBeGreaterThan(8)
+  expect(Math.abs(at[3].slide)).toBeLessThan(3)
+  await on(page, 'localhost')
+  // At rest nothing is drawn aside, and the bar has not moved since.
+  await expect.poll(() => page.locator('.timeline-slide').evaluateAll((all) => all.flatMap((it) => it.getAnimations()).length)).toBe(0)
+  await expect.poll(async () => Math.abs((await bar.boundingBox())!.x - at[3].bar)).toBeLessThan(3)
+})
+
 test('the names go with the row too, before the page does', async ({ page }) => {
   await open(page)
   await namesGoWithTheRow(page, 'Following', 'localhost')

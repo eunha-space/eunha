@@ -355,6 +355,31 @@ export function glideBar(bar: Bar, to: () => void, options: KeyframeAnimationOpt
 // Not in TypeScript's own types yet.
 type ScrollTimelineClass = new (options: { source: Element; axis: 'x' }) => AnimationTimeline
 
+/** A place along the row, 0 at its start and 1 at its end, and which tab the bar
+ *  is under with the row there: 1.5 is halfway from the second to the third. */
+export type Stop = { at: number; tab: number }
+
+/** Right with the row, all the way. */
+const inStep = ({ labels }: Bar): Stop[] => labels.map((_, tab) => ({ at: tab / (labels.length - 1), tab }))
+
+/** What the bar and then each of the names look like at `stops`. */
+const looksAt = (bar: Bar, stops: Stop[]): Keyframe[][] => [
+  stops.map(({ at, tab }) => ({ offset: at, transform: barAt(bar, Math.floor(tab), Math.ceil(tab), tab % 1) })),
+  ...bar.names.flatMap((name, place) => {
+    const looks = stops.map(({ at, tab }) => ({ offset: at, ...nameAt(name, Math.max(0, 1 - Math.abs(tab - place))) }))
+    return [
+      looks.map(({ offset, on }) => ({ offset, ...on })),
+      looks.map(({ offset, off }) => ({ offset, ...off })),
+    ]
+  }),
+]
+
+/** Follows `row` as it scrolls sideways, in place of the clock. Null where the browser cannot. */
+export function rowTimeline(row: HTMLElement): AnimationTimeline | null {
+  const { ScrollTimeline } = window as unknown as { ScrollTimeline?: ScrollTimelineClass }
+  return ScrollTimeline ? new ScrollTimeline({ source: row, axis: 'x' }) : null
+}
+
 /**
  * Has the browser move the bar, and light the names, as `row`, a place for
  * each tab, scrolls sideways: at the scrolling's own frame rate, where a
@@ -362,15 +387,23 @@ type ScrollTimelineClass = new (options: { source: Element; axis: 'x' }) => Anim
  * page's scripts). Null where it cannot, and the bar is for `drawBar` to move.
  */
 export function tieBar(bar: Bar, row: HTMLElement): Animation | null {
-  const { ScrollTimeline } = window as unknown as { ScrollTimeline?: ScrollTimelineClass }
-  if (!ScrollTimeline || bar.labels.length < 2) return null
-  const options = { timeline: new ScrollTimeline({ source: row, axis: 'x' }), fill: 'both' } as const
-  bar.ties = bar.names.flatMap((name, tab) => {
-    const looks = bar.names.map((_, place) => nameAt(name, place === tab ? 1 : 0))
-    return [
-      name.on.animate(looks.map(({ on }) => on), options),
-      name.off.animate(looks.map(({ off }) => off), options),
-    ]
-  })
-  return bar.element.animate({ transform: bar.labels.map((_, place) => barAt(bar, place, place, 0)) }, options)
+  const timeline = rowTimeline(row)
+  if (!timeline || bar.labels.length < 2) return null
+  const options = { timeline, fill: 'both' } as const
+  const [look, ...names] = looksAt(bar, inStep(bar))
+  const elements = bar.names.flatMap(({ on, off }) => [on, off])
+  bar.ties = elements.map((element, i) => element.animate(names[i], options))
+  return bar.element.animate(look, options)
+}
+
+/** Has the bar tied by `tie` go by `stops`, and not in step with the row, between the first of them and the last. */
+export function retieBar(bar: Bar, tie: Animation, stops: Stop[]) {
+  const [first, last] = [stops[0].at, stops.at(-1)!.at]
+  const all = [
+    ...inStep(bar).filter(({ at }) => at < first),
+    ...stops,
+    ...inStep(bar).filter(({ at }) => at > last),
+  ]
+  const looks = looksAt(bar, all)
+  for (const [i, it] of [tie, ...bar.ties].entries()) (it.effect as KeyframeEffect).setKeyframes(looks[i])
 }

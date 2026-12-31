@@ -278,7 +278,9 @@ do, because Safari's engine can leave a fixed header out of its place after a
 bounce. A finger moved left or right across a timeline takes it along and brings
 in the one whose tab is beside it (Following, the site's own feed, Elsewhere),
 as X's app does. Let go past the middle, or with a flick, it goes there; let go
-sooner, or flicked back, it stays where it was. The ones beside it are drawn before the
+sooner, or flicked back, it stays where it was. On an iPhone or iPad, from Safari
+26 on, it is there about a quarter of a second after it is let go, without the
+long slowing down of the system's own scrolling. The ones beside it are drawn before the
 finger moves, with the pictures one will see first, so that they come in whole.
 Following, the site's own feed and Notifications' tabs are fetched for that
 before they are first opened, unless the browser was asked to save data; the

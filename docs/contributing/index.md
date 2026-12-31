@@ -160,6 +160,9 @@ the finger, and never both:
     under them moves (`drawBar`), rather than once the page is the other tab's.
     A finger drags the pager, but on iPhone and iPad, and for a computer's
     trackpad, the browser scrolls a row of the tabs itself (`TimelineScroller`).
+    What a tab holds is in a `.timeline-slide`, which on iPhone and iPad is drawn
+    ahead of its place in the row as a swipe lands
+    (*frontend/src/lib/landing.ts*).
     The pager stays as the page goes from one tab to another, and is not given
     a key: a finger may have it again before the next page is drawn.
 

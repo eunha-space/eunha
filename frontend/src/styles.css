@@ -1545,13 +1545,14 @@ nav > .refresh-bar-edge {
     scroll-snap-stop: always;
   }
 
-  .timeline-place[data-beside] {
-    overflow: clip;
+  /* What a place holds, moved apart from it: the browser goes by where the
+     places are for where the row is to stop. */
+  .timeline-slide {
+    position: relative;
   }
 
-  .timeline-place > :is(.timeline-peek, .timeline-rest) {
-    inset-inline: var(--frame-gutter, 0px);
-    width: auto;
+  .timeline-place[data-beside] {
+    overflow: visible clip;
   }
 }
 
@@ -1560,8 +1561,15 @@ nav > .refresh-bar-edge {
    that fades in, Safari would put the row back, and a swipe that starts on a
    picture would do nothing. */
 @media (max-width: 767px), (any-pointer: coarse) {
-  .timeline-place {
+  .timeline-place,
+  .timeline-slide {
     will-change: transform;
+  }
+
+  /* What it holds may be drawn a little to its side as a swipe lands
+     (`landingSteps`), which is not to make the row any longer. */
+  .timeline-place {
+    contain: layout;
   }
 }
 
