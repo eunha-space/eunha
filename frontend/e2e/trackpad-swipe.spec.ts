@@ -70,7 +70,8 @@ test('a trackpad goes to the timeline beside this one, and each is where it was 
   await swipe(page, 400)
   await expect(page).toHaveURL(/\/$/)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  // Less where room is kept for a scrollbar.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 })
 
 test('text selected past the side of a timeline does not bring in the next', async ({ page }) => {
