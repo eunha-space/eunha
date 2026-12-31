@@ -24,7 +24,17 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   addEventListener('touchstart', () => { moves = 0 }, { capture: true, passive: true })
   addEventListener('touchmove', (e) => { if (moves++ < 40) put('move ' + Math.round(e.touches[0].clientX) + ',' + Math.round(e.touches[0].clientY) + ' ' + at() + (e.cancelable ? '' : ' uncancelable')) }, { capture: true, passive: true })
   addEventListener('scrollend', (e) => { if (e.target.classList?.contains('timeline-scroller')) put('scrollend ' + at()) }, true)
-  const look = () => { const now = performance.now(); if (last && now - last > 60) put('slow ' + Math.round(now - last)); last = now; const s = state(); if (s !== was) { put('at ' + s); was = s } requestAnimationFrame(look) }
+  let let_go = 0
+  addEventListener('touchend', () => { let_go = performance.now() }, { capture: true, passive: true })
+  const drawn = () => {
+    const r = document.querySelector('.timeline-scroller')
+    if (!r || !let_go || performance.now() - let_go > 1100) return
+    const slide = r.querySelector(':scope > * > .timeline-slide')
+    const off = slide ? slide.getBoundingClientRect().left - slide.parentElement.getBoundingClientRect().left : 0
+    const bar = document.querySelector('[data-slot="timeline-indicator"]')?.getBoundingClientRect()
+    put('frame ' + Math.round(performance.now() - let_go) + ' ' + r.scrollLeft.toFixed(1) + ' ' + (r.scrollLeft - off).toFixed(1) + ' ' + (bar ? bar.left.toFixed(1) : ''))
+  }
+  const look = () => { drawn(); const now = performance.now(); if (last && now - last > 60) put('slow ' + Math.round(now - last)); last = now; const s = state(); if (s !== was) { put('at ' + s); was = s } requestAnimationFrame(look) }
   requestAnimationFrame(look)
   setInterval(() => { const s = state(); if (s !== was) { put('at ' + s + ' (timer)'); was = s } if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 300)
   // Where the first post's bookmark button is.
@@ -74,5 +84,5 @@ createServer(async (req, res) => {
     return res.end(readFileSync(file))
   }
   res.writeHead(200, { 'content-type': 'text/html' })
-  res.end(index.replace('</head>', `<style>${variants[Number(url.searchParams.get('v') ?? 0)]}</style></head>`))
+  res.end(index.replace('</head>', `<style>:is(.timeline-peek,.timeline-rest)::after{content:'';position:absolute;left:0;top:0;width:6px;height:9000px;background:#f0f;z-index:99}${variants[Number(url.searchParams.get('v') ?? 0)]}</style></head>`))
 }).listen(8099)

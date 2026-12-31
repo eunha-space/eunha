@@ -151,5 +151,27 @@
 - (void)testImagesHost { [[XCUIApplication new] launch]; [self images]; }
 - (void)testHost { self.host = YES; [[XCUIApplication new] launch]; [self go]; }
 - (void)testPlain { XCUIApplication *app = [XCUIApplication new]; app.launchEnvironment = @{@"LAB": @"plain"}; [app launch]; [self go]; }
+- (void)lands {
+  self.paths = [NSMutableArray new];
+  [NSThread sleepForTimeInterval:8];
+  [self say:@"check 0 0 opened"];
+  for (int k = 0; k < 4; k++) for (NSNumber *t in @[@0.25, @0.4, @0.7]) {
+    // Let go a third, half and two thirds of the way.
+    double len = k == 0 ? 150 : k == 1 ? 210 : k == 2 ? 280 : 120;
+    [self x:345 to:345 - len in:t.doubleValue gap:0];
+    [self play:[NSString stringWithFormat:@"on %.0f in %.2f", len, t.doubleValue] expect:1];
+    [self x:55 to:335 in:0.4 gap:0];
+    [self play:@"back" expect:0];
+  }
+  // Two in quick succession, and there and back.
+  for (NSNumber *g in @[@0.15, @0.3, @0.5]) for (int k = 0; k < 3; k++) {
+    [self x:345 to:85 in:0.35 gap:0]; [self x:345 to:85 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", g.doubleValue] expect:2];
+    [self x:55 to:315 in:0.35 gap:0]; [self x:55 to:315 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"two back, %.2f apart", g.doubleValue] expect:0];
+    [self x:345 to:85 in:0.35 gap:0]; [self x:55 to:315 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"on and back, %.2f apart", g.doubleValue] expect:0];
+  }
+  [self say:@"end"];
+}
+- (void)testLands { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self lands]; }
+- (void)testLandsHost { [[XCUIApplication new] launch]; [self lands]; }
 - (void)testSafari { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self go]; }
 @end

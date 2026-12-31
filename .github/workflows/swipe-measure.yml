@@ -1,8 +1,8 @@
-# Only on this branch: whether the timelines' row is ever left stuck.
-name: Swipe measure
+# Only on this branch: how soon a swipe comes to rest.
+name: Lands measure
 on:
   push:
-    branches: [swipe-measure]
+    branches: [lands-lab]
     paths: ['.github/swipe-lab/run.sh', '.github/swipe-lab/UITests/**', '.github/workflows/swipe-measure.yml']
 permissions:
   contents: read
@@ -14,20 +14,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: final, ref: origin/image-swipe, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '["","","","",""]' }
+          - { name: lands, mode: safari, test: testLands, url: 'http://localhost:8099/' }
+          - { name: lands, mode: host, test: testLandsHost, url: '' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: git checkout ${{ matrix.ref }} -- frontend
+      - run: git checkout origin/main -- frontend
       - uses: pnpm/action-setup@v4
         with: { package_json_file: frontend/package.json }
       - uses: actions/setup-node@v4
         with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
       - working-directory: frontend
-        run: pnpm install --frozen-lockfile && pnpm exec vite build --outDir dist-lab --emptyOutDir --logLevel warn
+        run: pnpm install --frozen-lockfile && pnpm exec vite build --outDir dist-now --emptyOutDir --logLevel warn && git checkout -q origin/swipe-lands -- src && pnpm exec vite build --outDir dist-new --emptyOutDir --logLevel warn
       - run: |
-          (which xcodegen || brew install -q xcodegen) 2>&1 | tail -3
+          (which xcodegen || brew install -q xcodegen; which ffmpeg || brew install -q ffmpeg) 2>&1 | tail -3
           udid=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
           d=json.load(sys.stdin)['devices']
@@ -41,4 +42,3 @@ jobs:
           xcodebuild build-for-testing -project .github/swipe-lab/Lab.xcodeproj -scheme Lab -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd" -quiet 2>&1 | grep -E "error|FAILED" | head -30
       - run: bash .github/swipe-lab/run.sh ${{ matrix.mode }} ${{ matrix.test }} '${{ matrix.url }}'
         timeout-minutes: 25
-        env: { LAB_CSS: "${{ matrix.css }}" }
