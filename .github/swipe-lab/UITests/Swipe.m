@@ -165,7 +165,7 @@
   [self say:@"end"];
 }
 - (void)testTop {
-  for (NSString *bar in @[@"native", @"asked", @"refused"]) {
+  for (NSString *bar in @[@"asked"]) {
     XCUIApplication *app = [XCUIApplication new];
     app.launchEnvironment = @{@"BAR": bar};
     [app launch];
@@ -175,11 +175,11 @@
     CGRect f = b.frame;
     [self say:[NSString stringWithFormat:@"BAR %@ home at %.0f %.0f %.0f %.0f", bar, f.origin.x, f.origin.y, f.size.width, f.size.height]];
     CGPoint at = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f));
-    for (int k = 0; k < 6; k++) {
+    for (int k = 0; k < 12; k++) {
       // The page puts itself down again 2.6 s after a tap (serve.mjs).
       [self from:at to:at in:0 gap:0 hold:0.06];
       [self play:[NSString stringWithFormat:@"%@ %d", bar, k] expect:0];
-      [NSThread sleepForTimeInterval:3.5];
+      [NSThread sleepForTimeInterval:4];
     }
     [app terminate];
   }

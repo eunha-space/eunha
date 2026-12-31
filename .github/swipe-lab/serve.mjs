@@ -26,9 +26,18 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   addEventListener('scrollend', (e) => { if (e.target.classList?.contains('timeline-scroller')) put('scrollend ' + at()) }, true)
   let asked = 0
   for (const type of ['eunha:open', 'lab:tap']) addEventListener(type, () => { asked = performance.now(); put('TAP ' + Math.round(scrollY)) }, true)
-  let far = 0
-  if (window.eunhaHost) setInterval(() => { if (scrollY < 5 && performance.now() - asked > 2600 && document.documentElement.scrollHeight > 5000) window.scrollTo(0, [900, 3000, 6000][far++ % 3]) }, 200)
-  const tall = () => { if (asked && performance.now() - asked < 2600) put('y ' + Math.round(performance.now() - asked) + ' ' + Math.round(scrollY) + ' ' + document.documentElement.scrollHeight) }
+  // Down again by itself a while after a tap: a little, further, and through pages that load.
+  let far = 0, goal = 0
+  if (window.eunhaHost) setInterval(() => {
+    if (performance.now() - asked < 2600 || document.documentElement.scrollHeight < 5000) return
+    if (scrollY < 5 && !goal) { goal = [900, 3000, 6000, 14000][far++ % 4] }
+    if (!goal) return
+    const h = document.documentElement.scrollHeight
+    if (h > goal + 2000) { window.scrollTo(0, goal); goal = 0 } else window.scrollTo(0, h)
+  }, 200)
+  // What is under a point a third of the way down, and where it is.
+  const seen = () => { for (const x of [200, 60]) { const el = document.elementFromPoint(x, 300)?.closest('[data-post]'); if (el) return (el.textContent.match(/(home|local|other) (\d+)\./)?.[0] ?? '?').replace(' ', '') + '@' + Math.round(el.getBoundingClientRect().top) } return 'none' }
+  const tall = () => { if (asked && performance.now() - asked < 2600) put('y ' + Math.round(performance.now() - asked) + ' ' + Math.round(scrollY) + ' ' + document.documentElement.scrollHeight + ' ' + seen()) }
   let let_go = 0
   addEventListener('touchend', () => { let_go = performance.now() }, { capture: true, passive: true })
   const drawn = () => {
@@ -52,7 +61,7 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
 </script>`
 const variants = JSON.parse(process.env.LAB_CSS || '[""]')
 const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
-let where = ''
+let where = '', newest = 5001, asks = 0
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost:8099')
   const json = (body) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
@@ -78,7 +87,10 @@ createServer(async (req, res) => {
     if (url.pathname === '/api/v2/instance') return json({ title: 'Example', domain: 'e.invalid', registrations: { enabled: false }, configuration: { timelines_access: { live_feeds: { local: 'public', remote: 'public' } } } })
     if (url.pathname.startsWith('/api/v1/timelines/')) {
       const feed = url.pathname.includes('home') ? 'home' : url.searchParams.get('local') === 'true' ? 'local' : 'other'
-      const top = Number(url.searchParams.get('max_id') ?? 5001) - 1
+      const first = !url.searchParams.get('max_id')
+      if (first && feed === 'home') newest += 4
+      const top = Number(url.searchParams.get('max_id') ?? (feed === 'home' ? newest : 5001)) - 1
+      if (process.env.PACE) await new Promise((done) => setTimeout(done, first ? [120, 260, 420, 700][asks++ % 4] : 60))
       return json(Array.from({ length: 20 }, (_, i) => post(feed, top - i)))
     }
     return json([])
