@@ -17,6 +17,7 @@ const REST = 100
 const STILL = 10
 // With less than this to go, in pixels, the row is left to get there itself.
 const NEAR = 16
+const V = Number(new URLSearchParams(window.location.search).get('v') ?? 1)
 
 /** How far `row` has to scroll for the one at `place` to be right in it. */
 const awayFrom = (row: HTMLElement, place: number) =>
@@ -55,12 +56,15 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
   const tie = useRef<Animation | null>(null)
   // What has the timelines ahead of the row, and by how much.
   const landing = useRef<{ steps: Step[]; ties: Animation[] } | null>(null)
+  const early = useRef<Animation[]>([])
   const dropLanding = useCallback(() => {
     for (const it of landing.current?.ties ?? []) it.cancel()
     landing.current = null
   }, [])
   const dropBar = useCallback(() => {
     dropLanding()
+    for (const it of early.current) it.cancel()
+    early.current = []
     tie.current?.cancel()
     tie.current = null
     putBarDown(bar.current)
@@ -131,12 +135,36 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
       const at = row.scrollLeft
       const most = row.scrollWidth - row.clientWidth
       const to = at + awayFrom(row, place)
-      if (!tie.current || at <= 0 || at >= most || Math.abs(to - at) < NEAR) return
+      if (V === 0 || at <= 0 || at >= most || Math.abs(to - at) < NEAR) return
+      if (V === 4) {
+        row.scrollTo({ left: to, behavior: 'smooth' })
+        return
+      }
+      if (V === 6) {
+        const began = performance.now()
+        row.style.scrollSnapType = 'none'
+        const step = () => {
+          const t = Math.min(1, (performance.now() - began + 16) / 200)
+          if (fingers.current.size > 0) { row.style.scrollSnapType = ''; return }
+          row.scrollLeft = to - (to - at) * (1 - t) ** 2
+          if (t < 1) requestAnimationFrame(step)
+          else row.style.scrollSnapType = ''
+        }
+        step()
+        return
+      }
+      if (!tie.current) return
       // One caught as it landed goes on from where it is drawn.
       const steps = landingSteps({ at, shown: landing.current ? shownAt(landing.current.steps, at) : at }, to)
       const looks = steps.map(({ at, shown }) => ({ offset: Math.min(1, Math.max(0, at / most)), transform: `translateX(${at - shown}px)` }))
       const last = row.children.length - 1
-      retieBar(bar.current!, tie.current, steps.map(({ shown }, i) => ({ at: looks[i].offset, tab: Math.min(last, Math.max(0, (shown / most) * last)) })))
+      if (V !== 3) retieBar(bar.current!, tie.current, steps.map(({ shown }, i) => ({ at: looks[i].offset, tab: Math.min(last, Math.max(0, (shown / most) * last)) })))
+      if (V === 2) return
+      const frames = [{ ...looks[0], offset: 0 }, ...looks, { ...looks.at(-1)!, offset: 1 }]
+      if (V === 5) {
+        for (const it of early.current) (it.effect as KeyframeEffect).setKeyframes(frames)
+        return
+      }
       const ties = [...row.querySelectorAll<HTMLElement>(':scope > * > .timeline-slide')].map((slide) =>
         slide.animate(
           [{ ...looks[0], offset: 0 }, ...looks, { ...looks.at(-1)!, offset: 1 }],
@@ -198,6 +226,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
       if (!bar.current) {
         bar.current = liftBar(row.closest<HTMLElement>('.page-frame')!)
         tie.current = bar.current && tieBar(bar.current, row)
+        if (V === 5) early.current = [...row.querySelectorAll<HTMLElement>(':scope > * > .timeline-slide')].map((slide) => slide.animate([{ transform: 'translateX(0px)' }, { transform: 'translateX(0px)' }], { timeline: rowTimeline(row)!, fill: 'both' }))
       }
       if (bar.current && !tie.current) drawBar(bar.current, before, after, at - before)
       if (lift.current && fingers.current.size === 0) {
