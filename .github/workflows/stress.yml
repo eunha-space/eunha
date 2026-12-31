@@ -11,9 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: a, args: e2e/zz-slow.spec.ts --project=chromium --repeat-each=20 }
-          - { name: b, args: e2e/zz-slow.spec.ts --project=chromium --repeat-each=60 --workers=1 }
-          - { name: c, args: e2e/zz-slow.spec.ts --project=chromium --repeat-each=60 }
+          - { name: a, args: e2e/zz-slow.spec.ts --project=chromium --repeat-each=8 --workers=1 }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

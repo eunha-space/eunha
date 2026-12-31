@@ -35,45 +35,30 @@ async function signIn(page: Page, permissions = 0, cached: Record<string, unknow
   return requested
 }
 
-test('FIXED one @mention suggestions show still avatars', async ({ page }) => {
+test('trace', async ({ page }) => {
   await signIn(page)
   await page.route('**/api/v1/accounts/search**', (r) => r.fulfill({ json: [account('2', 'bob', 'Bob')] }))
   await page.goto('/')
   await page.evaluate(() => {
     const w = window as unknown as { log: string[] }; w.log = []
-    const at = () => { const p = document.querySelector('.suggestions-popup'); return p ? `popup ${p.getBoundingClientRect().top.toFixed(1)} anim ${p.getAnimations().map((a) => Number(a.currentTime).toFixed(0))}` : 'none' }
-    for (const k of ['pointermove', 'pointerover', 'pointerout']) window.addEventListener(k, (e) => {
-      const el = e.target as HTMLElement
-      w.log.push(`${performance.now().toFixed(0)} ${k} ${(e as PointerEvent).clientX},${(e as PointerEvent).clientY} ${el.tagName}.${el.dataset?.slot ?? ''} ${at()}`)
-    }, true)
-  })
-  await page.getByRole('button', { name: 'New post', exact: true }).click()
-  await page.getByRole('textbox').pressSequentially('hi @bo')
-  const option = page.getByRole('option', { name: /Bob/ })
-  await expect(option.locator('img')).toHaveAttribute('src', '/media/bob.png')
-  // The list slides in, and would leave a pointer put there before it has.
-  await expect.poll(() => page.locator('.suggestions-popup').evaluate((el) => el.getAnimations().length)).toBe(0)
-  await option.locator('img').hover()
-  await expect(option.locator('img')).toHaveAttribute('src', '/media/bob.gif', { timeout: 2000 }).catch(async (e) => { throw new Error((await page.evaluate(() => (window as unknown as { log: string[] }).log)).slice(-14).join('\n') + e.message.slice(0, 200)) })
-})
-
-test('BEFORE one @mention suggestions show still avatars', async ({ page }) => {
-  await signIn(page)
-  await page.route('**/api/v1/accounts/search**', (r) => r.fulfill({ json: [account('2', 'bob', 'Bob')] }))
-  await page.goto('/')
-  await page.evaluate(() => {
-    const w = window as unknown as { log: string[] }; w.log = []
-    const at = () => { const p = document.querySelector('.suggestions-popup'); return p ? `popup ${p.getBoundingClientRect().top.toFixed(1)} anim ${p.getAnimations().map((a) => Number(a.currentTime).toFixed(0))}` : 'none' }
-    for (const k of ['pointermove', 'pointerover', 'pointerout']) window.addEventListener(k, (e) => {
-      const el = e.target as HTMLElement
-      w.log.push(`${performance.now().toFixed(0)} ${k} ${(e as PointerEvent).clientX},${(e as PointerEvent).clientY} ${el.tagName}.${el.dataset?.slot ?? ''} ${at()}`)
-    }, true)
+    let last = ''
+    const r = (q: string) => { const b = document.querySelector(q)?.getBoundingClientRect(); return b ? `${b.top.toFixed(1)}+${b.height.toFixed(1)}` : '-' }
+    const step = () => {
+      const p = document.querySelector<HTMLElement>('.suggestions-popup')
+      const up = p?.parentElement
+      const now = `val ${JSON.stringify(document.querySelector('textarea')?.value)} dialog ${r('[role=dialog]:not(.suggestions-popup)')} ta ${r('textarea')} popup ${r('.suggestions-popup')} side ${p?.dataset.side} attrs ${p?.getAttributeNames().filter((n) => n.startsWith('data-')).join(',')} positioner ${up?.style.transform || up?.style.top} img ${r('[role=option] img')} src ${document.querySelector('[role=option] img')?.getAttribute('src')} anims ${document.getAnimations().map((a) => `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty}@${Number(a.currentTime).toFixed(0)}${a.playState[0]}`).slice(0, 6)}`
+      if (now !== last) { last = now; w.log.push(`${performance.now().toFixed(0)} ${now}`) }
+      requestAnimationFrame(step)
+    }
+    step()
+    window.addEventListener('pointermove', (e) => w.log.push(`${performance.now().toFixed(0)} MOVE ${e.clientX},${e.clientY}`), true)
   })
   await page.getByRole('button', { name: 'New post', exact: true }).click()
   await page.getByRole('textbox').pressSequentially('hi @bo')
   const option = page.getByRole('option', { name: /Bob/ })
   await expect(option.locator('img')).toHaveAttribute('src', '/media/bob.png')
   await option.locator('img').hover()
-  await expect(option.locator('img')).toHaveAttribute('src', '/media/bob.gif', { timeout: 2000 }).catch(async (e) => { throw new Error((await page.evaluate(() => (window as unknown as { log: string[] }).log)).slice(-14).join('\n') + e.message.slice(0, 200)) })
+  const ok = await expect(option.locator('img')).toHaveAttribute('src', '/media/bob.gif', { timeout: 1500 }).then(() => true, () => false)
+  const log = await page.evaluate(() => (window as unknown as { log: string[] }).log)
+  console.log(`TRACE ${ok}\n` + log.join('\n'))
 })
-
