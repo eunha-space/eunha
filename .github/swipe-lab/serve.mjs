@@ -19,8 +19,6 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
   Object.defineProperty(Element.prototype, 'scrollLeft', { ...own, set(v) { put('SET scrollLeft ' + v); own.set.call(this, v) } })
   for (const name of ['scrollTo', 'scrollIntoView', 'focus']) { const was = Element.prototype[name] ?? HTMLElement.prototype[name]; const home = Element.prototype[name] ? Element.prototype : HTMLElement.prototype; home[name] = function (...a) { put('CALL ' + name + ' ' + this.className?.toString().slice(0, 30)); return was.apply(this, a) } }
-  let active = ''
-  setInterval(() => { const a = [...document.querySelectorAll(':active')].pop()?.tagName ?? ''; if (a !== active) { put('active ' + a); active = a } }, 16)
   document.addEventListener('scroll', (e) => { if (e.target === document) put('window scroll ' + Math.round(scrollY)) }, true)
   let moves = 0
   addEventListener('touchstart', () => { moves = 0 }, { capture: true, passive: true })
@@ -32,8 +30,8 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   addEventListener('error', (e) => put('error ' + e.message))
 })()
 </script>`
-const css = process.env.LAB_CSS ? `<style>${process.env.LAB_CSS}</style>` : ''
-const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject).replace('</head>', css + '</head>')
+const variants = JSON.parse(process.env.LAB_CSS || '[""]')
+const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost:8099')
   const json = (body) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
@@ -66,5 +64,5 @@ createServer(async (req, res) => {
     return res.end(readFileSync(file))
   }
   res.writeHead(200, { 'content-type': 'text/html' })
-  res.end(index)
+  res.end(index.replace('</head>', `<style>${variants[Number(url.searchParams.get('v') ?? 0)]}</style></head>`))
 }).listen(8099)

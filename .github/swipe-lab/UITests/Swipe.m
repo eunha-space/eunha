@@ -131,12 +131,13 @@
   self.paths = [NSMutableArray new];
   [NSThread sleepForTimeInterval:8];
   [self say:@"check 0 0 opened"];
-  for (int k = 0; k < 2; k++) for (NSNumber *r in @[@0, @0.2]) for (NSNumber *y in @[@480, @225]) {
-    self.Y = y.doubleValue;
-    self.rests = r.doubleValue;
-    NSString *what = y.intValue > 300 ? @"image" : @"words";
-    [self x:345 to:65 in:0.45 gap:0]; [self play:[NSString stringWithFormat:@"on from %@, after %.2f", what, self.rests] expect:1];
-    [self x:55 to:335 in:0.45 gap:0]; [self play:[NSString stringWithFormat:@"back from %@, after %.2f", what, self.rests] expect:0];
+  for (int k = 0; k < 10; k++) {
+    BOOL words = k % 5 == 4;
+    double t = k % 2 ? 0.45 : 0.7;
+    self.Y = words ? 225 : k % 3 ? 440 : 480;
+    [self x:345 to:65 in:t gap:0]; [self play:[NSString stringWithFormat:@"on from %@ in %.2f", words ? @"words" : @"image", t] expect:1];
+    if (k % 2) [self x:55 to:335 in:0.45 gap:0]; else { self.Y = 225; [self x:55 to:335 in:0.45 gap:0]; }
+    [self play:@"back" expect:0];
   }
   [self say:@"end"];
 }
