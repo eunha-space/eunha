@@ -2097,12 +2097,12 @@ html[data-pull-to-refresh] {
   overscroll-behavior-y: none;
 }
 
-/* The bars stay where they are as the list makes room for the circle: the
-   header is fixed, `.pull-gap` stands in for it in the page,
-   and a finger on either bar scrolls nothing up or down. But a page a finger
-   is moving, and the one under it (`useBackSwipe`), each take their header
-   along, and what is fixed in a page being moved is at its start, however far
-   down that is scrolled: there it is sticky, and takes its own room. */
+/* The bars stay where they are, over the circle as it comes out from under them:
+   the header is fixed, `.pull-gap` stands in for it in the page, and a finger on
+   either bar scrolls nothing up or down. But a page a finger is moving, and the
+   one under it (`useBackSwipe`), each take their header along, and what is fixed
+   in a page being moved is at its start, however far down that is scrolled:
+   there it is sticky, and takes its own room. */
 @media (max-width: 767px) {
   html[data-pull-to-refresh] .mobile-header:not(:is(.page-over, .page-before) *) {
     position: fixed;
@@ -2120,48 +2120,31 @@ html[data-pull-to-refresh] {
   }
 }
 
-/* As tall as the header, with its margins, and while a pull's reload is out
-   taller by the room the circle turns in (`GAP` in pull-to-refresh.tsx). */
+/* As tall as the header, with its margins, and no taller for the circle, which
+   turns over the list rather than move it. */
 .pull-gap {
   flex: none;
-  box-sizing: content-box;
   height: var(--mobile-header-height, 0px);
   margin-block: calc(var(--frame-gutter, 0px) * -1) var(--frame-gutter, 0px);
-  /* Not the height, which each page learns of as it is drawn. */
-  transition: padding-bottom 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .mobile-header:has(.timeline-tabs) + .pull-gap {
   margin-bottom: 0;
 }
 
-.pull-gap[data-open] {
-  padding-bottom: 3.5rem;
-}
-
-/* On a page with a title or tabs of its own the circle's room is under those
-   (`PullRoom`), not under the top bar. While the page is pulled they are fixed
-   to the screen, and this is as tall as they were. */
+/* On a page with a title or tabs of its own the circle comes out from under those
+   (`PullRoom`), not from under the top bar. While the page is pulled they are
+   fixed to the screen, and this is as tall as they were. */
 .pull-room {
   flex: none;
-  box-sizing: content-box;
   height: 0;
-  transition: padding-bottom 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.page-frame:has(> .pull-room) .pull-gap[data-open] {
-  padding-bottom: 0;
-}
-
-.page-frame:has(.pull-gap[data-open]) > .pull-room {
-  padding-bottom: 3.5rem;
 }
 
 /* The component writes how far the pull has come (`--pull`, a length, and
    `--pull-progress` and `--pull-turn`) on every move of the finger. Only
    transforms and opacity follow it, so no move lays the page out again.
-   Under the finger there is no transition; let go, the circle settles in
-   the gap or fades back up (`LEAVE_MS` in pull-to-refresh.tsx). */
+   Under the finger there is no transition; let go, the circle settles
+   where it turns or fades back up (`LEAVE_MS` in pull-to-refresh.tsx). */
 .pull-to-refresh {
   top: calc(var(--pull-from, var(--mobile-header-height, 0px)) - 2.5rem);
   transform: translate3d(0, var(--pull, 0px), 0);
@@ -2243,9 +2226,7 @@ html[data-pull-to-refresh] {
 
 @media (prefers-reduced-motion: reduce) {
   .pull-to-refresh,
-  .pull-to-refresh > span,
-  .pull-gap,
-  .pull-room {
+  .pull-to-refresh > span {
     transition: none !important;
   }
 }

@@ -22,9 +22,7 @@ const PULL_DISTANCE = 128
 // go refreshes.
 const GIVE = 8
 const GIVE_DISTANCE = 40
-// The gap the list leaves for the circle while it reloads, kept in step with
-// `.pull-gap` and `.pull-room` in styles.css, and how far down puts the circle in its middle.
-const GAP = 56
+// How far down the circle turns while the page reloads.
 const REST = 50
 // A finger that has moved less than this has not chosen a direction yet.
 const SLOP = 8
@@ -53,8 +51,8 @@ type Stage = 'idle' | 'pulling' | 'refreshing' | 'leaving'
 /**
  * Where a page's list begins, right under the last line of its heading: its
  * tabs (`HeadingTabs`, `PageTabs`), or its title where it has none
- * (`PageHeader`). The circle shows here rather than under the top bar, and the
- * gap it turns in opens here. A page without one is pulled from the top bar.
+ * (`PageHeader`). The circle comes out from here rather than from under the top
+ * bar. A page without one is pulled from the top bar.
  */
 export function PullRoom() {
   const [enabled] = useState(isStandalone)
@@ -96,20 +94,19 @@ function pinHeading(room: HTMLElement, cover: HTMLElement): Pinned {
 
 /**
  * The circle, and the space the header leaves in the page. The page itself does
- * not move as it is pulled: the circle comes down over the list, out from under
- * the header, and once let go the list makes room for it. An iPhone's page
- * would otherwise bounce, after which Safari's engine leaves what is fixed to
- * the screen as far off its place as the bounce was, for as long as nothing
- * lays the page out again (styles.css turns the bounce off). A page's own title
- * and tabs (`PullRoom`) are fixed only while it is pulled, as they otherwise
- * scroll with it.
+ * not move, neither as it is pulled nor once let go: the circle comes down over
+ * the list, out from under the header, and turns there. An iPhone's page would
+ * otherwise bounce, after which Safari's engine leaves what is fixed to the
+ * screen as far off its place as the bounce was, for as long as nothing lays the
+ * page out again (styles.css turns the bounce off). A page's own title and tabs
+ * (`PullRoom`) are fixed only while it is pulled, as they otherwise scroll with
+ * it.
  */
 export function PullToRefresh() {
   const intl = useIntl()
   const [enabled] = useState(isStandalone)
   const [stage, setStage] = useState<Stage>('idle')
   const [ready, setReady] = useState(false)
-  const [gap, setGap] = useState(false)
   const stageRef = useRef(stage)
   const readyRef = useRef(false)
   const circle = useRef<HTMLDivElement>(null)
@@ -206,7 +203,6 @@ export function PullToRefresh() {
         start = null
         pull.current = REST
         refreshPage()
-        setGap(true)
         go('refreshing')
       } else {
         leave()
@@ -242,19 +238,6 @@ export function PullToRefresh() {
     if (stage === 'refreshing' && phase !== 'active') go('leaving')
   }, [stage, phase])
 
-  // The gap closes with the reload in, unless it has been scrolled away:
-  // closing it above the screen would shift what is being read, so it waits
-  // until it is about to be seen again.
-  useEffect(() => {
-    if (!gap || stage === 'refreshing') return
-    const close = () => {
-      if (window.scrollY < GAP) setGap(false)
-    }
-    close()
-    window.addEventListener('scroll', close, { passive: true })
-    return () => window.removeEventListener('scroll', close)
-  }, [gap, stage])
-
   useEffect(() => {
     if (stage !== 'leaving') return
     const timer = window.setTimeout(() => {
@@ -270,7 +253,7 @@ export function PullToRefresh() {
   const refreshing = stage === 'refreshing'
   return (
     <>
-      <div ref={space} className="pull-gap md:hidden" data-open={gap || undefined} aria-hidden />
+      <div ref={space} className="pull-gap md:hidden" aria-hidden />
       <div ref={cover} className="bg-background pointer-events-none fixed inset-x-0 top-0 z-26 hidden" aria-hidden />
       {stage !== 'idle' && (
         <div

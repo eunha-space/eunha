@@ -271,8 +271,8 @@ that has one, as an installed app reaches the bottom of the screen. In the
 installed app, which has no reload button and no pull to refresh of the
 browser's, pulling the page down from its top reloads it in place, as clicking
 the navigation's row for the page already open does. A circle comes down over
-the list with the finger, and once let go the list makes room for it while the
-page reloads; the header, the page's title and tabs, and the tab bar stay where
+the list with the finger, and once let go turns there while the page reloads;
+the list, the header, the page's title and tabs, and the tab bar all stay where
 they are. The page does not bounce at its ends there, as an iPhone's otherwise
 do, because Safari's engine can leave a fixed header out of its place after a
 bounce. A finger moved left or right across a timeline takes it along and brings

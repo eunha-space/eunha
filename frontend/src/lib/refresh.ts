@@ -94,9 +94,9 @@ export const isHomeTimeline = (pathname: string) => ['/', '/local', '/public'].i
 /** `floor`: how far down the page its list starts, if not at the top (a profile's tabs). */
 export function refreshPage(floor = 0) {
   const mine = ++run
-  // Glides up while the page loads again. Not when already there: pulled
-  // down (`PullToRefresh`), an iPhone's page is above its top, and a scroll
-  // would cut short its spring back (`scrollToTop` leaves it). On a touch
+  // Glides up while the page loads again. Not when already there: an
+  // iPhone's page in a browser's tab can have been pulled above its top, and a
+  // scroll would cut short its spring back (`scrollToTop` leaves it). On a touch
   // screen it moves as iOS does when the status bar is tapped.
   scrollToTop(window, undefined, floor, matchMedia('(pointer: coarse)').matches)
   set(feeds > 0

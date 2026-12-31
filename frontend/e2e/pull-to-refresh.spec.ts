@@ -141,20 +141,34 @@ test('the circle turns ready where letting go refreshes', async ({ page }) => {
   await expect(circle).not.toHaveAttribute('data-ready')
 })
 
-test('the list comes down for the circle, and the header stays put', async ({ page }) => {
+// Every place `selector` has been at since, on every frame.
+const placesOf = async (page: Page, selector: string) => {
+  await page.evaluate((selector) => {
+    const w = window as unknown as { places: Set<number> }
+    w.places = new Set()
+    const look = () => {
+      const el = document.querySelector(selector)
+      if (el) w.places.add(Math.round(el.getBoundingClientRect().top))
+      requestAnimationFrame(look)
+    }
+    look()
+  }, selector)
+  return () => page.evaluate(() => [...(window as unknown as { places: Set<number> }).places])
+}
+
+test('neither the list nor the header moves for the circle, pulled or let go', async ({ page }) => {
   await signedIn(page, true)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   const header = page.locator('.mobile-header')
-  const gap = page.locator('.pull-gap')
   await expect(header).toHaveCSS('position', 'fixed')
   const box = (await header.boundingBox())!
-  const height = async () => (await gap.boundingBox())!.height
-  const rest = await height()
+  const places = await placesOf(page, '.timeline-pager')
   await pull(page, 200)
-  await expect.poll(height).toBeGreaterThan(rest)
+  await expect(page.getByRole('status', { name: 'Refreshing' })).toBeVisible()
   expect(await header.boundingBox()).toEqual(box)
-  await expect.poll(height).toBe(rest)
+  await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
+  expect(await places()).toHaveLength(1)
 })
 
 // Explore and Notifications have tabs under their title; Messages has only the title.
@@ -163,7 +177,7 @@ for (const [path, heading] of [
   ['/notifications', '.heading-tabs'],
   ['/messages', '.page-rule'],
 ]) {
-  test(`on ${path} the circle and its gap are under the page's own heading`, async ({ page }) => {
+  test(`on ${path} the circle comes out from under the page's own heading`, async ({ page }) => {
     await signedIn(page, true)
     for (const url of ['**/api/v1/trends/**', '**/api/v1/conversations**', '**/api/v1/notifications**']) {
       await page.route(url, (r) => r.fulfill({ json: [] }))
@@ -178,20 +192,20 @@ for (const [path, heading] of [
       return box.y + box.height
     }
 
+    const places = await placesOf(page, '.pull-room + *')
+
     // The heading is fixed over the circle while the page is pulled.
     await pull(page, 200, false)
     await expect(bar).toHaveCSS('position', 'fixed')
     await expect.poll(async () => (await circle.boundingBox())!.y).toBeGreaterThan(await bottom())
     await page.evaluate(() => window.dispatchEvent(new TouchEvent('touchend', { touches: [] })))
 
-    // Let go, the gap opens there, not over the heading.
+    // Let go, the circle turns there, and with it gone the heading scrolls with
+    // the page again. What is under it has not moved.
     await expect(page.getByRole('status', { name: 'Refreshing' })).toBeVisible()
-    await expect(page.locator('.pull-room')).not.toHaveCSS('padding-bottom', '0px')
-    await expect(page.locator('.pull-gap')).toHaveCSS('padding-bottom', '0px')
-
-    // And with the circle gone it scrolls with the page again.
     await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
     await expect(bar).not.toHaveCSS('position', 'fixed')
+    expect(await places()).toHaveLength(1)
   })
 }
 
