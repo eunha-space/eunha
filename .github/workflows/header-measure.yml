@@ -8,13 +8,12 @@ permissions:
 jobs:
   measure:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: host, test: testHost, url: '' }
-          - { name: now, ref: a06753010a68feb75b52ad980b5168f05317ab57, mode: installed, test: testSafari, url: 'http://localhost:8099/?standalone' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
@@ -42,4 +41,4 @@ jobs:
           (cd .github/header-lab && xcodegen -q)
           xcodebuild build-for-testing -project .github/header-lab/Lab.xcodeproj -scheme Lab -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd" -quiet 2>&1 | tail -30
       - run: bash .github/header-lab/run.sh ${{ matrix.mode }} ${{ matrix.test }} '${{ matrix.url }}'
-        timeout-minutes: 12
+        timeout-minutes: 24

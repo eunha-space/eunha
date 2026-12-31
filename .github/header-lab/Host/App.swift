@@ -20,7 +20,7 @@ struct Page: UIViewRepresentable {
         """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = PageView(frame: .zero, configuration: c)
         view.allowsBackForwardNavigationGestures = true
-        view.load(URLRequest(url: URL(string: "http://localhost:8099/")!))
+        view.load(URLRequest(url: URL(string: "http://localhost:8099/?" + (ProcessInfo.processInfo.environment["LOOK"] ?? ""))!))
         return view
     }
     func updateUIView(_ view: WKWebView, context: Context) {}

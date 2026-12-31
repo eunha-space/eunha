@@ -36,7 +36,7 @@ final class Scroll: XCTestCase {
     }
     func scroll(_ app: XCUIApplication) {
         sleep(6)
-        for wait in [0.05, 0.15, 0.3, 0.6, 1.0, 1.6] {
+        for wait in [0.02, 0.1, 0.25, 0.5, 1.0] {
             say("pull, scroll after \(wait) s")
             let end = 0.4
             let start = end + 0.01 + wait
@@ -71,9 +71,14 @@ final class Scroll: XCTestCase {
         }
     }
     func testHost() {
-        let app = XCUIApplication()
-        app.launch()
-        scroll(app)
+        for look in ["now", "now-busy", "sticky-busy"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["LOOK"] = look
+            app.launch()
+            say("LOOK \(look)")
+            scroll(app)
+            app.terminate()
+        }
     }
     func testSafari() {
         let app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
