@@ -37,6 +37,7 @@ const state = (page: Page) => page.evaluate(() => {
 for (const [name, userAgent] of [['iphone', IPHONE], ['android', ANDROID]]) test.describe(name, () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent })
   test('images', async ({ page }) => {
+    test.setTimeout(200_000)
     await open(page)
     const cdp = await page.context().newCDPSession(page)
     const out: string[] = []

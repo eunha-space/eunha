@@ -3,7 +3,7 @@ name: Swipe quick
 on:
   push:
     branches: [swipe-measure]
-    paths: ['.github/swipe-lab/quick-measure.spec.ts', '.github/workflows/swipe-quick.yml']
+    paths: ['.github/swipe-lab/images-measure.spec.ts', '.github/workflows/swipe-quick.yml']
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { ref: [origin/swipe-unstuck], run: ['--project=chromium images-measure'] }
-      # after the names
+      # images, longer
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
