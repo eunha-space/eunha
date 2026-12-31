@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { isStill } from './still-page.ts'
+
 // In an app that draws the navigation, a finger going right goes back from any
 // page, wherever on it and however it was opened: this goes through them all,
 // so that a page of its own kind is not found out by somebody's finger. Each is
@@ -78,8 +80,12 @@ async function swipe(page: Page, y: number, halfway?: () => Promise<void>, from 
 const go = (page: Page, path: string) => page.evaluate((detail) => {
   window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail }))
 }, path)
+/** The page notes where it is as it hears that it was scrolled, a frame later. */
+const scrollTo = (page: Page, top: number) => page.evaluate(async (top) => {
+  window.scrollTo(0, top)
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+}, top)
 const at = (page: Page) => page.evaluate(() => location.pathname + location.search)
-const isStill = (page: Page) => expect(page.locator('html')).not.toHaveAttribute('data-page-change')
 
 /** Where the header, its tabs and a post are, in the page itself or the one uncovered. */
 const parts = (page: Page, root: string) => page.locator(root).evaluate((frame) => {
@@ -139,8 +145,12 @@ async function goesBack(page: Page, open: () => Promise<void>, everywhere = fals
       return wrong
     }
     if (!isSame(under, was)) wrong.push(`${opened} at ${y}: under it ${JSON.stringify(under)}, was ${JSON.stringify(was)}`)
-    await page.waitForTimeout(100)
-    const after = await parts(page, '.page-frame')
+    // The page has to be where it was, not to have come there within so long.
+    let after = await parts(page, '.page-frame')
+    for (let i = 0; i < 20 && !isSame(after, was); i++) {
+      await page.waitForTimeout(100)
+      after = await parts(page, '.page-frame')
+    }
     if (!isSame(after, was)) wrong.push(`${opened} at ${y}: back at ${JSON.stringify(after)}, was ${JSON.stringify(was)}`)
   }
   if (swiped === 0) wrong.push('nowhere to swipe from')
@@ -166,7 +176,7 @@ for (const phone of ['an iPhone', 'another phone']) {
     for (const path of isIphone ? PAGES : TABBED) {
       test(`a finger goes back from ${path}`, async ({ page }) => {
         await openHome(page)
-        await page.evaluate(() => window.scrollTo(0, 700))
+        await scrollTo(page, 700)
         expect(await goesBack(page, () => go(page, path), TABBED.includes(path))).toEqual([])
       })
     }
@@ -174,7 +184,7 @@ for (const phone of ['an iPhone', 'another phone']) {
     for (const name of isIphone ? ['Profile', 'Search', 'Saved'] : []) {
       test(`a finger goes back from ${name}, opened from the drawer`, async ({ page }) => {
         await openHome(page)
-        await page.evaluate(() => window.scrollTo(0, 700))
+        await scrollTo(page, 700)
         expect(await goesBack(page, async () => {
           await page.getByRole('banner').getByRole('button').first().click()
           await page.locator('[data-slot="sidebar"][data-mobile="true"]').getByRole('link', { name, exact: true }).click()
@@ -197,8 +207,7 @@ for (const phone of ['an iPhone', 'another phone']) {
         await expect.poll(() => at(page)).toBe(first)
         await isStill(page)
         await page.waitForTimeout(400)
-        await page.evaluate(() => window.scrollTo(0, 500))
-        await page.waitForTimeout(50)
+        await scrollTo(page, 500)
         expect(await goesBack(page, () => go(page, second))).toEqual([])
       })
     }
@@ -303,7 +312,7 @@ test.describe('from the side of the screen', () => {
     })
     await openHome(page)
     await expect.poll(() => swipesBack(page)).toBe(false)
-    await page.evaluate(() => window.scrollTo(0, 700))
+    await scrollTo(page, 700)
     // On a profile's other tab too, where a finger from its middle goes to the tab before.
     for (const path of ['/@bob/90', '/@bob/with_replies']) {
       await go(page, path)

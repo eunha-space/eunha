@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openPage } from './every-page.ts'
+import { isStill } from './still-page.ts'
 
 // Back closes a window as it does a question (back-closes.spec.ts), and what a
 // window leads to is one step from the page it was opened on.
@@ -12,6 +13,7 @@ async function openFromHome(page: Page, to: string) {
   await openPage(page, '/', { locale: 'en', app: false })
   await open(page, to)
   await expect.poll(() => path(page)).toBe(to)
+  await isStill(page)
 }
 
 for (const [at, button] of [['/lists', 'New list'], ['/collections', 'New collection']] as const) {

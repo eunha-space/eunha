@@ -1,5 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test'
 
+import { isStill } from './still-page.ts'
+
 // The tabs of an app that draws the navigation (docs/operating/app-web-views.md):
 // each keeps its pages, and where they were scrolled to, while another is open.
 
@@ -56,7 +58,6 @@ const open = (page: Page, ...paths: string[]) =>
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY)
 const before = (page: Page) => page.evaluate(() => (history.state as { idx: number }).idx)
 const kinds = (page: Page) => page.evaluate(() => (window as unknown as { kinds: string[] }).kinds)
-const settled = (page: Page) => expect(page.locator('html')).not.toHaveAttribute('data-page-change')
 
 /** Down the timeline, to a post well below the first screen. */
 async function scrollDown(page: Page, word = 'post') {
@@ -102,7 +103,7 @@ test('a tab come back to before the other is drawn is where it was left', async 
     })
   })
   await expect(page).toHaveURL('/')
-  await settled(page)
+  await isStill(page)
   await expect(page.getByText('post 88.')).toBeInViewport()
   await isBackAt(page, offset)
 })
@@ -112,7 +113,7 @@ test('a page opened from a tab is there again, over the tab as it was', async ({
   const offset = await scrollDown(page)
   await page.getByText('post 88.').click()
   await expect(page).toHaveURL('/@bob/88')
-  await settled(page)
+  await isStill(page)
   const drawn = await kinds(page)
 
   await open(page, '/messages')
@@ -138,13 +139,13 @@ test('the tab open goes back to its own page, and then to its top', async ({ pag
   await expect(page).toHaveURL('/@bob/88')
   await open(page, '/@bob/70')
   await expect(page).toHaveURL('/@bob/70')
-  await settled(page)
+  await isStill(page)
 
   await open(page, '/')
   await expect(page).toHaveURL('/')
   await isBackAt(page, offset)
   expect(await before(page)).toBe(0)
-  await settled(page)
+  await isStill(page)
   if (await page.evaluate(() => 'startViewTransition' in document)) expect((await kinds(page)).at(-1)).toBe('back')
 
   await open(page, '/')
@@ -170,11 +171,11 @@ for (const [timeline, word] of [['/local', 'here'], ['/public', 'elsewhere']]) {
     // From a post opened there, back to where the timeline was left.
     await page.getByText(`${word} 88.`).click()
     await expect(page).toHaveURL('/@bob/88')
-    await settled(page)
+    await isStill(page)
     await open(page, '/')
     await expect(page).toHaveURL(timeline)
     await isBackAt(page, offset)
-    await settled(page)
+    await isStill(page)
 
     // On the timeline itself, to its top, with what is new.
     newest = 102
@@ -193,7 +194,7 @@ test('from a post opened first, as from a notification, home comes as if under i
   await expect(page).toHaveURL('/')
   await expect(page.getByText('post 100.')).toBeVisible()
   expect(await before(page)).toBe(0)
-  await settled(page)
+  await isStill(page)
   if (await page.evaluate(() => 'startViewTransition' in document)) expect(await kinds(page)).toContain('back')
 })
 
@@ -219,7 +220,7 @@ test('tabs turned to in a hurry each keep their place', async ({ page }) => {
   await scrollDown(page)
   await page.getByText('post 88.').click()
   await expect(page).toHaveURL('/@bob/88')
-  await settled(page)
+  await isStill(page)
   await open(page, '/messages', '/notifications')
   await expect(page).toHaveURL('/notifications')
   expect(await before(page)).toBe(0)
@@ -268,7 +269,7 @@ test('Explore asked for again is into its search box, from anywhere down the pag
   await open(page, '/explore')
   await expect(page).toHaveURL('/explore/posts')
   await expect(page.getByPlaceholder('Search or paste link…').and(box)).toBeVisible()
-  await settled(page)
+  await isStill(page)
   await open(page, '/explore')
   await expect(box).toBeFocused()
 })

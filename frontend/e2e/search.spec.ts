@@ -649,7 +649,8 @@ test.describe('on an iPhone', () => {
     await slide(1)
     await expect(page).toHaveURL(/\/search\?q=bird&type=accounts$/)
     await onTab(page, 'People')
-    await expect(page.getByRole('link', { name: /@bird0$/ })).toBeInViewport()
+    // All, now beside it, has them too.
+    await expect(page.locator('.timeline-place:not([data-beside])').getByRole('link', { name: /@bird0$/ })).toBeInViewport()
     await slide(0)
     await expect(page).toHaveURL(/\/search\?q=bird$/)
     await onTab(page, 'All')

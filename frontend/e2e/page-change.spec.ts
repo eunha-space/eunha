@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { isStill } from './still-page.ts'
+
 // On a phone a page opened slides in, and a profile grows out of the picture
 // tapped for it (src/lib/page-change.ts).
 
@@ -55,7 +57,6 @@ async function open(page: Page) {
   await page.goto('/')
   await expect(page.getByText('post 100.')).toBeVisible()
 }
-const settled = (page: Page) => expect(page.locator('html')).not.toHaveAttribute('data-page-change')
 
 test('a picture tapped is carried into the profile, and back to where it was', async ({ page }) => {
   await open(page)
@@ -63,12 +64,12 @@ test('a picture tapped is carried into the profile, and back to where it was', a
   await page.locator('[data-post]', { hasText: 'post 95.' }).locator('[data-slot="avatar"]').first().click()
   await expect(page).toHaveURL(/\/@bob$/)
   await expect.poll(() => changes(page)).toEqual([{ kind: 'picture', before: 1, after: 1 }])
-  await settled(page)
+  await isStill(page)
 
   await page.goBack()
   await expect(page.getByText('post 95.')).toBeInViewport()
   await expect.poll(() => changes(page)).toEqual([{ kind: 'picture', before: 1, after: 1 }, { kind: 'picture', before: 1, after: 1 }])
-  await settled(page)
+  await isStill(page)
   // Nothing is left behind on either.
   await expect(page.locator('[style*="view-transition-name"]')).toHaveCount(0)
 })
@@ -77,7 +78,7 @@ test('a post opened slides in, and out again going back', async ({ page }) => {
   await open(page)
   await page.getByText('post 100.').click()
   await expect(page).toHaveURL(/\/@bob\/100$/)
-  await settled(page)
+  await isStill(page)
   await page.goBack()
   await expect(page.getByText('post 99.')).toBeVisible()
   await expect.poll(async () => (await changes(page)).map(({ kind }) => kind)).toEqual(['forward', 'back'])
@@ -101,7 +102,7 @@ test('a page asked for while another slides in is the one that stays', async ({ 
   })
   await expect(page).toHaveURL(/\/@bob$/)
   await expect(page.locator('[data-profile-picture]')).toBeVisible()
-  await settled(page)
+  await isStill(page)
 })
 
 test('with less motion asked for, pages just change', async ({ page }) => {

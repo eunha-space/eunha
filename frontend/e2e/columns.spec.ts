@@ -166,6 +166,7 @@ test('the rail does not overlap the first pane on a wide screen', async ({ page 
   for (const width of [1280, 1600, 2200]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
+    await columnsReady(page)
     const rail = await page.locator('aside.sidebar-frame').boundingBox()
     const panes = await page.locator('.advanced-frame').boundingBox()
     expect(rail, `rail missing at ${width}`).not.toBeNull()
