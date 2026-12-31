@@ -11,9 +11,24 @@ const post = (feed, n) => ({ id: String(n), account: account(`${feed}${n % 17}`)
 const inject = `<style>.mobile-header{background:#ff00ff !important}</style><script>
 localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '9', acct: 'me' } }]));localStorage.setItem('eunha:active-account', '9');
 if (location.search.includes('standalone')) Object.defineProperty(navigator, 'standalone', { get: () => true });
-if (location.search.includes('sticky')) document.write('<style>@media (max-width: 767px) { html[data-pull-to-refresh] .mobile-header.mobile-header:not(:is(.page-over, .page-before) *) { position: sticky; margin-inline: calc(var(--frame-gutter, 0px) * -1); margin-block: calc(var(--frame-gutter, 0px) * -1) 0 } html .pull-gap.pull-gap { height: 0; margin: 0 } }</'+'style>');
-if (location.search.includes('busy')) { const busy = () => { const until = performance.now() + 45; while (performance.now() < until); requestAnimationFrame(busy) }; setTimeout(busy, 4000) }
-(() => { let rows = [], was = ''; const look = () => { const h = document.querySelector('.mobile-header'); if (h) { const b = h.getBoundingClientRect(); const row = [Math.round(scrollY), Math.round(b.top), Math.round(b.height), Math.round(visualViewport.offsetTop * 10) / 10, innerHeight, document.documentElement.scrollHeight, document.querySelector('.pull-gap')?.offsetHeight ?? '', document.querySelector('.pull-to-refresh')?.dataset.stage ?? ''].join(','); if (row !== was) { rows.push(Math.round(performance.timeOrigin + performance.now()) + ',' + row); was = row } } requestAnimationFrame(look) }; requestAnimationFrame(look); setInterval(() => { if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 1500) })()
+const look = location.search.slice(1);
+const css = (text) => document.write('<style>@media (max-width: 767px) {' + text + '}</'+'style>');
+const stuck = '.mobile-header.mobile-header:not(:is(.page-over, .page-before) *) { position: sticky; margin-inline: calc(var(--frame-gutter, 0px) * -1); margin-block: calc(var(--frame-gutter, 0px) * -1) 0 }';
+if (look === 'nogap') css('html .pull-gap.pull-gap[data-open] { padding-bottom: 0 }');
+if (look === 'sticky') css('html[data-pull-to-refresh] ' + stuck + ' html .pull-gap.pull-gap { height: 0; margin: 0 }');
+if (look === 'pinned') {
+  css('html[data-pull-to-refresh]:not([data-pinned]) ' + stuck + ' html:not([data-pinned]) .pull-gap.pull-gap { height: 0; margin: 0 }');
+  const pin = (on) => { if (on !== ('pinned' in document.documentElement.dataset)) document.documentElement.toggleAttribute('data-pinned', on) };
+  let down = false, timer = 0;
+  const rest = () => { clearTimeout(timer); timer = setTimeout(() => { if (!down && scrollY >= 0) pin(false); else rest() }, 150) };
+  addEventListener('touchstart', () => { down = true; if (scrollY <= 0) pin(true) }, { passive: true });
+  addEventListener('touchend', () => { down = false; rest() });
+  addEventListener('scroll', () => { if (scrollY > 0) pin(false); else rest() }, { passive: true });
+}
+if (look === 'steady') css('html .page-frame.page-frame { padding-bottom: calc(0.75rem + 5.25rem); transition: padding-bottom 260ms cubic-bezier(0.2, 0.8, 0.2, 1) } html .page-frame.page-frame:has(.pull-gap[data-open]) { padding-bottom: calc(0.75rem + 1.75rem) }');
+let edge;
+const probe = () => { if (!edge) { edge = document.createElement('div'); edge.style.cssText = 'position:fixed;inset:0;width:1px;visibility:hidden;pointer-events:none'; document.body.append(edge) } const b = edge.getBoundingClientRect(); return Math.round(b.top) + '+' + Math.round(b.height) };
+(() => { let rows = [], was = ''; const look = () => { const h = document.querySelector('.mobile-header'); if (h) { const b = h.getBoundingClientRect(); const row = [Math.round(scrollY), Math.round(b.top), Math.round(b.height), Math.round(visualViewport.offsetTop * 10) / 10, innerHeight, document.documentElement.scrollHeight, document.querySelector('.pull-gap')?.offsetHeight ?? '', document.querySelector('.pull-to-refresh')?.dataset.stage ?? '', probe()].join(','); if (row !== was) { rows.push(Math.round(performance.timeOrigin + performance.now()) + ',' + row); was = row } } requestAnimationFrame(look) }; requestAnimationFrame(look); setInterval(() => { if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 1500) })()
 </script>`
 const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
 createServer(async (req, res) => {

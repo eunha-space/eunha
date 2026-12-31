@@ -23,19 +23,30 @@ from collections import Counter
 count = Counter(frames)
 print('places of the header, most first:', count.most_common(12))
 usual = count.most_common(1)[0][0]
-odd, was = [], None
-for i, f in enumerate(frames):
-    if f != was:
-        if len(odd) < 400: print(f'{began + i * 1000 // 60} {i / 60:.2f}s {f}')
-        odd.append(i)
-        was = f
-def off(f):
-    if not f: return 1000
-    return abs(f[0][0] - usual[0][0]) + abs(f[-1][1] - usual[-1][1]) if usual else 0
-some = sorted({i for i in sorted(range(len(frames)), key=lambda i: -off(frames[i]))[:400]})
-picked, last = [], -30
-for i in some:
-    if i - last > 25: picked.append(i); last = i
-for i in ([len(frames) // 2] + picked)[:10]:
-    out = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', f'{i / 60:.3f}', '-i', video, '-frames:v', '1', '-vf', 'scale=240:-1', '-q:v', '8', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'])
-    print(f'PICTURE {i / 60:.2f} {base64.b64encode(out).decode()}')
+marks = [(int(l.split()[1]), ' '.join(l.split()[2:])) for l in open(log) if l.startswith('#')]
+def at(i): return began + i * 1000 / 60
+def look(i):
+    name = '?'
+    for t, words in marks:
+        if t <= at(i) + 300 and words.startswith('LOOK'): name = words[5:]
+    return name
+def turn(i):
+    name = ''
+    for t, words in marks:
+        if t <= at(i) + 300: name = words
+    return name
+# Stretches where the header is anywhere but in its place.
+start, odd = None, []
+for i, f in enumerate(frames + [usual]):
+    away = not f or abs(f[0][0] - usual[0][0]) > 3 or abs(f[-1][1] - usual[-1][1]) > 3
+    if away and start is None: start = i
+    if not away and start is not None:
+        if i - start >= 3:
+            tops = [g[0][0] if g else None for g in frames[start:i]]
+            seen = [t for t in tops if t is not None]
+            print(f'{look(start)} | {turn(start)} | {start / 60:.2f}s for {(i - start) / 60:.2f}s | gone {tops.count(None)} of {len(tops)} | top {min(seen) if seen else "-"} to {max(seen) if seen else "-"}')
+            if look(start) in ('now', 'nogap', 'pinned', 'steady') and i - start > 9: odd.append(start + min(20, (i - start) // 2))
+        start = None
+for i in odd[:14]:
+    out = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', f'{i / 60:.3f}', '-i', video, '-frames:v', '1', '-vf', 'scale=200:-1', '-q:v', '8', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'])
+    print(f'PICTURE {look(i)} {i / 60:.2f} {base64.b64encode(out).decode()}')

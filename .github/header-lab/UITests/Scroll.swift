@@ -35,28 +35,16 @@ final class Scroll: XCTestCase {
         sleep(4)
     }
     func scroll(_ app: XCUIApplication) {
-        sleep(6)
-        for wait in [0.02, 0.1, 0.25, 0.5, 1.0] {
-            say("pull, scroll after \(wait) s")
-            let end = 0.4
-            let start = end + 0.01 + wait
-            fingers([finger(0, 260, [(620, end)])] + (0..<4).map { flick(start + Double($0) * 0.5) } + [flick(start + 2.2, up: false), flick(start + 2.8)])
-            sleep(2)
-            say("home"); home()
+        sleep(5)
+        for turn in 1...8 {
+            say("turn \(turn)")
+            // Two quick pulls, a rest as it loads, and a scroll down.
+            fingers([flick(0, up: false), flick(0.3, up: false), flick(turn % 2 == 0 ? 0.75 : 2.2), flick(2.7)])
+            usleep(1_200_000)
+            say("top \(turn)")
+            fingers((0..<6).map { flick(Double($0) * 0.3, up: false) })
+            usleep(2_000_000)
         }
-        say("pull and push back with one finger")
-        fingers([finger(0, 260, [(620, 0.4), (200, 0.3)]), flick(1.0), flick(1.5)])
-        sleep(2); home()
-        say("pull, held, slowly back")
-        fingers([finger(0, 260, [(620, 0.4), (620, 0.3), (150, 1.2)]), flick(2.2), flick(2.8)])
-        sleep(2); home()
-        say("pull, slow drag at once")
-        fingers([finger(0, 260, [(620, 0.4)]), finger(0.5, 650, [(200, 1.5)]), finger(2.2, 650, [(200, 1.5)])])
-        sleep(2); home()
-        say("pull twice, then scroll")
-        fingers([finger(0, 260, [(620, 0.4)]), finger(0.6, 260, [(620, 0.4)]), flick(1.1), flick(1.6), flick(2.1)])
-        sleep(2)
-        say("end")
     }
     override func setUp() {
         continueAfterFailure = true
@@ -71,7 +59,7 @@ final class Scroll: XCTestCase {
         }
     }
     func testHost() {
-        for look in ["now", "now-busy", "sticky-busy"] {
+        for look in ["now", "nogap", "sticky", "pinned", "steady"] {
             let app = XCUIApplication()
             app.launchEnvironment["LOOK"] = look
             app.launch()
