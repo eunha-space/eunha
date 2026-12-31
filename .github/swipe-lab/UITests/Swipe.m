@@ -162,6 +162,11 @@
     [self x:55 to:335 in:0.4 gap:0];
     [self play:@"back" expect:0];
   }
+  // Two in quick succession, and there and back.
+  for (NSNumber *g in @[@0.12, @0.25, @0.4, @0.6]) for (int k = 0; k < 2; k++) {
+    [self x:345 to:85 in:0.35 gap:0]; [self x:345 to:85 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", g.doubleValue] expect:2];
+    [self x:55 to:315 in:0.35 gap:0]; [self x:55 to:315 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"two back, %.2f apart", g.doubleValue] expect:0];
+  }
   [self say:@"end"];
 }
 - (void)testLands { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self lands]; }
