@@ -38,8 +38,12 @@ final class Scroll: XCTestCase {
         sleep(5)
         for turn in 1...8 {
             say("turn \(turn)")
-            // Two quick pulls, a rest as it loads, and a scroll down.
-            fingers([flick(0, up: false), flick(0.3, up: false), flick(turn % 2 == 0 ? 0.75 : 2.2), flick(2.7)])
+            // Two quick pulls, or from the fifth turn on one too short to refresh,
+            // a rest as it loads, and a scroll down.
+            let pulls = turn > 4
+                ? [finger(0, 300, [(400, 0.3)]), finger(0.45, 300, [(410, 0.12)])]
+                : [flick(0, up: false), flick(0.3, up: false)]
+            fingers(pulls + [flick(turn % 2 == 0 ? 0.75 : 2.2), flick(2.7)])
             usleep(1_200_000)
             say("top \(turn)")
             fingers((0..<6).map { flick(Double($0) * 0.3, up: false) })
@@ -59,7 +63,7 @@ final class Scroll: XCTestCase {
         }
     }
     func testHost() {
-        for look in ["now", "nogap", "sticky", "pinned", "steady"] {
+        for look in ["now", "steady", "stickynogap", "nogapcircle", "nogapalive", "nogapplain"] {
             let app = XCUIApplication()
             app.launchEnvironment["LOOK"] = look
             app.launch()
