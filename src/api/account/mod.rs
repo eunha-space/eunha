@@ -922,7 +922,6 @@ pub async fn delete_page(
             t_warning_irreversible => locale.t("delete_warning_irreversible"),
             t_warning_username_unavailable => locale.t("delete_warning_username_unavailable"),
             t_warning_data_removal => locale.t("delete_warning_data_removal"),
-            t_warning_caches => locale.t("delete_warning_caches"),
             username => account.username.clone(),
             t_title => locale.t("delete_title").replace("%{acct}", &format!("{}@{}", account.username, state.instance.local_domain)),
             t_confirm_password => locale.t("delete_confirm_password"),

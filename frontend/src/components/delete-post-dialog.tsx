@@ -50,11 +50,11 @@ export function DeletePostDialog({
               ? t({ id: 'eunha.messages.delete_message_title', defaultMessage: 'Delete this message?' })
               : t({ id: 'eunha.status_card.delete_this_post', defaultMessage: 'Delete this post?' })}
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            {message
-              ? t({ id: 'eunha.messages.delete_message_description', defaultMessage: 'It is deleted for everyone in the chat, not only for you. Other sites are asked to delete their copies, but may keep them.' })
-              : t({ id: 'eunha.status_card.delete_post_description', defaultMessage: 'Other sites are asked to delete their copies, but may keep them.' })}
-          </AlertDialogDescription>
+          {message && (
+            <AlertDialogDescription>
+              {t({ id: 'eunha.messages.delete_message_description', defaultMessage: 'It is deleted for everyone in the chat, not only for you.' })}
+            </AlertDialogDescription>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleting}>{t({ id: 'confirmation_modal.cancel', defaultMessage: 'Cancel' })}</AlertDialogCancel>
