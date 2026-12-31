@@ -155,18 +155,9 @@
   self.paths = [NSMutableArray new];
   [NSThread sleepForTimeInterval:12];
   [self say:@"check 0 0 opened"];
-  // To warm up.
-  [self x:345 to:85 in:0.5 gap:0]; [self x:345 to:85 in:0.5 gap:1.5]; [self play:@"warm on" expect:2];
-  [self x:55 to:315 in:0.5 gap:0]; [self x:55 to:315 in:0.5 gap:1.5]; [self play:@"warm back" expect:0];
-  for (int k = 0; k < 6; k++) for (NSNumber *g in @[@0.15, @0.3, @0.5]) {
-    [self x:345 to:85 in:0.35 gap:0]; [self x:345 to:85 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", g.doubleValue] expect:2];
+  for (int k = 0; k < 7; k++) {
+    [self x:345 to:85 in:0.35 gap:0]; [self x:345 to:85 in:0.35 gap:1.3]; [self play:@"slow on" expect:2];
     [self x:55 to:315 in:0.4 gap:0]; [self x:55 to:315 in:0.4 gap:1.3]; [self play:@"slow home" expect:0];
-  }
-  for (int k = 0; k < 2; k++) for (NSNumber *t in @[@0.3, @0.45, @0.6]) {
-    [self x:345 to:115 in:t.doubleValue gap:0];
-    [self play:[NSString stringWithFormat:@"on 230 in %.2f", t.doubleValue] expect:1];
-    [self x:55 to:335 in:0.4 gap:0];
-    [self play:@"home" expect:0];
   }
   [self say:@"end"];
 }

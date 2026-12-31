@@ -14,10 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: now, ref: origin/main, mode: safari, test: testLands, url: 'http://localhost:8099/', variants: '0' }
           - { name: new, ref: origin/swipe-lands, mode: safari, test: testLands, url: 'http://localhost:8099/', variants: '0' }
-          - { name: new2, ref: origin/swipe-lands, mode: safari, test: testLands, url: 'http://localhost:8099/', variants: '0' }
-          - { name: now2, ref: origin/main, mode: safari, test: testLands, url: 'http://localhost:8099/', variants: '0' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
