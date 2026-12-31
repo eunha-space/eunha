@@ -11,6 +11,27 @@ final class PageView: WKWebView {
     }
 }
 weak var theView: WKWebView?
+// Where the web view itself has the page, each frame after a tap.
+final class Watch: NSObject {
+    static let shared = Watch()
+    var rows: [String] = [], from = 0.0, was = "", link: CADisplayLink?
+    func tap() {
+        if link == nil { link = CADisplayLink(target: self, selector: #selector(look)); link?.add(to: .main, forMode: .common) }
+        from = CACurrentMediaTime(); was = ""
+        rows.append("\(Int(Date().timeIntervalSince1970 * 1000)) UITAP")
+    }
+    @objc func look() {
+        guard from > 0, let s = theView?.scrollView else { return }
+        let t = CACurrentMediaTime() - from
+        let now = "\(Int(s.contentOffset.y.rounded())) \(Int(s.contentSize.height))"
+        if t < 3.5 { if now != was { was = now; rows.append("\(Int(Date().timeIntervalSince1970 * 1000)) ui \(Int(t * 1000)) \(now)") } }
+        else if !rows.isEmpty {
+            var r = URLRequest(url: URL(string: "http://localhost:8099/ui")!); r.httpMethod = "POST"; r.httpBody = rows.joined(separator: "\n").data(using: .utf8)
+            rows = []; from = 0
+            URLSession.shared.dataTask(with: r).resume()
+        }
+    }
+}
 struct Page: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let c = WKWebViewConfiguration()
@@ -57,6 +78,7 @@ struct Bar: UIViewControllerRepresentable {
     final class Coordinator: NSObject, UITabBarControllerDelegate {
         func tabBarController(_ controller: UITabBarController, shouldSelect tab: UIViewController) -> Bool {
             let kind = ProcessInfo.processInfo.environment["BAR"]
+            Watch.shared.tap()
             // "native": only what UIKit does by itself.
             if kind != "native" {
                 theView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: location.origin + '/' }))", completionHandler: nil)

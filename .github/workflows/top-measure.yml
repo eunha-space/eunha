@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: main, ref: c0b8e59b, mode: host }
-          - { name: new, ref: origin/home-lands, mode: host }
+          - { name: new, ref: origin/home-stays, mode: host }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4

@@ -178,7 +178,7 @@
     // At rest, or a while after a flick either way.
     int n = [bar isEqual:@"native"] ? 3 : 16;
     for (int k = 0; k < n; k++) {
-      int kind = (int[]){4, 6, 4, 6, 4, 3, 6, 0}[k % 8];
+      int kind = (int[]){0, 0, 0, 4, 0, 6, 0, 3}[k % 8];
       NSString *how = @"at rest";
       if (kind > 2) {
         BOOL on = kind % 2;

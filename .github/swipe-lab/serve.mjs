@@ -1,5 +1,6 @@
 // The built client, over an invented server, which paints the header magenta.
 import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
 import { readFileSync, existsSync, statSync, appendFileSync } from 'node:fs'
 import { join, extname } from 'node:path'
 const [dist, log] = process.argv.slice(2)
@@ -69,6 +70,7 @@ createServer(async (req, res) => {
     if (req.method === 'POST') { where = ''; for await (const part of req) where += part }
     return res.end(where)
   }
+  if (url.pathname === '/ui') { let body = ''; for await (const part of req) body += part; appendFileSync(log, body + '\n'); return res.end() }
   if (url.pathname === '/log' || url.pathname === '/say') {
     let body = ''
     for await (const part of req) body += part
@@ -102,4 +104,16 @@ createServer(async (req, res) => {
   }
   res.writeHead(200, { 'content-type': 'text/html' })
   res.end(index.replace('</head>', `<style>:is(.timeline-peek,.timeline-rest)::after{content:'';position:absolute;left:0;top:0;width:6px;height:9000px;background:#f0f;z-index:99}body::before,body::after{content:'';position:absolute;top:0;bottom:0;width:10px;z-index:999;pointer-events:none}body{position:relative}body::before{left:0;background:linear-gradient(#000,#fff) 0 0/10px 16384px}body::after{left:10px;background:linear-gradient(#000,#fff) 0 0/10px 512px}html{overflow-x:clip}#lab-tap{position:fixed;left:20px;top:0;width:10px;height:100%;z-index:999;background:#000;pointer-events:none}${variants[Number(url.searchParams.get('v') ?? 0)]}</style></head>`))
+}).on('upgrade', (req, socket) => {
+  // A stream that brings a post every second or so.
+  const key = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
+  const asked = req.headers['sec-websocket-protocol']
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${key}${asked ? '\r\nSec-WebSocket-Protocol: ' + asked.split(',')[0].trim() : ''}\r\n\r\n`)
+  appendFileSync(log, `${Date.now()} STREAM ${req.url.slice(0, 80)}\n`)
+  const timer = setInterval(() => {
+    const body = Buffer.from(JSON.stringify({ stream: ['user'], event: 'update', payload: JSON.stringify(post('home', newest++)) }))
+    socket.write(Buffer.concat([Buffer.from([0x81, 126, body.length >> 8, body.length & 255]), body]))
+  }, 1300)
+  const stop = () => clearInterval(timer)
+  socket.on('error', stop); socket.on('close', stop); socket.on('data', () => {})
 }).listen(8099)

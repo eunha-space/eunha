@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 const lines = readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean).map((l) => { const [t, ...r] = l.split(' '); return [Number(t), r.join(' ')] }).sort((a, b) => a[0] - b[0])
-let ys = [], name = ''
+let ys = [], us = [], name = ''
+const back = (list) => { let low = Infinity, most = 0, at = 0; for (const [t, y] of list) { low = Math.min(low, y); if (y - low > most) { most = y - low; at = t } } return `${most} at ${at}` }
+const done = () => { if (us.length || ys.length) console.log(`${name}\n   JS BACK ${back(ys)} | ${ys.map((v) => v.join(':')).join(' ')}\n   UI BACK ${back(us)} | ${us.map((v) => v.join(':')).join(' ')}`) }
 for (const [, w] of lines) {
-  if (w.startsWith('# BAR')) console.log(w)
-  if (w.startsWith('# start')) { name = w; ys = [] }
-  if (w.startsWith('TAP')) ys = [w]
-  if (w.startsWith('y ')) { const [, t, ...r] = w.split(' '); const v = r.join('/'); if (ys.at(-1)?.split(':').slice(1).join(':') !== v) ys.push(t + ':' + v) }
-  if (!w.startsWith('# check')) continue
-  let low = Infinity, back = 0
-  for (const s of ys.slice(1)) { const y = Number(s.split(':')[1].split('/')[0]); low = Math.min(low, y); back = Math.max(back, y - low) }
-  console.log(name + ' BACK ' + back + ' | ' + ys.join(' '))
+  if (w.startsWith('STREAM')) console.log(w)
+  if (w.startsWith('# start') || w.startsWith('# end')) { done(); name = w; ys = []; us = [] }
+  const [kind, t, y, h] = w.split(' ')
+  if (kind === 'y' && (ys.at(-1)?.[1] !== Number(y) || ys.at(-1)?.[2] !== h)) ys.push([Number(t), Number(y), h])
+  if (kind === 'ui') us.push([Number(t), Number(y), h])
 }
+done()
