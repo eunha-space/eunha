@@ -58,6 +58,11 @@ const varied = (id: number): Post => {
   return kinds[id % kinds.length]()
 }
 
+/** What the picture of the post `varied(id)` is numbered, if it has one. */
+const pictureOf = (id: number) => (id % 4 === 3 ? [] : [String(id % 4 === 2 ? id + 5000 : id)])
+// As many posts as have theirs loaded ahead (`useStatusStreaming`).
+const IN_VIEW = 9
+
 // A picture of one colour, of its own size, so that it takes as long to draw as
 // a photo does.
 function png(width: number, height: number) {
@@ -98,6 +103,11 @@ async function serve(page: Page, posts: Post[], { path = '/', stream = 'user' as
     const max = new URL(r.request().url()).searchParams.get('max_id')
     return r.fulfill({ json: posts.filter((p) => !max || Number(p.id) < Number(max)).slice(0, 20) })
   })
+  const pictures = new Set<string>()
+  page.on('requestfinished', (request) => {
+    const it = /\/media\/(?:small|large|card)-(\d+)\.png$/.exec(request.url())
+    if (it) pictures.add(it[1])
+  })
   await page.route('**/media/**', async (r) => {
     const kind = /\/media\/(\w+)-/.exec(r.request().url())![1] as keyof typeof files
     if (wait && kind !== 'avatar') await new Promise((resolve) => setTimeout(resolve, wait))
@@ -109,6 +119,13 @@ async function serve(page: Page, posts: Post[], { path = '/', stream = 'user' as
   await expect(page.locator('[data-post]').first()).toBeVisible()
   await streams.ready(stream)
   return {
+    /** Waits until the pictures of the newest of `count` posts, up to `newest`,
+     *  are there. They load while the button is up, not all at once, and posts
+     *  asked for before then wait for theirs only a moment. */
+    loaded: (newest: number, count: number) => {
+      const ids = Array.from({ length: Math.min(count, IN_VIEW) }, (_, i) => newest - i).flatMap(pictureOf)
+      return expect.poll(() => ids.filter((id) => !pictures.has(id)), { timeout: 15_000 }).toEqual([])
+    },
     send: (event: string, payload: unknown) =>
       streams.send(stream, event, payload, stream === 'hashtag' ? ['hashtag', 'cats'] : [stream]),
     drop: streams.drop,
@@ -212,6 +229,7 @@ for (const [far, top] of [['the top', 0], ['a little way down', 300], ['far down
       await goTo(page, top)
       for (let id = 121; id <= 120 + count; id++) server.send('update', varied(id))
       await expect(button(page)).toHaveText(count === 1 ? /Show 1 new post$/ : new RegExp(`Show ${count} new posts$`))
+      await server.loaded(120 + count, count)
       const frames = await watch(page, 120 + count)
       await press(page)
       const seen = await frames()
@@ -229,6 +247,7 @@ test('they are there at once for less motion', async ({ page }) => {
   await goTo(page, 1500)
   for (let id = 121; id <= 124; id++) server.send('update', varied(id))
   await expect(button(page)).toHaveText(/Show 4 new posts$/)
+  await server.loaded(124, 4)
   const frames = await watch(page, 124)
   await press(page)
   const seen = await frames()
@@ -274,6 +293,7 @@ test('tapping twice neither stops the page on its way nor opens a post', async (
   await goTo(page, 1500)
   for (let id = 121; id <= 124; id++) server.send('update', varied(id))
   await expect(button(page)).toHaveText(/Show 4 new posts$/)
+  await server.loaded(124, 4)
   const frames = await watch(page, 124)
   const at = await place(page)
   await page.touchscreen.tap(...at)
@@ -287,6 +307,7 @@ test('posts that come on the way up wait behind the button', async ({ page }) =>
   await goTo(page, 1500)
   for (let id = 121; id <= 124; id++) server.send('update', varied(id))
   await expect(button(page)).toHaveText(/Show 4 new posts$/)
+  await server.loaded(124, 4)
   const frames = await watch(page, 124)
   const tap = press(page)
   await expect(text(page, 124)).toHaveCount(1)
@@ -316,6 +337,7 @@ for (const [name, path, stream] of [['the local timeline', '/local', 'public:loc
     await goTo(page, 1000)
     for (let id = 121; id <= 124; id++) server.send('update', varied(id))
     await expect(button(page)).toHaveText(/Show 4 new posts$/)
+    await server.loaded(124, 4)
     const frames = await watch(page, 124)
     await press(page)
     expectStill(await frames())
