@@ -10,9 +10,9 @@
 # drops the executable bit.
 #
 # It runs where the repository variable RELEASE_RUNS_ON says, a JSON runs-on
-# value, and on GitHub's macos-15 without it. infra's runner on the Apple
-# Silicon host is `["self-hosted", "macOS", "ARM64", "eunha-release"]`
-# (infra's kr-seongsu-m4/ci/README.md): it keeps target/ between builds, so
+# value, and on GitHub's macos-15 without it. The self-hosted runner, on
+# Apple Silicon, is `["self-hosted", "macOS", "ARM64", "eunha-release"]`:
+# it keeps target/ between builds, so
 # only what changed compiles, and it refuses every job but this workflow's on
 # main, since this repository is public and anyone can open a pull request
 # whose workflow asks for its label. Delete the variable to build on GitHub's
