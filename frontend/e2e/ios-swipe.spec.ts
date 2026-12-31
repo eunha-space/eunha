@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { finger } from './row-finger.ts'
 import { litNames, namesGoWithTheRow } from './tab-names.ts'
 
 // On iPhone and iPad the timelines are places in a row the browser scrolls
@@ -86,6 +87,7 @@ test('the bar goes with the row, moved by the scrolling', async ({ page }) => {
   await open(page)
   const bar = page.locator('[data-slot="timeline-indicator"]')
   const rest = (await bar.boundingBox())!
+  await finger(page, 'touchstart', 1)
   await row(page).evaluate((el) => {
     el.style.scrollSnapType = 'none'
     el.scrollLeft = el.clientWidth / 2
@@ -96,6 +98,7 @@ test('the bar goes with the row, moved by the scrolling', async ({ page }) => {
   expect(await bar.evaluate((el) => [el.style.transform, el.getAnimations()[0]?.timeline?.constructor.name])).toEqual(['', 'ScrollTimeline'])
   // Back where it was, nothing has changed.
   await row(page).evaluate((el) => { el.scrollLeft = 0 })
+  await finger(page, 'touchend', 1)
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await on(page, 'Following')
   await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(rest.x + 10)
@@ -123,6 +126,45 @@ test('without a scroll timeline a script moves the names', async ({ page }) => {
   await slide(page, 1)
   await on(page, 'localhost')
   expect(await litNames(page)).toEqual(['localhost'])
+})
+
+test('a finger that has the row again before the page is drawn keeps it', async ({ page }) => {
+  await open(page)
+  // The address changes as the page starts to be drawn.
+  await row(page).evaluate((el) => {
+    const look = () => {
+      if (location.pathname === '/local') el.scrollTo({ left: 2 * el.clientWidth, behavior: 'smooth' })
+      else setTimeout(look)
+    }
+    look()
+    el.scrollTo({ left: el.clientWidth, behavior: 'smooth' })
+  })
+  await on(page, 'Elsewhere')
+  await expect(page).toHaveURL(/\/public$/)
+  expect(await place(page)).toBe(2)
+  await expect(page.getByText('other 0.')).toBeInViewport()
+})
+
+test('the row is never left between two timelines, nor on one the page is not', async ({ page }) => {
+  await open(page)
+  // Caught on its way and let go of there.
+  await finger(page, 'touchstart', 1)
+  await row(page).evaluate((el) => {
+    el.style.scrollSnapType = 'none'
+    el.scrollLeft = 0.7 * el.clientWidth
+  })
+  await page.waitForTimeout(400)
+  expect(await place(page)).toBeCloseTo(0.7, 1)
+  await finger(page, 'touchend', 1)
+  await on(page, 'localhost')
+  await expect.poll(() => place(page)).toBe(1)
+
+  // Another finger is down somewhere else, and stays there.
+  await finger(page, 'touchstart', 2)
+  await finger(page, 'touchstart', 3, '[data-slot="timeline-tabs"]')
+  await slide(page, 2)
+  await finger(page, 'touchend', 2)
+  await on(page, 'Elsewhere')
 })
 
 test('each timeline is taken up where it was left, never without posts', async ({ page }) => {

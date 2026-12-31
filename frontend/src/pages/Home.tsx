@@ -18,7 +18,6 @@ import {
   useAnnouncements,
 } from '@/components/announcements.tsx'
 import { useFederatedFeed } from '@/hooks/use-federated-feed.ts'
-import { isIos } from '@/lib/install.ts'
 import { LandingFeed } from '@/components/landing-feed.tsx'
 import { landingPage } from '@/lib/server-meta.ts'
 import Cover from './Cover.tsx'
@@ -70,7 +69,6 @@ export default function Home() {
   }
   return (
     <Timeline
-      key={isIos() ? 'row' : kind === 'home' ? 'home' : 'public'}
       kind={kind}
       waiting={kind === 'public' && federated === 'wait'}
     />
@@ -87,7 +85,6 @@ const drawTimeline = (path: string) =>
 
 function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
   const token = getToken()
-  const { pathname } = useLocation()
   const home = kind === 'home'
   const paths = useTimelines().map((tab) => tab.to)
   const announcements = useAnnouncements(home ? token : null)
@@ -110,9 +107,7 @@ function Timeline({ kind, waiting }: { kind: TimelineKind; waiting: boolean }) {
           </TimelineTabs>
         }
       />
-      {/* Keyed, so that going from one to the other does not draw the first
-          one's posts for a frame. The row on iPhone and iPad does so itself. */}
-      <TimelinePager key={isIos() ? 'row' : pathname} paths={paths} draw={drawTimeline} ahead={!!token}>
+      <TimelinePager paths={paths} draw={drawTimeline} ahead={!!token}>
         {home ? (
           <>
             {/* In the pager, so that it goes with its timeline. */}

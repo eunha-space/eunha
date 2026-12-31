@@ -158,6 +158,8 @@ the finger, and never both:
     `still` it fetches nothing it already has something for, and plays nothing.
     The tabs' names are `TabName`s, which light up with the finger as the bar
     under them moves (`drawBar`), rather than once the page is the other tab's.
+    The pager stays as the page goes from one tab to another, and is not given
+    a key: a finger may have it again before the next page is drawn.
 
 *frontend/e2e/every-page.spec.ts* opens every page the app has with long words
 and drags it aslant. A new page goes in `PAGES` of *every-page.ts*, with the

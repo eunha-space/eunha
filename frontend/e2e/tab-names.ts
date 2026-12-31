@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
+import { finger } from './row-finger.ts'
+
 /** The names on the page's row of tabs drawn more as the current one's than
  *  not, whatever tab the page is at. */
 export const litNames = (page: Page) =>
@@ -22,6 +24,7 @@ export async function namesGoWithTheRow(page: Page, first: string, next: string)
     }, part)
   const address = page.url()
   await expect.poll(() => litNames(page)).toEqual([first])
+  await finger(page, 'touchstart')
   await to(0.2)
   await expect(page.locator('.timeline-peek')).toHaveCount(1)
   expect(await litNames(page)).toEqual([first])
@@ -29,6 +32,7 @@ export async function namesGoWithTheRow(page: Page, first: string, next: string)
   await expect.poll(() => litNames(page)).toEqual([next])
   expect(page.url()).toBe(address)
   await to(0)
+  await finger(page, 'touchend')
   await expect(page.locator('.timeline-peek')).toHaveCount(0)
   await expect.poll(() => litNames(page)).toEqual([first])
   await row.evaluate((el) => { el.style.scrollSnapType = '' })

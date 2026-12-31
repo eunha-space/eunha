@@ -31,7 +31,6 @@ import { PageBody, PageHeader } from '@/components/page-header.tsx'
 import { HeadingTabs } from '@/components/heading-tabs.tsx'
 import { tabsFloor } from '@/components/profile-tabs.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
-import { isIos } from '@/lib/install.ts'
 import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { PeekContext } from '@/lib/resume.ts'
 import { PushPrompt } from '@/components/push-prompt.tsx'
@@ -823,9 +822,7 @@ export default function Notifications() {
             label={title}
             tabs={tabs}
           />
-          {/* Keyed, so that none shows another's while it loads. The row
-              on iPhone and iPad does so itself. */}
-          <TimelinePager key={isIos() ? 'row' : pathname} paths={tabs.map((tab) => tab.to)} draw={drawFeed} floor={floor} ahead>
+          <TimelinePager paths={tabs.map((tab) => tab.to)} draw={drawFeed} floor={floor} ahead>
             {drawFeed(pathname)}
           </TimelinePager>
         </>

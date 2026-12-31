@@ -125,7 +125,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useAnimatedHeader, useAnimatedImage } from '@/hooks/use-animated-image.ts'
 import { useContentLinks } from '@/hooks/use-content-links.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
-import { isIos } from '@/lib/install.ts'
 import { hostDrawsNavigation } from '@/lib/host.ts'
 import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { PeekContext } from '@/lib/resume.ts'
@@ -1544,10 +1543,7 @@ function ProfilePage() {
             mark={tabsMark}
             actions={view === 'posts' && !isMobile && switches}
           />
-          {/* Keyed, so that a tab does not start from the last one's posts.
-              The row on iPhone and iPad does so itself. */}
           <TimelinePager
-            key={isIos() ? 'row' : view}
             paths={views.map((it) => (it === view ? pathname : viewPath(base, it)))}
             draw={(path) => pane(profileView(path), false)}
             floor={floor}

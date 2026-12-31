@@ -27,7 +27,6 @@ import { FollowSuggestions, preloadSuggestions } from '@/components/follow-sugge
 import { FollowButton } from '@/components/follow-button.tsx'
 import { AccountListSkeleton, FeedSkeleton, RowsSkeleton, TagsSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
-import { isIos } from '@/lib/install.ts'
 import { kept } from '@/lib/kept.ts'
 import { loadingFor } from '@/lib/loaded-pictures.ts'
 import { relationships as knownRelationships } from '@/lib/known.ts'
@@ -479,9 +478,7 @@ export default function Explore() {
           (styles.css). Search is a member's (`no-search-for-visitors`). */}
       {token && <SearchField className="explore-search mb-2" />}
       <HeadingTabs mark={mark} label={title} tabs={tabs} at={at} />
-      {/* Keyed, so that none shows another's while it loads. The row on iPhone
-          and iPad does so itself. */}
-      <TimelinePager key={isIos() ? 'row' : at} paths={tabs.map((tab) => tab.to)} at={at} draw={drawPane} floor={floor}>
+      <TimelinePager paths={tabs.map((tab) => tab.to)} at={at} draw={drawPane} floor={floor}>
         {pathname === address && bare ? <FeedSkeleton /> : drawPane(pane)}
       </TimelinePager>
     </div>

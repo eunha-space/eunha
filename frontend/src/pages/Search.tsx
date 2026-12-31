@@ -33,7 +33,6 @@ import { FollowSuggestions } from '@/components/follow-suggestions.tsx'
 import { Button, buttonVariants } from '@/components/ui/button.tsx'
 import { SearchForm, SearchInput } from '@/components/search-input.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
-import { isIos } from '@/lib/install.ts'
 import { keyboardIsOnScreen } from '@/lib/keyboard.ts'
 import { cn } from '@/lib/utils.ts'
 import { siteName } from '@/lib/server-meta.ts'
@@ -450,9 +449,7 @@ export default function Search() {
             label={t({ id: 'emoji_button.search_results', defaultMessage: 'Search results' })}
             tabs={offered.map((it) => ({ to: addressOf(query, it), label: labels[it] }))}
           />
-          {/* Keyed, so that none shows another's while it loads. The row on
-              iPhone and iPad does so itself. */}
-          <TimelinePager key={isIos() ? query : at} paths={paths} at={at} draw={draw} floor={floor}>
+          <TimelinePager key={query} paths={paths} at={at} draw={draw} floor={floor}>
             {draw(at)}
           </TimelinePager>
         </>

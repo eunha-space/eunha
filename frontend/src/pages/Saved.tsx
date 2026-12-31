@@ -15,7 +15,6 @@ import { StatusCard } from '@/components/status-card.tsx'
 import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { TimelineStack } from '@/components/timeline-stack.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { isIos } from '@/lib/install.ts'
 import { useTurnedOn } from '@/lib/motion.ts'
 import { loadFirstPictures } from '@/lib/post-pictures.ts'
 import { t } from '@/i18n.tsx'
@@ -115,9 +114,7 @@ export default function Saved() {
               { to: LIKES, label: t({ id: 'eunha.likes.title', defaultMessage: 'Likes' }) },
             ]}
           />
-          {/* Keyed, so that neither shows the other's while it loads. The row
-              on iPhone and iPad does so itself. */}
-          <TimelinePager key={isIos() ? 'row' : pathname} paths={PATHS} draw={drawFeed} floor={floor}>
+          <TimelinePager paths={PATHS} draw={drawFeed} floor={floor}>
             {drawFeed(pathname)}
           </TimelinePager>
         </>

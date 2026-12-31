@@ -88,6 +88,20 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
     let taken = false
     // Which way the swipe goes, once it has chosen: the page is held still for it.
     let holding = 0
+    // What the finger is on may leave the page as it changes under it. What is
+    // heard of the finger from then on is heard there alone.
+    let unfollow = () => {}
+    const follow = (target: EventTarget) => {
+      const heard = { touchmove: onMove, touchend: onEnd, touchcancel: drop }
+      const types = Object.keys(heard) as (keyof typeof heard)[]
+      const hear = (event: Event) => {
+        if (!(target as Node).isConnected) heard[event.type as keyof typeof heard](event as TouchEvent)
+      }
+      for (const type of types) target.addEventListener(type, hear, { passive: false })
+      unfollow = () => {
+        for (const type of types) target.removeEventListener(type, hear)
+      }
+    }
     const drop = () => {
       start = null
       if (origin === null) return
@@ -96,6 +110,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
     }
     const onStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) return drop()
+      unfollow()
       const touch = event.touches[0]
       const target = event.target instanceof Element ? event.target : null
       origin = null
@@ -107,6 +122,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
         (taken || isFree(target))
           ? { x: touch.clientX, y: touch.clientY }
           : null
+      if (start && event.target) follow(event.target)
     }
     const onMove = (event: TouchEvent) => {
       if (!start) return
@@ -151,6 +167,7 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
     window.addEventListener('touchend', onEnd)
     window.addEventListener('touchcancel', drop)
     return () => {
+      unfollow()
       window.removeEventListener('touchstart', onStart)
       window.removeEventListener('touchmove', onMove)
       window.removeEventListener('touchend', onEnd)

@@ -2,7 +2,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { BesideFeed, drawBar, liftBar, putBarDown, takeOver, tieBar, useBeside, type Bar, type Timelines } from '@/components/timeline-beside.tsx'
+import { ARRIVING, BesideFeed, drawBar, liftBar, putBarDown, takeOver, tieBar, useBeside, type Bar, type Timelines } from '@/components/timeline-beside.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useSwipesTabs } from '@/hooks/use-mobile.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
@@ -10,6 +10,13 @@ import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
 // How long after the last scroll the row is taken to have come to rest, where
 // the browser has no `scrollend` to say so (Safari before 26.2).
 const REST = 100
+// How many frames it has not moved in when it is taken to be stuck between two
+// timelines. Not a time, which passes without any on a busy page.
+const STILL = 10
+
+/** How far `row` has to scroll for the one at `place` to be right in it. */
+const awayFrom = (row: HTMLElement, place: number) =>
+  row.children[place].getBoundingClientRect().left - row.getBoundingClientRect().left
 
 /**
  * `TimelinePager` for iPhone and iPad. Safari there draws what a script moves
@@ -29,7 +36,7 @@ const REST = 100
 export function TimelineScroller({ paths: timelines, at: address, draw, floor, ahead, children }: Timelines & { children: ReactNode }) {
   const swipes = useSwipesTabs()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
   const here = address ?? pathname
   // Alone where no finger is to swipe, in the same elements, so that one coming
   // or going does not start the timeline over.
@@ -45,20 +52,31 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
     bar.current = null
   }, [])
   const [overlay, setOverlay] = useState<HTMLElement | null>(null)
-  const touching = useRef(false)
+  // The fingers that came down on the row and are still there.
+  const fingers = useRef(new Set<number>())
   const { beside, held, bring, letGo, clear, restSoon, setElement } = useBeside(
     { paths, current, floor, ahead },
-    () => touching.current,
+    () => fingers.current.size > 0,
   )
 
+  // Where the row came to rest, until the page has gone there.
+  const going = useRef<string | null>(null)
   const width = useRef(0)
   const rest = useCallback(() => {
     const row = scroller.current!
     width.current = row.clientWidth
+    const away = awayFrom(row, current)
     // Already there, or a hair away and on its way, it is let be.
-    if (Math.abs(row.scrollLeft - current * row.clientWidth) > 1) row.scrollLeft = current * row.clientWidth
+    if (Math.abs(away) > 1) row.scrollLeft += away
   }, [current])
-  useLayoutEffect(rest, [rest, paths.length])
+  // The page goes where the row is, or, by a tap on a tab, the row where the
+  // page is. Not the row that has just brought it, which the next finger may
+  // have by the time the page is drawn.
+  useLayoutEffect(() => {
+    const brought = going.current === here
+    going.current = null
+    if (!brought) rest()
+  }, [rest, paths.length, here, key])
   useLayoutEffect(() => {
     const observer = new ResizeObserver(() => {
       if (scroller.current!.clientWidth !== width.current) rest()
@@ -84,14 +102,29 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
     const row = scroller.current!
     let gone = false
     let timer = 0
+    let frame = 0
 
     const settle = () => {
       window.clearTimeout(timer)
       const { paths, current, navigate } = latest.current
-      if (gone || touching.current || paths.length < 2) return
-      const at = Math.round(row.scrollLeft / row.clientWidth)
-      // Not at rest: more scrolling is to come, and ends here again.
-      if (Math.abs(row.scrollLeft - at * row.clientWidth) > 1) return
+      if (gone || going.current !== null || fingers.current.size > 0 || paths.length < 2) return
+      const at = Math.min(paths.length - 1, Math.max(0, Math.round(row.scrollLeft / row.clientWidth)))
+      const away = awayFrom(row, at)
+      if (Math.abs(away) > 1) {
+        // More scrolling is to come, and ends here again. Or a finger that
+        // caught the row on its way has let go of it there, and it is still.
+        const { scrollLeft } = row
+        const look = (frames: number) => {
+          frame = requestAnimationFrame(() => {
+            if (row.scrollLeft !== scrollLeft || fingers.current.size > 0) return
+            if (frames > 1) look(frames - 1)
+            else row.scrollTo({ left: scrollLeft + away, behavior: 'smooth' })
+          })
+        }
+        cancelAnimationFrame(frame)
+        look(STILL)
+        return
+      }
       if (at === current) {
         dropBar()
         if (Object.values(held.current).some((it) => it.coming)) letGo()
@@ -100,19 +133,18 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
         return
       }
       const path = paths[at]
-      if (path === undefined) return
       // Left where it is: the page it goes to is drawn in its place.
-      gone = true
+      going.current = path
       arriveByFinger(path)
       const it = held.current[path]
-      navigate(path, { replace: true, state: it && takeOver(it) })
+      navigate(path, { ...ARRIVING, state: it && takeOver(it) })
     }
 
     settled.current = settle
 
     const onScroll = () => {
       const { paths, current } = latest.current
-      if (gone || paths.length < 2) return
+      if (gone || going.current !== null || paths.length < 2) return
       window.clearTimeout(timer)
       timer = window.setTimeout(settle, REST)
       // Past either end the row bounces, with nothing to bring in.
@@ -131,31 +163,39 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
     // The page is not changed under a finger, which would take the row away
     // from it. Heard from what was touched, as that may leave the page.
     const onTouch = (event: TouchEvent) => {
-      touching.current = true
-      const { target } = event
-      const up = (end: Event) => {
-        if ((end as TouchEvent).touches.length > 0) return
-        target!.removeEventListener('touchend', up)
-        target!.removeEventListener('touchcancel', up)
-        touching.current = false
-        window.setTimeout(() => settled.current(), REST)
+      const down = [...event.touches].map((it) => it.identifier)
+      for (const it of fingers.current) if (!down.includes(it)) fingers.current.delete(it)
+      for (const { identifier, target } of event.changedTouches) {
+        if (fingers.current.has(identifier) || !row.contains(target as Node)) continue
+        fingers.current.add(identifier)
+        // Its own: another may stay down, or leave from outside the row.
+        const up = (end: Event) => {
+          if (![...(end as TouchEvent).changedTouches].some((it) => it.identifier === identifier)) return
+          target.removeEventListener('touchend', up)
+          target.removeEventListener('touchcancel', up)
+          fingers.current.delete(identifier)
+          window.setTimeout(() => settled.current(), REST)
+        }
+        target.addEventListener('touchend', up)
+        target.addEventListener('touchcancel', up)
       }
-      target!.addEventListener('touchend', up)
-      target!.addEventListener('touchcancel', up)
     }
 
     row.addEventListener('scroll', onScroll, { passive: true })
     row.addEventListener('scrollend', settle)
     row.addEventListener('touchstart', onTouch, { passive: true })
+    // Taken on from where it came to rest while this page was being drawn.
+    if (Math.abs(awayFrom(row, latest.current.current)) > 1) onScroll()
     return () => {
       gone = true
       window.clearTimeout(timer)
+      cancelAnimationFrame(frame)
       overlay?.removeAttribute('data-away')
       row.removeEventListener('scroll', onScroll)
       row.removeEventListener('scrollend', settle)
       row.removeEventListener('touchstart', onTouch)
     }
-  }, [overlay, here, dropBar, held, bring, letGo, restSoon])
+  }, [overlay, here, key, dropBar, held, bring, letGo, restSoon])
 
   return (
     <>

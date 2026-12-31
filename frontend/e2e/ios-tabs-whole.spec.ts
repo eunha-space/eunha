@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { finger } from './row-finger.ts'
 
 // The timeline a finger brings in is whole as it comes: its posts and their
 // pictures are there from the first frame, not placeholders that give way to
@@ -156,6 +157,7 @@ test.describe('on an iPhone', () => {
   test('one put back is there for the next swipe', async ({ page }) => {
     const { loads } = await open(page)
     await ready(page, 'local')
+    await finger(page, 'touchstart')
     await row(page).evaluate((el) => {
       el.style.scrollSnapType = 'none'
       el.scrollLeft = el.clientWidth / 3
@@ -163,6 +165,7 @@ test.describe('on an iPhone', () => {
     await expect(page.locator('.timeline-peek')).toHaveCount(1)
     const partly = await watch(page)
     await row(page).evaluate((el) => { el.scrollLeft = 0 })
+    await finger(page, 'touchend')
     await expect(page.locator('.timeline-peek')).toHaveCount(0)
     await row(page).evaluate((el) => { el.style.scrollSnapType = '' })
     await slide(page, 1)

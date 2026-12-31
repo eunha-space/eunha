@@ -206,6 +206,29 @@ test('a finger brings in the timeline beside this one, and may put it back', asy
   expect(await page.evaluate(() => (window as unknown as { missing: number }).missing)).toBe(0)
 })
 
+test('a swipe on the heels of another goes on from it', async ({ page }) => {
+  await signIn(page)
+  await page.route('**/api/v1/timelines/public**', (r) =>
+    r.fulfill({ json: [post('21', r.request().url().includes('local=true') ? 'local post' : 'other post')] }))
+  await page.goto('/')
+  await expect(page.getByText('home post')).toBeVisible()
+  const flick = async (from: number, to: number) => {
+    const touch = await finger(page, from, 500)
+    await touch.to(to, 40)
+    await touch.up()
+  }
+  // Each comes down as the one before is still on its way.
+  await flick(340, 100)
+  await flick(340, 100)
+  await on(page, 'Elsewhere')
+  await expect(page.getByText('other post')).toBeInViewport()
+  await flick(100, 340)
+  await flick(100, 340)
+  await on(page, 'Following')
+  await expect(page.getByText('home post')).toBeInViewport()
+  await expect(page.locator('.timeline-peek')).toHaveCount(0)
+})
+
 test('following a finger only moves what is painted', async ({ page }) => {
   await signIn(page)
   await page.goto('/')

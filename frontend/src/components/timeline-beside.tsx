@@ -53,6 +53,14 @@ export const takeOver = ({ peek, top }: Beside): Arrival => ({
   scroll: Math.max(0, window.scrollY - top),
 })
 
+/**
+ * How the page goes to the timeline brought in: drawn at once. As any other
+ * page is, once there is time (a transition), it waits for the timelines being
+ * drawn beside it as well: on a slow phone for seconds, with the timeline the
+ * reader is at only a picture of one, and the next swipe lost or left halfway.
+ */
+export const ARRIVING = { replace: true, flushSync: true } as const
+
 type Besides = Record<string, Beside>
 
 // How long after the page is there, or has last been scrolled, the timelines

@@ -1,8 +1,8 @@
 // The timelines side by side under a finger, as in X's phone app.
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { BesideFeed, drawBar, glideBar, liftBar, putBarDown, putDown, takeOver, useBeside, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
+import { ARRIVING, BesideFeed, drawBar, glideBar, liftBar, putBarDown, putDown, takeOver, useBeside, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
 import { TimelineScroller } from '@/components/timeline-scroller.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
 import { useIsMobile, useSwipesTabs } from '@/hooks/use-mobile.ts'
@@ -41,7 +41,9 @@ type Drag = {
  *
  * The timeline brought in is a feed of its own, drawn beside this one. The
  * page it leads to then takes up from it (`PeekContext`), so what is on
- * screen does not change as one stands in for the other.
+ * screen does not change as one stands in for the other. The pager stays as
+ * the page changes, for the finger already on it: only what it holds is drawn
+ * anew.
  *
  * On iPhone and iPad the browser's own scrolling does this instead, for its
  * frame rate: `TimelineScroller`.
@@ -56,7 +58,8 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
   const swipes = useSwipesTabs()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const current = paths.indexOf(at ?? pathname)
+  const here = at ?? pathname
+  const current = paths.indexOf(here)
   const pager = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const settling = useRef<Animation[]>([])
@@ -118,7 +121,7 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
       // Left where it is: the page it goes to is drawn in its place. Once.
       it.arrive = () => {}
       arriveByFinger(it.next!)
-      navigate(it.next!, { replace: true, state: takeOver(it.beside!) })
+      navigate(it.next!, { ...ARRIVING, state: takeOver(it.beside!) })
     }
     const page = pager.current!
     const before = page.style.transform
@@ -148,19 +151,23 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
 
   const damped = (dx: number) => (drag.current?.next === undefined ? dx * GIVE : dx)
 
+  const follow = (moved: number) => {
+    hold()
+    const dx = moved + caught.current
+    if (drag.current?.arrive || dx === 0) return
+    const side = dx < 0 ? 1 : -1
+    // Before the first timeline is the drawer, or the page before this one,
+    // where a swipe goes to either: on a phone's width.
+    if (isMobile && !drag.current && side < 0 && current === 0 && (swipeOpensDrawer() || swipeGoesBack())) return
+    if (!drag.current || drag.current.next !== paths[current + side]) begin(side)
+    draw(drag.current!, damped(dx))
+  }
+
   useSwipe(swipes && current >= 0 && paths.length > 1, {
-    onMove: (moved) => {
-      hold()
-      const dx = moved + caught.current
-      if (drag.current?.arrive || dx === 0) return
-      const side = dx < 0 ? 1 : -1
-      // Before the first timeline is the drawer, or the page before this one,
-      // where a swipe goes to either: on a phone's width.
-      if (isMobile && !drag.current && side < 0 && current === 0 && (swipeOpensDrawer() || swipeGoesBack())) return
-      if (!drag.current || drag.current.next !== paths[current + side]) begin(side)
-      draw(drag.current!, damped(dx))
-    },
+    onMove: follow,
     onEnd: (moved, velocity) => {
+      // Gone again as soon as the page it came down on was drawn.
+      if (!drag.current) follow(moved)
       if (!drag.current || drag.current.arrive) return
       const dx = moved + caught.current
       caught.current = 0
@@ -178,18 +185,18 @@ function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Tim
     // the finger, so is not swiped.
   }, floor || !isMobile ? pager : undefined)
 
-  // Gone somewhere else meanwhile, the frame may outlive this feed.
+  // What the last swipe set, once the page is another timeline's or is gone.
   useLayoutEffect(
     () => () => {
       clear()
       clearBeside()
     },
-    [],
+    [here],
   )
 
   return (
     <div ref={pager} className="timeline-pager space-y-2" data-first={current <= 0 ? '' : undefined}>
-      {children}
+      <Fragment key={here}>{children}</Fragment>
       {[-1, 1].map((side) => {
         const path = paths[current + side]
         const it = current >= 0 && path !== undefined && beside[path]
