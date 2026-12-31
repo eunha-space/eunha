@@ -22,7 +22,10 @@ print('size', w, h, 'frames', len(frames))
 from collections import Counter
 count = Counter(frames)
 print('places of the header, most first:', count.most_common(12))
-usual = count.most_common(1)[0][0]
+usual = ((62, 158),)
+import zlib
+tops = ';'.join(f'{f[0][0]},{f[-1][1]}' if f else '' for f in frames)
+print('FRAMES', began, base64.b64encode(zlib.compress(tops.encode(), 9)).decode())
 marks = [(int(l.split()[1]), ' '.join(l.split()[2:])) for l in open(log) if l.startswith('#')]
 def at(i): return began + i * 1000 / 30
 def look(i):
@@ -47,6 +50,6 @@ for i, f in enumerate(frames + [usual]):
             print(f'{look(start)} | {turn(start)} | {start / 30:.2f}s for {(i - start) / 30:.2f}s | gone {tops.count(None)} of {len(tops)} | top {min(seen) if seen else "-"} to {max(seen) if seen else "-"}')
             if i - start > 5: odd.append(start + min(20, (i - start) // 2))
         start = None
-for i in odd[:14]:
+for i in odd[::max(1, len(odd) // 14)][:14]:
     out = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', f'{i / 30:.3f}', '-i', video, '-frames:v', '1', '-vf', 'scale=200:-1', '-q:v', '8', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'])
     print(f'PICTURE {look(i)} {i / 30:.2f} {base64.b64encode(out).decode()}')

@@ -27,10 +27,10 @@ if (look === 'pinned') {
 }
 if (look === 'steady') css('html .page-frame.page-frame { padding-bottom: calc(0.75rem + 5.25rem); transition: padding-bottom 260ms cubic-bezier(0.2, 0.8, 0.2, 1) } html .page-frame.page-frame:has(.pull-gap[data-open]) { padding-bottom: calc(0.75rem + 1.75rem) }');
 if (look === 'nogapcircle') css('html .pull-to-refresh.pull-to-refresh { position: absolute; visibility: hidden }');
-if (look === 'nogapalive') addEventListener('DOMContentLoaded', () => {
+if (look === 'alive' || look.endsWith('header')) addEventListener('DOMContentLoaded', () => {
   const nudge = document.createElement('div'); nudge.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px'; document.body.append(nudge);
   let on = false, still = 0;
-  const step = () => { nudge.style.height = nudge.style.height === '1px' ? '2px' : '1px'; still = scrollY < 0 ? 0 : still + 1; if (still < 30) requestAnimationFrame(step); else on = false };
+  const step = () => { const el = look === 'alive' ? nudge : document.querySelector('.mobile-header'); if (el === nudge) el.style.height = el.style.height === '1px' ? '2px' : '1px'; else if (el) el.style.top = el.style.top === '0px' ? '0.02px' : '0px'; still = scrollY < 0 ? 0 : still + 1; if (still < 30) requestAnimationFrame(step); else on = false };
   addEventListener('scroll', () => { if (scrollY < 0 && !on) { on = true; still = 0; step() } }, { passive: true });
 });
 if (look === 'nogapplain') { const no = (event) => event.stopImmediatePropagation(); for (const type of ['touchstart', 'touchmove', 'touchend']) addEventListener(type, no, true) }
