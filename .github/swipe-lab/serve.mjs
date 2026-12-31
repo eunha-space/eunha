@@ -27,14 +27,24 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   const look = () => { const now = performance.now(); if (last && now - last > 60) put('slow ' + Math.round(now - last)); last = now; const s = state(); if (s !== was) { put('at ' + s); was = s } requestAnimationFrame(look) }
   requestAnimationFrame(look)
   setInterval(() => { const s = state(); if (s !== was) { put('at ' + s + ' (timer)'); was = s } if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 300)
+  // Where the first post's bookmark button is.
+  setInterval(() => {
+    const b = [...document.querySelectorAll('.timeline-place:not([data-beside]) [data-post] button[aria-label], .timeline-place:not([data-beside]) article button[aria-label]')].find((b) => /bookmark/i.test(b.getAttribute('aria-label')))
+    if (b) { const r = b.getBoundingClientRect(); fetch('/where', { method: 'POST', body: Math.round(r.left + r.width / 2) + ',' + Math.round(r.top + r.height / 2) }) }
+  }, 1000)
   addEventListener('error', (e) => put('error ' + e.message))
 })()
 </script>`
 const variants = JSON.parse(process.env.LAB_CSS || '[""]')
 const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head>' + inject)
+let where = ''
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost:8099')
   const json = (body) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
+  if (url.pathname === '/where') {
+    if (req.method === 'POST') { where = ''; for await (const part of req) where += part }
+    return res.end(where)
+  }
   if (url.pathname === '/log' || url.pathname === '/say') {
     let body = ''
     for await (const part of req) body += part

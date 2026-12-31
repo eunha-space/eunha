@@ -131,12 +131,18 @@
   self.paths = [NSMutableArray new];
   [NSThread sleepForTimeInterval:8];
   [self say:@"check 0 0 opened"];
-  for (int k = 0; k < 10; k++) {
-    BOOL words = k % 5 == 4;
-    double t = k % 2 ? 0.45 : 0.7;
+  NSString *where = [NSString stringWithContentsOfURL:[NSURL URLWithString:@"http://localhost:8099/where"] encoding:NSUTF8StringEncoding error:nil];
+  NSArray *at = [where componentsSeparatedByString:@","];
+  [self say:[NSString stringWithFormat:@"button at %@", where]];
+  for (int k = 0; k < 9; k++) {
+    // An image, a button under it, an image, ... and words.
+    BOOL words = k == 8, button = !words && k % 2;
+    double t = k % 4 < 2 ? 0.45 : 0.7, x = 345;
     self.Y = words ? 225 : k % 3 ? 440 : 480;
-    [self x:345 to:65 in:t gap:0]; [self play:[NSString stringWithFormat:@"on from %@ in %.2f", words ? @"words" : @"image", t] expect:1];
-    if (k % 2) [self x:55 to:335 in:0.45 gap:0]; else { self.Y = 225; [self x:55 to:335 in:0.45 gap:0]; }
+    if (button && at.count == 2) { x = [at[0] doubleValue]; self.Y = [at[1] doubleValue] + 62; }
+    [self x:x to:x - 270 in:t gap:0]; [self play:[NSString stringWithFormat:@"on from %@ in %.2f", words ? @"words" : button ? @"button" : @"image", t] expect:1];
+    self.Y = 225;
+    [self x:55 to:335 in:0.45 gap:0];
     [self play:@"back" expect:0];
   }
   [self say:@"end"];

@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: styles, ref: origin/swipe-unstuck, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '["", "[data-media-open], [data-media-open]:active { translate: none !important; transition: none !important }", "[data-media-open] img { -webkit-user-drag: none; -webkit-touch-callout: none }", "[data-media-open] { touch-action: manipulation }", "[data-media-open] img { pointer-events: none }", ""]' }
+          - { name: styles, ref: origin/swipe-unstuck, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '["", ".timeline-scroller :active { translate: none !important }", ".timeline-scroller button { transition: none !important }", ".timeline-place { overflow: clip }", ".timeline-place { will-change: transform }", ".timeline-scroller button { transition-property: color, background-color, opacity !important }"]' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
