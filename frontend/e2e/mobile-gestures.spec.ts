@@ -485,3 +485,35 @@ test('tapping the open tab goes to the top, and tapping it again does not stop i
   expect(moving.length).toBeGreaterThan(3)
   expect(moving.filter((y) => y < 100).length).toBeLessThan(12)
 })
+
+test('an app’s Home button does not take a page still moving back to where it was', async ({ page }) => {
+  await signIn(page)
+  await page.addInitScript(() => {
+    Object.assign(window, { eunhaHost: { drawsNavigation: true, onState: () => {} } })
+  })
+  await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({
+    json: r.request().url().includes('max_id') ? [] : Array.from({ length: 40 }, (_, i) => post(String(1000 - i), `home ${i}.`)),
+  }))
+  await page.goto('/')
+  await expect(page.getByText('home 0.')).toBeVisible()
+  // A flick towards the top goes on as the button is tapped, which is not on
+  // the page and so does not hold it.
+  const drawn = await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame)
+    window.scrollTo(0, 2000)
+    await frame()
+    await frame()
+    window.dispatchEvent(new CustomEvent('eunha:open', { cancelable: true, detail: `${location.origin}/` }))
+    window.scrollTo(0, 1700)
+    const drawn = [scrollY]
+    while (scrollY > 0 && drawn.length < 300) {
+      await frame()
+      drawn.push(scrollY)
+    }
+    return drawn
+  })
+  expect(drawn[0]).toBe(1700)
+  expect(drawn.at(-1)).toBe(0)
+  expect(drawn.length).toBeGreaterThan(4)
+  expect(drawn).toEqual([...drawn].sort((a, b) => b - a))
+})

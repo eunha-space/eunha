@@ -21,6 +21,9 @@ const SCREENS = 1.5
 // as it sets off, and a frame held up by that would otherwise take the fastest
 // part in one jump.
 const FRAME_MS = 34
+// How far behind the screen a page's own word on its place is, while the
+// browser carries it on by itself: a frame to hear of it, and one to be drawn.
+const BEHIND_MS = 34
 
 export type Scroller = HTMLElement | Window
 
@@ -53,6 +56,11 @@ export const glidingTo = (target: Scroller) => (current?.target === target ? cur
  * `SCREENS` away. Pressing what started it (`data-glides`, or for `whole` the
  * link of the page already open) does not stop it, as the press asks for the
  * same glide again and would only make it stutter.
+ *
+ * It sets off from where the page is by its first frame, not from where it was
+ * when asked for. A page flicked goes on by itself meanwhile, unless a press on
+ * it held it, which one on an app's own button does not: from where it was, it
+ * would first be seen to go back there.
  */
 export function glide(
   target: Scroller,
@@ -70,8 +78,9 @@ export function glide(
   let last = current ? performance.now() : null
   stopGlide()
   const reach = (target instanceof Window ? target.innerHeight : target.clientHeight) * SCREENS
+  const near = (top: number) => (whole ? top : Math.min(to + reach, Math.max(to - reach, top)))
   const from = scrollTopOf(target)
-  const start = whole ? from : Math.min(to + reach, Math.max(to - reach, from))
+  let start = near(from)
   if (start !== from) jump(target, start)
 
   let frame = 0
@@ -94,9 +103,27 @@ export function glide(
   current = { target, to, stop }
   let listening = false
   let elapsed = 0
-  const step = (now: number) => {
-    elapsed += Math.min(FRAME_MS, Math.max(0, now - (last ?? now)))
+  // Where the page was when last looked at, until it sets off.
+  let seen = last === null ? start : null
+  // Has it set off from where the page is: at once if that is at rest, and else
+  // a frame later, when it is known how fast it goes. Going the same way, it is
+  // further by now than it says.
+  const setOff = (now: number) => {
+    if (seen === null) return true
+    const at = scrollTopOf(target)
+    const moved = at - seen
+    if (moved && last === null) {
+      seen = at
+      last = now
+      return false
+    }
+    const ahead = moved * (to - at) > 0 ? (moved / Math.max(1, now - last!)) * BEHIND_MS : 0
+    start = near(Math.abs(ahead) < Math.abs(to - at) ? at + ahead : to)
+    seen = null
     last = now
+    return true
+  }
+  const step = (now: number) => {
     if (!listening) {
       listening = true
       // Only from the first frame: the click or key that started it is
@@ -106,7 +133,20 @@ export function glide(
       for (const event of ['touchstart', 'pointerdown']) window.addEventListener(event, press, options)
       window.addEventListener('keydown', onKey ?? stop, options)
     }
-    if (elapsed < ms) {
+    // Gone past it by itself meanwhile, it is left alone, as an iPhone's page
+    // springs back.
+    if (seen !== null && (scrollTopOf(target) - to) * (from - to) < 0) {
+      finish()
+      done?.()
+      return
+    }
+    if (!setOff(now)) {
+      frame = requestAnimationFrame(step)
+      return
+    }
+    elapsed += Math.min(FRAME_MS, Math.max(0, now - (last ?? now)))
+    last = now
+    if (elapsed < ms && start !== to) {
       jump(target, Math.round(start + (to - start) * easeOut(elapsed / ms)))
       frame = requestAnimationFrame(step)
       return
