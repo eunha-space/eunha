@@ -4,7 +4,7 @@ import { isOverlayEntry, useBackDismiss } from '@/hooks/use-back-dismiss.ts'
 import { useBackSwipe } from '@/hooks/use-back-swipe.ts'
 import { useDrawerSwipe } from '@/hooks/use-drawer-swipe.ts'
 import { startSignUp } from '@/lib/sign-up.ts'
-import { refreshPage } from '@/lib/refresh.ts'
+import { isHomeTimeline, refreshPage } from '@/lib/refresh.ts'
 import {
   AtSign,
   Bell,
@@ -398,7 +398,7 @@ export function useNav(
         end: true,
         icon: Home,
         label: t(messages.home),
-        matchAlso: (p) => p === '/local' || p === '/public',
+        matchAlso: isHomeTimeline,
       },
       explore,
       { to: '/notifications', icon: Bell, label: t(messages.notifications), badge: unread },
@@ -449,14 +449,19 @@ export function useNav(
 
 // Clicking the row (or the timeline's tab) for the page already open reloads
 // it in place.
-export function useReclickRefresh() {
+export function useReclickRefresh(isOpen = (to: string, pathname: string) => pathname === to) {
   const location = useLocation()
   return (to: string) => (event: MouseEvent) => {
-    if (location.pathname !== to || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+    if (!isOpen(to, location.pathname) || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
     event.preventDefault()
     refreshPage()
   }
 }
+
+// The navigation's rows: a member's Home is open on any of its timelines, and
+// reloads that one. A visitor has a row for each, and none to "/".
+const useRowRefresh = () =>
+  useReclickRefresh((to, pathname) => pathname === to || (to === '/' && isHomeTimeline(pathname)))
 
 const isCurrent = (item: NavItem, pathname: string) =>
   (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)) ||
@@ -1167,7 +1172,7 @@ function DesktopRail({
   const shortcuts = useFeedShortcuts(token)
   const { rows, server } = useNav(token, unread, unreadMessages, account, inviteCount)
   const { pathname } = useLocation()
-  const reclick = useReclickRefresh()
+  const reclick = useRowRefresh()
   const intl = useIntl()
   // Signed out, the live feeds are rows of their own.
   const feeds = token ? feedItems(shortcuts) : []
@@ -1307,7 +1312,7 @@ function MobileDrawer({
   const hasScheduled = useHasScheduled(token ?? '')
   const { rows, server, more } = useNav(token, unread, unreadMessages, account, inviteCount)
   const close = () => setOpenMobile(false)
-  const reclick = useReclickRefresh()
+  const reclick = useRowRefresh()
   const arriving = useDrawerSwipe(openMobile, setOpenMobile)
   useBackSwipe()
   // A back swipe closes the drawer rather than leaving the page under it.
@@ -1528,7 +1533,7 @@ function TabBar({ token, account, at }: { token: string; account: MeAccount | nu
   // Invites have no tab, so there is nothing to ask the server about them.
   const { rows } = useNav(token, unread, unreadMessages, account, { count: null, hasAvailable: false })
   const { pathname } = useLocation()
-  const reclick = useReclickRefresh()
+  const reclick = useRowRefresh()
   const tabs = tabBarItems(rows, account)
 
   return (

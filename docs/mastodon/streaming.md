@@ -221,9 +221,11 @@ posts that arrive after the press.
 
 Going to the top any other way glides too: clicking the navigation's row for the
 page already open, or pressing `.`, both of which load it anew, and clicking a
-column's title. From further down than a screen and a half it starts that far
-from the top, so it is as quick from a long way down. A reader who asked for
-less motion is taken straight there, and a wheel, touch, click or key on the way
+column's title. Home is the row for all three of its timelines, so on the
+server's own or Elsewhere it goes to the top of that one rather than back to
+Following. From further down than a screen and a half it starts that far from
+the top, so it is as quick from a long way down. A reader who asked for less
+motion is taken straight there, and a wheel, touch, click or key on the way
 stops it.
 
 On a touch screen, tapping the tab for the page already open moves as iOS's own

@@ -265,3 +265,48 @@ test('opening another page shows no bar', async ({ page }) => {
   await expect(page.locator('.refresh-bar, .refresh-bar-edge')).toHaveCount(0)
   release()
 })
+
+// Home is all three of its timelines: its button goes to the top of the one
+// open, wherever the button is, and not back to the first.
+for (const [timeline, word] of [['/local', 'here'], ['/public', 'elsewhere']]) {
+  for (const [where, size] of [['rail', { width: 1200, height: 900 }], ['tab bar', { width: 390, height: 844 }], ['drawer', { width: 390, height: 844 }]] as const) {
+    test(`Home in the ${where} goes to the top of ${timeline} from down it`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await signIn(page)
+      await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
+      await page.route('**/api/v1/timelines/home**', (r) => r.fulfill({ json: [post] }))
+      let newest = 101
+      // The timelines beside the page's are drawn too on a phone, each with its own words.
+      await page.route('**/api/v1/timelines/public**', (r) => {
+        const query = new URL(r.request().url()).searchParams
+        const its = query.get('local') === 'true' ? 'here' : 'elsewhere'
+        const from = Number(query.get('max_id') ?? newest)
+        return r.fulfill({ json: Array.from({ length: 20 }, (_, i) => {
+          const id = String(from - 1 - i)
+          return { ...post, id, uri: `https://example.com/s/${id}`, url: `https://example.com/@bob/${id}`, content: `<p>${its} ${id}.</p>` }
+        }) })
+      })
+      await page.goto(timeline)
+      await expect(page.getByText(`${word} 100.`)).toBeVisible()
+      await page.getByText(`${word} 85.`).scrollIntoViewIfNeeded()
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+
+      newest = 102
+      const home = { name: 'Home', exact: true }
+      if (where === 'rail') await page.locator('.sidebar-frame').getByRole('link', home).click()
+      else if (where === 'tab bar') await page.locator('.tab-bar').getByRole('link', home).click()
+      else {
+        await page.getByRole('button', { name: 'Open menu' }).click()
+        await page.locator('[data-slot="sidebar"][data-mobile="true"]').getByRole('link', home).click()
+      }
+      await expect(page.getByText(`${word} 101.`)).toBeVisible()
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await expect(page).toHaveURL(timeline)
+
+      // The first timeline is still its own tab's.
+      await page.getByRole('navigation', { name: 'Timelines' }).getByRole('link', { name: 'Following' }).click()
+      await expect(page).toHaveURL('/')
+      await expect(page.getByText('still here')).toBeVisible()
+    })
+  }
+}

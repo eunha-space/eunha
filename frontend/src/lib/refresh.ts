@@ -85,6 +85,12 @@ function track(started: number, mine: number) {
   window.setTimeout(finish, MAX_MS)
 }
 
+/**
+ * Home's timelines, tabs beside one another: its button, on any of them, is for
+ * the one open, not a way back to the first.
+ */
+export const isHomeTimeline = (pathname: string) => ['/', '/local', '/public'].includes(pathname)
+
 /** `floor`: how far down the page its list starts, if not at the top (a profile's tabs). */
 export function refreshPage(floor = 0) {
   const mine = ++run
