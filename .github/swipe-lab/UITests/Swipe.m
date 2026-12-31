@@ -165,21 +165,35 @@
   [self say:@"end"];
 }
 - (void)testTop {
-  for (NSString *bar in @[@"asked"]) {
+  for (NSString *bar in @[@"native", @"asked"]) {
     XCUIApplication *app = [XCUIApplication new];
     app.launchEnvironment = @{@"BAR": bar};
     [app launch];
     self.paths = [NSMutableArray new]; self.until = 0;
-    [NSThread sleepForTimeInterval:9];
+    [NSThread sleepForTimeInterval:12];
     XCUIElement *b = app.tabBars.buttons[@"home"].firstMatch;
     CGRect f = b.frame;
     [self say:[NSString stringWithFormat:@"BAR %@ home at %.0f %.0f %.0f %.0f", bar, f.origin.x, f.origin.y, f.size.width, f.size.height]];
     CGPoint at = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f));
-    for (int k = 0; k < 12; k++) {
-      // The page puts itself down again 2.6 s after a tap (serve.mjs).
+    // At rest, or a while after a flick either way.
+    int n = [bar isEqual:@"native"] ? 3 : 14;
+    for (int k = 0; k < n; k++) {
+      int kind = n == 3 ? 0 : k % 7;
+      NSString *how = @"at rest";
+      if (kind > 2) {
+        BOOL on = kind % 2;
+        [self from:CGPointMake(200, on ? 600 : 260) to:CGPointMake(204, on ? 260 : 600) in:0.15 gap:0 hold:0];
+        id r = [[NSClassFromString(@"XCSynthesizedEventRecord") alloc] initWithName:@"flick" interfaceOrientation:1];
+        for (id p in self.paths) [r addPointerEventPath:p];
+        self.paths = [NSMutableArray new]; self.until = 0;
+        [r synthesizeWithError:nil];
+        [NSThread sleepForTimeInterval:kind > 4 ? 1.0 : 0.2];
+        how = [NSString stringWithFormat:@"%@ after a flick %@", kind > 4 ? @"1.0" : @"0.2", on ? @"on" : @"back"];
+      }
       [self from:at to:at in:0 gap:0 hold:0.06];
-      [self play:[NSString stringWithFormat:@"%@ %d", bar, k] expect:0];
-      [NSThread sleepForTimeInterval:4];
+      // The page puts itself down again 2.6 s after a tap (serve.mjs).
+      [self play:[NSString stringWithFormat:@"%@ %d %@", bar, k, how] expect:0];
+      [NSThread sleepForTimeInterval:5.5];
     }
     [app terminate];
   }

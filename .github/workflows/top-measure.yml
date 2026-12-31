@@ -15,7 +15,6 @@ jobs:
       matrix:
         include:
           - { name: main, ref: a9d4ee54, mode: host }
-          - { name: before, ref: 3b4d1c68, mode: host }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
@@ -42,5 +41,3 @@ jobs:
           xcodebuild build-for-testing -project .github/swipe-lab/Lab.xcodeproj -scheme Lab -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd" -quiet 2>&1 | grep -E "error|FAILED" | head -30
       - run: bash .github/swipe-lab/top.sh
         timeout-minutes: 25
-      - uses: actions/upload-artifact@v4
-        with: { name: 'top-${{ matrix.name }}', path: '${{ runner.temp }}/top.mov', retention-days: 2 }

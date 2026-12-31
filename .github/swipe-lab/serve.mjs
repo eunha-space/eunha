@@ -25,7 +25,7 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   addEventListener('touchmove', (e) => { if (moves++ < 40) put('move ' + Math.round(e.touches[0].clientX) + ',' + Math.round(e.touches[0].clientY) + ' ' + at() + (e.cancelable ? '' : ' uncancelable')) }, { capture: true, passive: true })
   addEventListener('scrollend', (e) => { if (e.target.classList?.contains('timeline-scroller')) put('scrollend ' + at()) }, true)
   let asked = 0
-  for (const type of ['eunha:open', 'lab:tap']) addEventListener(type, () => { asked = performance.now(); put('TAP ' + Math.round(scrollY)) }, true)
+  for (const type of ['eunha:open', 'lab:tap']) addEventListener(type, () => { asked = performance.now(); put('TAP ' + Math.round(scrollY)); let el = document.getElementById('lab-tap'); if (!el) { el = document.createElement('div'); el.id = 'lab-tap'; document.documentElement.append(el) } el.style.background = '#fff'; setTimeout(() => { el.style.background = '#000' }, 2400) }, true)
   // Down again by itself a while after a tap: a little, further, and through pages that load.
   let far = 0, goal = 0
   if (window.eunhaHost) setInterval(() => {
@@ -101,5 +101,5 @@ createServer(async (req, res) => {
     return res.end(readFileSync(file))
   }
   res.writeHead(200, { 'content-type': 'text/html' })
-  res.end(index.replace('</head>', `<style>:is(.timeline-peek,.timeline-rest)::after{content:'';position:absolute;left:0;top:0;width:6px;height:9000px;background:#f0f;z-index:99}${variants[Number(url.searchParams.get('v') ?? 0)]}</style></head>`))
+  res.end(index.replace('</head>', `<style>:is(.timeline-peek,.timeline-rest)::after{content:'';position:absolute;left:0;top:0;width:6px;height:9000px;background:#f0f;z-index:99}body::before,body::after{content:'';position:absolute;top:0;height:32768px;width:10px;z-index:999;pointer-events:none}body::before{left:0;background:linear-gradient(#000,#fff) 0 0/10px 16384px}body::after{left:10px;background:linear-gradient(#000,#fff) 0 0/10px 512px}html{overflow-x:clip}#lab-tap{position:fixed;left:20px;top:0;width:10px;height:100%;z-index:999;background:#000;pointer-events:none}${variants[Number(url.searchParams.get('v') ?? 0)]}</style></head>`))
 }).listen(8099)
