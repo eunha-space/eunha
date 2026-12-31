@@ -281,21 +281,21 @@ finger moves, with the pictures one will see first, so that they come in whole.
 Following, the site's own feed and Notifications' tabs are fetched for that
 before they are first opened, unless the browser was asked to save data; the
 tabs of other pages once they have been opened. A swipe that starts at the
-screen's side is left to the system's back gesture. The bar under the current tab is its
-name's width and moves with the finger; a tap on a tab glides it to the new
-name while the feed comes in from that side. A timeline gone back to that way
-is where it was left, with the posts it had loaded; one left at its top loads
-its newest. Neither a swipe nor a tap on a tab adds to the history, so going
-back leaves the timelines. Explore's tabs (Posts, Hashtags, People, Links) do
-the same. A phone that can gives a light tap as a reaction is made, and as a
-pull goes far enough to reload. On a phone, a page opened slides in from the
-right, and going back slides it out again. A profile opened by its picture
-grows out of that picture, and goes back into it. The tab bar's own pages
-change without sliding, and so does every page where less motion was asked for
-or the browser cannot do it. A list that has run out ends with **End**, one too
-short to scroll included. A tap on a post anywhere but its links, buttons and
-media opens it, on a phone and on a computer, where **Ctrl** or **Command**
-opens it in a new tab and dragging still selects its text.
+screen's side is left to the system's back gesture. The bar under the current
+tab is its name's width and moves with the finger; a tap on a tab glides it to
+the new name while the feed comes in from that side. A timeline gone back to
+that way is where it was left, with the posts it had loaded; one left at its
+top loads its newest. Neither a swipe nor a tap on a tab adds to the history,
+so going back leaves the timelines. Explore's tabs (Posts, Hashtags, People,
+Links) do the same. A phone that can gives a light tap as a reaction is made,
+and as a pull goes far enough to reload. On a phone, a page opened slides in
+from the right, and going back slides it out again. A profile opened by its
+picture grows out of that picture, and goes back into it. The tab bar's own
+pages change without sliding, and so does every page where less motion was
+asked for or the browser cannot do it. A list that has run out ends with
+**End**, one too short to scroll included. A tap on a post anywhere but its
+links, buttons and media opens it, on a phone and on a computer, where **Ctrl**
+or **Command** opens it in a new tab and dragging still selects its text.
 
 A finger held on a message in a chat opens the emoji to
 react with and under them Reply, Copy and the rest; with a mouse they are beside
