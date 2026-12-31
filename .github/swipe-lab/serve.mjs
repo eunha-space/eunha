@@ -26,6 +26,8 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   addEventListener('scrollend', (e) => { if (e.target.classList?.contains('timeline-scroller')) put('scrollend ' + at()) }, true)
   let asked = 0
   for (const type of ['eunha:open', 'lab:tap']) addEventListener(type, () => { asked = performance.now(); put('TAP ' + Math.round(scrollY)) }, true)
+  let far = 0
+  if (window.eunhaHost) setInterval(() => { if (scrollY < 5 && performance.now() - asked > 2600 && document.documentElement.scrollHeight > 5000) window.scrollTo(0, [900, 3000, 6000][far++ % 3]) }, 200)
   const tall = () => { if (asked && performance.now() - asked < 2600) put('y ' + Math.round(performance.now() - asked) + ' ' + Math.round(scrollY) + ' ' + document.documentElement.scrollHeight) }
   let let_go = 0
   addEventListener('touchend', () => { let_go = performance.now() }, { capture: true, passive: true })
