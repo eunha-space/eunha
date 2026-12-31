@@ -169,14 +169,13 @@ test('the row is never left between two timelines, nor on one the page is not', 
   await on(page, 'Elsewhere')
 })
 
-test('a button in the row stays still as it is pressed', async ({ page }) => {
-  // Safari would take the row back from a finger that swipes from it.
+test('each timeline is a layer of its own before a finger comes', async ({ page }) => {
+  // Safari takes the row back from a finger on a button or a picture if a layer
+  // is made in it as the finger sets off, which only a real one shows.
   await open(page)
-  const button = page.locator('.timeline-place:not([data-beside])').getByRole('button', { name: 'Bookmark' }).first()
-  await button.hover()
-  await page.mouse.down()
-  expect(await button.evaluate((el) => [el.matches(':active'), getComputedStyle(el).translate])).toEqual([true, 'none'])
-  await page.mouse.up()
+  const places = page.locator('.timeline-place')
+  await expect(places).toHaveCount(3)
+  expect(await places.evaluateAll((all) => all.map((it) => getComputedStyle(it).willChange))).toEqual(['transform', 'transform', 'transform'])
 })
 
 test('each timeline is taken up where it was left, never without posts', async ({ page }) => {
