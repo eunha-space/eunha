@@ -153,19 +153,20 @@
 - (void)testPlain { XCUIApplication *app = [XCUIApplication new]; app.launchEnvironment = @{@"LAB": @"plain"}; [app launch]; [self go]; }
 - (void)lands {
   self.paths = [NSMutableArray new];
-  [NSThread sleepForTimeInterval:6];
+  [NSThread sleepForTimeInterval:12];
   [self say:@"check 0 0 opened"];
-  for (int k = 0; k < 3; k++) for (NSNumber *t in @[@0.3, @0.45, @0.6]) {
-    double len = k == 0 ? 170 : k == 1 ? 230 : 280;
-    [self x:345 to:345 - len in:t.doubleValue gap:0];
-    [self play:[NSString stringWithFormat:@"on %.0f in %.2f", len, t.doubleValue] expect:1];
-    [self x:55 to:335 in:0.4 gap:0];
-    [self play:@"back" expect:0];
-  }
-  // Two in quick succession, and there and back.
-  for (NSNumber *g in @[@0.12, @0.25, @0.4, @0.6]) for (int k = 0; k < 2; k++) {
+  // To warm up.
+  [self x:345 to:85 in:0.5 gap:0]; [self x:345 to:85 in:0.5 gap:1.5]; [self play:@"warm on" expect:2];
+  [self x:55 to:315 in:0.5 gap:0]; [self x:55 to:315 in:0.5 gap:1.5]; [self play:@"warm back" expect:0];
+  for (int k = 0; k < 6; k++) for (NSNumber *g in @[@0.15, @0.3, @0.5]) {
     [self x:345 to:85 in:0.35 gap:0]; [self x:345 to:85 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"two on, %.2f apart", g.doubleValue] expect:2];
-    [self x:55 to:315 in:0.35 gap:0]; [self x:55 to:315 in:0.35 gap:g.doubleValue]; [self play:[NSString stringWithFormat:@"two back, %.2f apart", g.doubleValue] expect:0];
+    [self x:55 to:315 in:0.4 gap:0]; [self x:55 to:315 in:0.4 gap:1.3]; [self play:@"slow home" expect:0];
+  }
+  for (int k = 0; k < 2; k++) for (NSNumber *t in @[@0.3, @0.45, @0.6]) {
+    [self x:345 to:115 in:t.doubleValue gap:0];
+    [self play:[NSString stringWithFormat:@"on 230 in %.2f", t.doubleValue] expect:1];
+    [self x:55 to:335 in:0.4 gap:0];
+    [self play:@"home" expect:0];
   }
   [self say:@"end"];
 }

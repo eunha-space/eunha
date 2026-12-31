@@ -15,7 +15,7 @@ for v in $VARIANTS; do
   kill -INT $rec; wait $rec
   kill $server
   echo "BUILD v-$v"
-  node .github/swipe-lab/look.mjs "$log" | grep -E "^(ok|BETWEEN|OTHER|DRAWER|NOT|TOTAL|LAGS)"
+  node .github/swipe-lab/look.mjs "$log" | cut -c1-160
   node .github/swipe-lab/lands.mjs "$log" "$RUNNER_TEMP/$v.mov"
 done
 # 2
