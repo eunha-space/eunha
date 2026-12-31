@@ -4,7 +4,8 @@
 //!
 //!  -  `GET /api/eunha/v1/drafts`: all of them, the last saved first;
 //!  -  `POST /api/eunha/v1/drafts`: save one;
-//!  -  `PUT /api/eunha/v1/drafts/:id`: save it again, replacing all of it;
+//!  -  `PUT /api/eunha/v1/drafts/:id`: save it again: what is left
+//!     out stays as it was, and `null` clears it;
 //!  -  `DELETE /api/eunha/v1/drafts/:id`: throw it away.
 //!
 //! A draft's uploads are left to the media vacuum once the draft is gone.
@@ -81,6 +82,60 @@ pub struct Draft {
     quoted_status_id: Option<String>,
     media_attachments: Vec<MediaAttachment>,
     updated_at: DateTime<Utc>,
+}
+
+/// What a draft is changed to: a field left out stays as it was, so that a
+/// client older than the field does not erase what another wrote in it.
+#[derive(Debug, Deserialize)]
+pub struct Change {
+    #[serde(default, deserialize_with = "given")]
+    text: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    spoiler_text: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    visibility: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    sensitive: Option<Option<bool>>,
+    #[serde(default, deserialize_with = "given")]
+    poll: Option<Option<Poll>>,
+    #[serde(default, deserialize_with = "given")]
+    scheduled_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "given")]
+    in_reply_to_id: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    quoted_status_id: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given_strings")]
+    media_ids: Option<Vec<String>>,
+}
+
+/// `null` as `Some(None)`, which a field left out is not.
+fn given<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::deserialize(d).map(Some)
+}
+
+fn given_strings<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
+    rails::strings(d).map(Some)
+}
+
+impl Change {
+    /// All that `kept` is once changed, but for the files of its own it keeps,
+    /// one of which may be gone by now.
+    fn of(self, kept: Row) -> Body {
+        let id = |id: Option<i64>| id.map(|id| id.to_string());
+        Body {
+            text: self.text.map_or(kept.text, Option::unwrap_or_default),
+            spoiler_text: self.spoiler_text.unwrap_or(kept.spoiler_text),
+            visibility: self.visibility.unwrap_or(kept.visibility),
+            sensitive: self.sensitive.unwrap_or(kept.sensitive),
+            poll: self.poll.unwrap_or(kept.poll.map(|poll| poll.0)),
+            scheduled_at: self.scheduled_at.unwrap_or(kept.scheduled_at),
+            in_reply_to_id: self.in_reply_to_id.unwrap_or(id(kept.in_reply_to_id)),
+            quoted_status_id: self.quoted_status_id.unwrap_or(id(kept.quoted_status_id)),
+            media_ids: self.media_ids.unwrap_or_default(),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -270,10 +325,23 @@ async fn update(
     state: AppState,
     Path(id): Path<i64>,
     auth: Option<Extension<AuthenticatedUser>>,
-    Params(body): Params<Body>,
+    Params(change): Params<Change>,
 ) -> AppResult<Json<Draft>> {
     let (account_id, _) = signed_in(auth, "write:statuses")?;
-    let draft = validate(&state, account_id, body).await?;
+    let mut tx = state.db.begin().await?;
+    let kept = sqlx::query_as::<_, Row>(
+        "SELECT * FROM eunha.drafts WHERE id = $1 AND account_id = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(account_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    let files = change.media_ids.is_none().then(|| kept.media_ids.clone());
+    let mut draft = validate(&state, account_id, change.of(kept)).await?;
+    if let Some(files) = files {
+        draft.media_ids = files;
+    }
     let row = sqlx::query_as::<_, Row>(
         "UPDATE eunha.drafts SET
            text = $3, spoiler_text = $4, visibility = $5, sensitive = $6, poll = $7,
@@ -293,9 +361,9 @@ async fn update(
     .bind(draft.in_reply_to_id)
     .bind(draft.quoted_status_id)
     .bind(draft.media_ids)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
     saved(&state, account_id, row).await
 }
 

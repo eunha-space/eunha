@@ -1136,14 +1136,29 @@ async fn test_a_chat_is_named_by_its_people() {
         .await;
     let messages = "/api/eunha/v1/chats/messages";
     let read = "/api/eunha/v1/chats/read";
+    let name = "/api/eunha/v1/chats/name";
     let bob = Some(ctx.bob_token.as_str());
-    for path in [messages.to_owned(), format!("{messages}?account_ids[]=")] {
+    for path in [
+        messages.to_owned(),
+        format!("{messages}?account_ids[]="),
+        name.to_owned(),
+        // One that cannot be read is not left out: that is another chat.
+        format!("{messages}?account_ids[]={}&account_ids[]=x", ctx.alice_id),
+        format!(
+            "/api/eunha/v1/chats?account_ids[]={}&account_ids[]=x",
+            ctx.alice_id
+        ),
+        "/api/eunha/v1/chats?account_ids[]=".to_owned(),
+    ] {
         let resp = ctx.api.get(&path, bob).await;
         assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{path}");
     }
-    for body in [json!({}), json!({"account_ids": []})] {
-        let resp = ctx.api.post_json(read, bob, &body).await;
-        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    for path in [read, messages] {
+        for ids in [json!(null), json!([]), json!([ctx.alice_id, "x"])] {
+            let body = json!({"account_ids": ids, "text": "hello"});
+            let resp = ctx.api.post_json(path, bob, &body).await;
+            assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        }
     }
     let resp = ctx.api.delete("/api/eunha/v1/chats", &ctx.bob_token).await;
     assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -1177,6 +1192,82 @@ async fn test_a_chat_is_named_by_its_people() {
         .await
         .unwrap();
     assert_eq!(notes[0]["id"], note["id"]);
+}
+
+/// `POST /api/eunha/v1/chats/messages` sends to the accounts it is given,
+/// whoever the text names, and to nobody when it cannot reach them all.
+#[tokio::test]
+async fn test_a_message_reaches_everyone_it_is_for_or_nobody() {
+    let ctx = TestContext::new("conv-chat-send").await;
+    accept_private_mentions(&ctx).await;
+    let (carol_id, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "carol", "carol@test.invalid").await;
+    let (dave_id, _) =
+        crate::helpers::seed_user(&ctx.db, &ctx.domain, "dave", "dave@test.invalid").await;
+    let path = "/api/eunha/v1/chats/messages";
+    let alice = Some(ctx.alice_token.as_str());
+    let (bob, carol) = (ctx.bob_id.clone(), carol_id.to_string());
+    let posts = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM statuses")
+            .fetch_one(&ctx.db)
+            .await
+            .unwrap()
+    };
+
+    // Dave is only named. The writer's own id, as in a chat, changes nothing.
+    let body = json!({"account_ids": [bob, carol, ctx.alice_id], "text": "did you ask @dave?"});
+    let resp = ctx.api.post_json(path, alice, &body).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let first: Value = resp.json().await.unwrap();
+    assert_eq!(first["visibility"], "direct");
+    let mut mentioned: Vec<&str> = first["mentions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_str().unwrap())
+        .collect();
+    mentioned.sort_unstable();
+    let mut both = [bob.as_str(), carol.as_str()];
+    both.sort_unstable();
+    assert_eq!(mentioned, both);
+    let chat: Vec<Value> = ctx
+        .api
+        .get(
+            &format!("{path}?account_ids[]={carol}&account_ids[]={bob}"),
+            alice,
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(chat.len(), 1);
+    assert_eq!(chat[0]["id"], first["id"]);
+
+    // A note to oneself.
+    let body = json!({"account_ids": [ctx.alice_id], "text": "buy @bob a gift"});
+    let resp = ctx.api.post_json(path, alice, &body).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.json::<Value>().await.unwrap()["mentions"], json!([]));
+
+    // Nobody has it when one of them cannot: blocked, suspended, or no account.
+    let before = posts().await;
+    let block = format!("/api/v1/accounts/{bob}/block");
+    ctx.api.post_json(&block, alice, &json!({})).await;
+    sqlx::query("UPDATE accounts SET suspended_at = now() WHERE id = $1")
+        .bind(dave_id)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    for other in [bob.clone(), dave_id.to_string(), "1".to_owned()] {
+        let body = json!({"account_ids": [carol, other], "text": "hello"});
+        let resp = ctx.api.post_json(path, alice, &body).await;
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{other}");
+    }
+    // Nor is one that says nothing sent as the names alone.
+    let body = json!({"account_ids": [carol], "text": " ", "media_ids": []});
+    let resp = ctx.api.post_json(path, alice, &body).await;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(posts().await, before);
 }
 
 /// A chat with somebody whose account has been removed is still the chat with

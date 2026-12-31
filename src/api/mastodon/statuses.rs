@@ -45,7 +45,7 @@ use serde::Deserialize;
 
 pub mod interactions;
 pub(crate) mod post;
-pub use post::post_status;
+pub use post::{create, post_status};
 pub(crate) mod context;
 pub use context::get_status_context;
 pub(crate) mod edit;

@@ -81,15 +81,58 @@ async fn a_draft_is_saved_changed_and_deleted_by_its_owner_alone() {
         [second["id"].clone(), first["id"].clone()]
     );
 
-    // Saved again, it is replaced whole and comes first.
+    // Saved again, it comes first, and has all it had that isn't changed.
     let path = format!("{PATH}/{}", first["id"].as_str().unwrap());
     let body = json!({ "text": "a whole thought" });
     let response = ctx.api.put_json(&path, Some(&ctx.alice_token), &body).await;
     assert_eq!(response.status(), StatusCode::OK);
-    let drafts = list(&ctx, &ctx.alice_token).await;
-    assert_eq!(drafts[0]["text"], "a whole thought");
-    assert!(drafts[0]["spoiler_text"].is_null());
-    assert_eq!(drafts[0]["media_attachments"], json!([]));
+    let changed = list(&ctx, &ctx.alice_token).await[0].clone();
+    let mut expected = first.clone();
+    expected["text"] = json!("a whole thought");
+    expected["updated_at"] = changed["updated_at"].clone();
+    assert_eq!(changed, expected);
+
+    // So it is when a file of its is gone, which is left out as ever.
+    sqlx::query("DELETE FROM media_attachments WHERE id = $1")
+        .bind(media)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let response = ctx.api.put_json(&path, Some(&ctx.alice_token), &body).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // `null` clears.
+    let fields = [
+        "spoiler_text",
+        "visibility",
+        "scheduled_at",
+        "in_reply_to_id",
+        "quoted_status_id",
+    ];
+    let mut cleared = json!({ "media_ids": null });
+    for field in fields {
+        cleared[field] = Value::Null;
+    }
+    let response = ctx
+        .api
+        .put_json(&path, Some(&ctx.alice_token), &cleared)
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let changed: Value = response.json().await.unwrap();
+    assert_eq!(changed["text"], "a whole thought");
+    assert_eq!(changed["media_attachments"], json!([]));
+    for field in fields {
+        assert!(changed[field].is_null(), "{field}");
+    }
+
+    // A poll left out stays too.
+    let second_path = format!("{PATH}/{}", second["id"].as_str().unwrap());
+    let body = json!({ "text": "which?" });
+    let response = ctx
+        .api
+        .put_json(&second_path, Some(&ctx.alice_token), &body)
+        .await;
+    assert_eq!(response.json::<Value>().await.unwrap()["poll"], poll);
 
     // Nobody else sees it, or may touch it.
     assert!(list(&ctx, &ctx.bob_token).await.is_empty());

@@ -49,10 +49,11 @@ API
 | --------------------------------- | ---------------- | ------------------------------------- |
 | `GET /api/eunha/v1/drafts`        | `read:statuses`  | All of the member's, last saved first |
 | `POST /api/eunha/v1/drafts`       | `write:statuses` | Save a draft                          |
-| `PUT /api/eunha/v1/drafts/:id`    | `write:statuses` | Save it again, replacing the whole    |
+| `PUT /api/eunha/v1/drafts/:id`    | `write:statuses` | Change it                             |
 | `DELETE /api/eunha/v1/drafts/:id` | `write:statuses` | Delete it                             |
 
 A draft is sent as `text`, `spoiler_text`, `visibility`, `sensitive`, `poll`
 (`options`, `expires_in`, `multiple`), `scheduled_at`, `in_reply_to_id`,
-`quoted_status_id` and `media_ids`, all optional. It comes back with an `id`,
+`quoted_status_id` and `media_ids`, all optional. A `PUT` keeps what it leaves
+out, and clears what it gives as `null`. A draft comes back with an `id`,
 `updated_at`, and `media_attachments` in place of `media_ids`.

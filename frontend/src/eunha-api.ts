@@ -636,21 +636,22 @@ export async function listDrafts(token: string): Promise<SavedDraft[]> {
 }
 
 /** Saves a draft: a new one, or over the one with `id`, which is saved as a
- *  new one if it was deleted meanwhile. */
+ *  new one if it was deleted meanwhile. What it has none of is `null`: left
+ *  out, it would stay as it was. */
 export async function putDraft(token: string, draft: DraftParams, id?: string): Promise<SavedDraft> {
   const body = JSON.stringify({
     text: draft.text,
-    spoiler_text: draft.spoilerText,
-    visibility: draft.visibility,
-    sensitive: draft.sensitive,
-    poll: draft.poll && {
+    spoiler_text: draft.spoilerText ?? null,
+    visibility: draft.visibility ?? null,
+    sensitive: draft.sensitive ?? null,
+    poll: draft.poll ? {
       options: draft.poll.options,
       expires_in: draft.poll.expiresIn,
       multiple: draft.poll.multiple,
-    },
-    scheduled_at: draft.scheduledAt,
-    in_reply_to_id: draft.inReplyToId,
-    quoted_status_id: draft.quotedStatusId,
+    } : null,
+    scheduled_at: draft.scheduledAt ?? null,
+    in_reply_to_id: draft.inReplyToId ?? null,
+    quoted_status_id: draft.quotedStatusId ?? null,
     media_ids: draft.mediaIds,
   })
   try {

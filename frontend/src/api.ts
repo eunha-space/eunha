@@ -977,6 +977,8 @@ export async function findChatWith(
   token: string,
   accountIds: string[],
 ): Promise<Chat | null> {
+  // Without anyone to look for, the list would answer with its newest chat.
+  if (accountIds.length === 0) return null
   const { items } = await cursorPage<Chat>('/api/eunha/v1/chats', token, { accountIds, limit: 1 })
   return items[0] ?? null
 }

@@ -12,6 +12,8 @@
 //!     chats are unread, for a badge that asks every minute;
 //!  -  `GET /api/eunha/v1/chats/messages`: the messages of the chat with
 //!     exactly `account_ids[]`, newest first;
+//!  -  `POST /api/eunha/v1/chats/messages`: sends `text` to exactly
+//!     `account_ids[]`, or, when it would not reach one of them, to nobody;
 //!  -  `POST /api/eunha/v1/chats/read` and `DELETE /api/eunha/v1/chats`: every
 //!     conversation of the chat with exactly `account_ids[]`;
 //!  -  `GET` and `PUT /api/eunha/v1/chats/name`: what the member calls the
@@ -23,7 +25,8 @@
 //!
 //! The member may be among `account_ids[]`, and makes no difference to it: a
 //! chat with nobody else is their notes to themself. Without any
-//! `account_ids[]`, what is about one chat is refused, not taken to be those.
+//! `account_ids[]`, what is about one chat is refused, not taken to be those, and
+//! so is an id that cannot be read, which left out would make it another chat.
 //!
 //! A chat's `account_ids` has everyone else in it, or the member alone for
 //! their notes. `accounts` can have fewer: an account since removed is not in
@@ -33,18 +36,19 @@
 
 use axum::{
     http::{HeaderMap, Uri},
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     routing::{get, post},
     Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::{
     api::mastodon::{link_headers, link_headers_continuing},
     entities::types::Conversation,
     entities::{feature_approval::hydrate_statuses, status_lists::build_status_list_with_filters},
     error::{AppError, AppResult},
-    http::extractors::{FlexId, FlexIds, Params, RubyInt},
+    http::extractors::{rails, FlexId, Params, RubyInt},
     http::middleware::AuthenticatedUser,
     state::AppState,
     statuses::{
@@ -52,6 +56,7 @@ use crate::{
         direct_conversations::{
             chat_account_ids, push_to_streaming, render_conversations, ConvRow,
         },
+        post::PostStatusForm,
         visibility::permitted_statuses,
     },
 };
@@ -61,7 +66,7 @@ pub fn routes() -> Router {
         .route("/api/eunha/v1/chats", get(index).delete(remove))
         .route("/api/eunha/v1/chats/unread_count", get(unread_count))
         .route("/api/eunha/v1/chats/name", get(name).put(rename))
-        .route("/api/eunha/v1/chats/messages", get(messages))
+        .route("/api/eunha/v1/chats/messages", get(messages).post(send))
         .route("/api/eunha/v1/chats/read", post(read))
         // Without it, a request with no token, or one no longer taken, finds
         // no `AuthenticatedUser` to extract and fails as a server error.
@@ -72,7 +77,7 @@ pub fn routes() -> Router {
 
 #[derive(Debug, Deserialize)]
 pub struct ChatParams {
-    account_ids: Option<FlexIds>,
+    account_ids: Option<Value>,
     max_id: Option<FlexId>,
     limit: Option<RubyInt>,
 }
@@ -84,17 +89,37 @@ impl ChatParams {
 
     /// The one chat asked about, as [`participants`].
     fn chat(&self, viewer: i64) -> AppResult<Vec<i64>> {
-        match &self.account_ids {
-            Some(ids) if !ids.0.is_empty() => Ok(participants(ids, viewer)),
-            _ => Err(AppError::Unprocessable("account_ids is missing".into())),
-        }
+        one_chat(self.account_ids.as_ref(), viewer)
     }
+}
+
+/// The people `account_ids` names, as [`participants`]; refused without any,
+/// or with one that is no id.
+fn one_chat(account_ids: Option<&Value>, viewer: i64) -> AppResult<Vec<i64>> {
+    let ids = match account_ids {
+        None | Some(Value::Null) => &[][..],
+        Some(Value::Array(ids)) => ids,
+        Some(id) => std::slice::from_ref(id),
+    };
+    if ids.is_empty() {
+        return Err(AppError::Unprocessable("account_ids is missing".into()));
+    }
+    let ids = ids
+        .iter()
+        .map(|id| match id {
+            Value::Number(id) => id.as_i64(),
+            Value::String(id) => id.trim().parse().ok(),
+            _ => None,
+        })
+        .collect::<Option<Vec<i64>>>()
+        .ok_or_else(|| AppError::Unprocessable("account_ids has something that is no id".into()))?;
+    Ok(participants(&ids, viewer))
 }
 
 /// `ids` as `account_conversations.participant_account_ids` keeps them for
 /// `viewer`: in order, each once, without the viewer.
-fn participants(ids: &FlexIds, viewer: i64) -> Vec<i64> {
-    let mut ids: Vec<i64> = ids.0.iter().copied().filter(|&id| id != viewer).collect();
+fn participants(ids: &[i64], viewer: i64) -> Vec<i64> {
+    let mut ids: Vec<i64> = ids.iter().copied().filter(|&id| id != viewer).collect();
     ids.sort_unstable();
     ids.dedup();
     ids
@@ -122,7 +147,8 @@ async fn index(
     let with = params
         .account_ids
         .as_ref()
-        .map(|ids| participants(ids, auth.account_id));
+        .map(|ids| one_chat(Some(ids), auth.account_id))
+        .transpose()?;
     let rows = sqlx::query_as!(
         ConvRow,
         r#"SELECT (array_agg(id ORDER BY last_status_id DESC NULLS LAST, id DESC))[1] AS "id!",
@@ -226,6 +252,74 @@ async fn messages(
     Ok((links, Json(statuses)))
 }
 
+#[derive(Debug, Deserialize)]
+struct NewMessage {
+    account_ids: Option<Value>,
+    #[serde(default, deserialize_with = "rails::opt_string")]
+    text: Option<String>,
+    /// The message it answers.
+    #[serde(default, deserialize_with = "rails::opt_present")]
+    in_reply_to_id: Option<String>,
+    #[serde(default, deserialize_with = "rails::opt_present_strings")]
+    media_ids: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "rails::opt_present")]
+    language: Option<String>,
+    /// As in [`PostStatusForm::chat_name`].
+    #[serde(default, deserialize_with = "rails::opt_present")]
+    chat_name: Option<String>,
+}
+
+/// `POST /api/eunha/v1/chats/messages`: a direct message, as `POST
+/// /api/v1/statuses` makes one, `Idempotency-Key` and all, but to the accounts
+/// it is given rather than to those its text names. It names them before
+/// `text`, for the apps that read messages as posts, and anyone `text` names is
+/// only named.
+async fn send(
+    state: AppState,
+    headers: HeaderMap,
+    Extension(auth): Extension<AuthenticatedUser>,
+    Params(message): Params<NewMessage>,
+) -> AppResult<Response> {
+    auth.require_scope("write:statuses")?;
+    let to = one_chat(message.account_ids.as_ref(), auth.account_id)?;
+    let handles: Vec<String> = sqlx::query_scalar(
+        "SELECT '@' || username || COALESCE('@' || domain, '') FROM accounts
+         WHERE id = ANY($1) AND suspended_at IS NULL ORDER BY id",
+    )
+    .bind(&to)
+    .fetch_all(&state.db)
+    .await?;
+    let text = message.text.unwrap_or_default();
+    // With the names before it, one that says nothing is not blank.
+    if text.trim().is_empty() && message.media_ids.iter().flatten().next().is_none() {
+        return Err(AppError::Unprocessable(
+            "Validation failed: Text can't be blank".into(),
+        ));
+    }
+    let form = PostStatusForm {
+        status: Some(
+            handles
+                .into_iter()
+                .chain([text])
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
+        visibility: Some("direct".into()),
+        only_mention: Some(to.iter().map(i64::to_string).collect()),
+        to: Some(to),
+        in_reply_to_id: message.in_reply_to_id,
+        media_ids: message.media_ids,
+        language: message.language,
+        chat_name: message.chat_name,
+        ..Default::default()
+    };
+    let key = headers
+        .get("Idempotency-Key")
+        .and_then(|key| key.to_str().ok())
+        .map(str::to_owned);
+    crate::api::mastodon::statuses::create(state, auth, form, key).await
+}
+
 /// Everyone in `viewer`'s chat with `participants`, as its name is kept by.
 fn everyone(participants: &[i64], viewer: i64) -> Vec<i64> {
     chat_names::key(participants.iter().copied().chain([viewer]).collect())
@@ -233,7 +327,7 @@ fn everyone(participants: &[i64], viewer: i64) -> Vec<i64> {
 
 #[derive(Debug, Deserialize)]
 struct NameParams {
-    account_ids: Option<FlexIds>,
+    account_ids: Option<Value>,
     name: Option<String>,
 }
 
@@ -260,8 +354,8 @@ async fn name(
     Params(params): Params<NameParams>,
 ) -> AppResult<Json<ChatName>> {
     auth.require_scope("read:statuses")?;
-    let ids = params.account_ids.unwrap_or(FlexIds(vec![]));
-    let chat = everyone(&ids.0, auth.account_id);
+    let with = one_chat(params.account_ids.as_ref(), auth.account_id)?;
+    let chat = everyone(&with, auth.account_id);
     Ok(Json(chat_name(&state, auth.account_id, chat).await?))
 }
 
@@ -274,8 +368,8 @@ async fn rename(
     Params(params): Params<NameParams>,
 ) -> AppResult<Json<ChatName>> {
     auth.require_scope("write:conversations")?;
-    let ids = params.account_ids.unwrap_or(FlexIds(vec![]));
-    let chat = everyone(&ids.0, auth.account_id);
+    let with = one_chat(params.account_ids.as_ref(), auth.account_id)?;
+    let chat = everyone(&with, auth.account_id);
     if chat.len() < 3 {
         return Err(AppError::Unprocessable(
             "Only a chat with two or more other people has a name".into(),
@@ -377,7 +471,19 @@ mod tests {
 
     #[test]
     fn a_chat_is_named_by_everyone_but_the_viewer() {
-        assert_eq!(participants(&FlexIds(vec![9, 1, 3, 9]), 1), [3, 9]);
-        assert!(participants(&FlexIds(vec![1]), 1).is_empty());
+        assert_eq!(participants(&[9, 1, 3, 9], 1), [3, 9]);
+        assert!(participants(&[1], 1).is_empty());
+    }
+
+    #[test]
+    fn an_id_that_cannot_be_read_is_not_left_out() {
+        use serde_json::json;
+        assert_eq!(one_chat(Some(&json!(["3", 9, "1"])), 1).unwrap(), [3, 9]);
+        assert_eq!(one_chat(Some(&json!("3")), 1).unwrap(), [3]);
+        assert!(one_chat(Some(&json!(["1"])), 1).unwrap().is_empty());
+        for bad in [json!([]), json!([""]), json!(["3", "bob"]), json!([null])] {
+            assert!(one_chat(Some(&bad), 1).is_err(), "{bad}");
+        }
+        assert!(one_chat(None, 1).is_err());
     }
 }

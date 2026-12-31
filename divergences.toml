@@ -4769,7 +4769,8 @@ people have one for each thread, listed and opened apart."""
 eunha = """
 `GET /api/eunha/v1/chats` and `GET /api/eunha/v1/chats/messages` gather the \
 conversations with the same people, `GET /api/eunha/v1/chats/unread_count` counts \
-the unread ones, `POST /api/eunha/v1/chats/read` and `DELETE /api/eunha/v1/chats` \
+the unread ones, `POST /api/eunha/v1/chats/messages` sends to them all or to \
+nobody, `POST /api/eunha/v1/chats/read` and `DELETE /api/eunha/v1/chats` \
 read and remove them, and the web client shows them as one chat, \
 which a new message to those people goes on with. With anybody more it is \
 another chat, started by a message that answers nothing. A chat is named by the \

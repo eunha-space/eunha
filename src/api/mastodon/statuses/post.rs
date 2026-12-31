@@ -22,7 +22,6 @@ pub async fn post_status(
     Extension(auth): Extension<AuthenticatedUser>,
     request: axum::extract::Request,
 ) -> AppResult<axum::response::Response> {
-    use axum::response::IntoResponse;
     auth.require_scope("write:statuses")?;
 
     // Capture the Idempotency-Key header before the request body is consumed.
@@ -36,6 +35,17 @@ pub async fn post_status(
         Ok(form) => form,
         Err(rejection) => return Ok(*rejection),
     };
+    create(state, auth, form, idempotency_key).await
+}
+
+/// Makes the post `form` describes, and answers with it.
+pub async fn create(
+    state: AppState,
+    auth: AuthenticatedUser,
+    form: PostStatusForm,
+    idempotency_key: Option<String>,
+) -> AppResult<axum::response::Response> {
+    use axum::response::IntoResponse;
     let account = fetch_account(&state, auth.account_id).await?;
 
     // `set_thread`: the post replied to, which the poster must be able to

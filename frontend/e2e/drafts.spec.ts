@@ -108,7 +108,12 @@ test('an opened draft asks only once it is changed, and is saved over', async ({
   await open()
   await page.getByRole('textbox').fill('as it is')
   await page.keyboard.press('Escape')
+  const saving = page.waitForRequest((r) => r.method() === 'PUT')
   await prompt.getByRole('button', { name: 'Save' }).click()
+  // What the draft has none of is said, or it would stay as it was.
+  expect((await saving).postDataJSON()).toMatchObject({
+    text: 'as it is', spoiler_text: null, poll: null, scheduled_at: null, in_reply_to_id: null, media_ids: [],
+  })
   await expect.poll(() => calls).toEqual(['PUT 3'])
 })
 

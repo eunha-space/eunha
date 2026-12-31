@@ -182,6 +182,13 @@ uses Eunha's own endpoints, which gather them by whom they are with
     with exactly those people.
  -  `GET /api/eunha/v1/chats/messages` is the messages of the chat with exactly
     `account_ids[]`, newest first.
+ -  `POST /api/eunha/v1/chats/messages` sends `text` to exactly `account_ids[]`,
+    with `in_reply_to_id`, `media_ids[]`, `language`, `chat_name` and the
+    `Idempotency-Key` header as `POST /api/v1/statuses` has them, and answers
+    with the post. Anyone named in `text` is not sent it. When it would not
+    reach one of them, because the account is gone or suspended or the member
+    blocks it or its server, it is refused with a 422 and sent to nobody, as it
+    would otherwise start another chat with the others.
  -  `POST /api/eunha/v1/chats/read` and `DELETE /api/eunha/v1/chats` read, or
     take off the list, every conversation of the chat with exactly
     `account_ids[]`, and answer 404 when there is none.
@@ -190,8 +197,9 @@ Whom a chat is with is what names it, as its `id` is another once a new thread
 starts. `account_ids` is everyone in it but the member, or the member alone for
 their notes to themself. An account since removed is still in it, while
 `accounts` leaves it out, so a client goes by `account_ids`. Asking for
-messages, reading or removing without any `account_ids[]` is refused with a
-422, rather than taken to be the notes. The `conversation` event of the
+messages or a name, sending, reading or removing without any `account_ids[]` is
+refused with a 422, rather than taken to be the notes, and so is any id that
+cannot be read, rather than left out. The `conversation` event of the
 [streaming API](./streaming.md) has `account_ids` too, and
 `GET /api/v1/conversations` does not.
 

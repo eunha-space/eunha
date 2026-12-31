@@ -214,6 +214,11 @@ pub struct PostStatusForm {
     /// everyone in it, which its text has to say (`crate::statuses::chat_names`).
     #[serde(default, deserialize_with = "rails::opt_present")]
     pub chat_name: Option<String>,
+    /// Whom a message sent to a chat reaches, besides its author: every one of
+    /// them, or it is refused. Never a parameter of a post, whose recipients
+    /// are those its text names (`crate::api::eunha::chats`).
+    #[serde(skip)]
+    pub to: Option<Vec<i64>>,
 }
 
 /// Why [`process_status`] posted nothing.
@@ -244,6 +249,37 @@ pub struct Posting<'a> {
     /// The id the status is given, so that a caller can tell whether a
     /// failure came before it was written or after.
     pub status_id: i64,
+}
+
+/// Refuses a message that would not reach all of `to`, before it is written: a
+/// handle that names nobody, or somebody the author blocks, is otherwise left
+/// out of a post without a word, and the others alone would be sent it.
+async fn check_reaches(
+    state: &AppState,
+    author: i64,
+    to: &[i64],
+    mentioned: &[(String, Account)],
+) -> AppResult<()> {
+    let named = to
+        .iter()
+        .all(|id| mentioned.iter().any(|(_, account)| account.id == *id));
+    let blocks: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM blocks
+                        WHERE account_id = $1 AND target_account_id = ANY($2))
+             OR EXISTS (SELECT 1 FROM account_domain_blocks d
+                        JOIN accounts a ON a.domain = d.domain
+                        WHERE d.account_id = $1 AND a.id = ANY($2))",
+    )
+    .bind(author)
+    .bind(to)
+    .fetch_one(&state.db)
+    .await?;
+    if named && !blocks {
+        return Ok(());
+    }
+    Err(AppError::Unprocessable(
+        "This message cannot reach everyone in the chat".into(),
+    ))
 }
 
 /// What a post with `chat_name` renames its chat to: a direct message to two or
@@ -374,6 +410,9 @@ pub async fn process_status(state: &AppState, posting: Posting<'_>) -> Result<Db
     let mut resolved =
         resolve_mention_accounts(&state, &mention_handles, &state.instance.local_domain).await;
     keep_mentions(&mut resolved, form.only_mention.as_deref());
+    if let Some(to) = &form.to {
+        check_reaches(&state, account.id, to, &resolved).await?;
+    }
 
     // Safeguard: if the caller passed allowed_mentions, reject the post if any resolved
     // mentions are not in that list (mirrors Mastodon's PostStatusService#safeguard_mentions!).
