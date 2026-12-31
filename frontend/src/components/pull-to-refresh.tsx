@@ -28,10 +28,6 @@ const GAP = 56
 const REST = 50
 // A finger that has moved less than this has not chosen a direction yet.
 const SLOP = 8
-// While the page bounces, the circle shows as the list's top moves past it:
-// from this far down, over this much more.
-const CLEAR_FROM = 20
-const CLEAR_OVER = 28
 // How long the circle takes to go; kept in step with `.pull-to-refresh` in
 // styles.css.
 const LEAVE_MS = 220
@@ -68,15 +64,11 @@ export function PullRoom() {
 
 type Pinned = { from: number; release: () => void }
 
-// Fixes what is over a page's `PullRoom` to the screen where it is, so that a
-// bounce takes the list down and not the title and tabs, and has the room
-// stand in for it in the page. `cover` goes behind it, for the circle to come
-// out from under.
+// Fixes what is over a page's `PullRoom` to the screen where it is, over the
+// circle, and has the room stand in for it in the page. `cover` goes behind it,
+// for the circle to come out from under.
 function pinHeading(room: HTMLElement, cover: HTMLElement): Pinned {
-  // Where things are with the page at its top, which a bounce is already past.
-  const bounce = Math.min(0, window.scrollY)
-  const start = room.getBoundingClientRect().top
-  const from = start + bounce
+  const from = room.getBoundingClientRect().top
   const heading: { el: HTMLElement; box: DOMRect }[] = []
   // As far back as the top bar's wrapper, which has no box of its own.
   for (let el = room.previousElementSibling; el instanceof HTMLElement; el = el.previousElementSibling) {
@@ -85,10 +77,10 @@ function pinHeading(room: HTMLElement, cover: HTMLElement): Pinned {
   }
   for (const { el, box } of heading) {
     Object.assign(el.style, {
-      position: 'fixed', top: `${box.top + bounce}px`, left: `${box.left}px`, width: `${box.width}px`, margin: '0', zIndex: '27',
+      position: 'fixed', top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, margin: '0', zIndex: '27',
     })
   }
-  room.style.height = `${start - room.getBoundingClientRect().top}px`
+  room.style.height = `${from - room.getBoundingClientRect().top}px`
   Object.assign(cover.style, { display: 'block', height: `${from}px` })
   return {
     from,
@@ -103,12 +95,14 @@ function pinHeading(room: HTMLElement, cover: HTMLElement): Pinned {
 }
 
 /**
- * The circle, and the space the header leaves in the page. An iPhone's page
- * bounces as it is pulled and takes a sticky header down with it, so in the
- * installed app the header is fixed to the screen instead (styles.css): it
- * stays put, the list alone comes down, and the circle shows in between. A
- * page's own title and tabs (`PullRoom`) are fixed only while it is pulled, as
- * they otherwise scroll with it.
+ * The circle, and the space the header leaves in the page. The page itself does
+ * not move as it is pulled: the circle comes down over the list, out from under
+ * the header, and once let go the list makes room for it. An iPhone's page
+ * would otherwise bounce, after which Safari's engine leaves what is fixed to
+ * the screen as far off its place as the bounce was, for as long as nothing
+ * lays the page out again (styles.css turns the bounce off). A page's own title
+ * and tabs (`PullRoom`) are fixed only while it is pulled, as they otherwise
+ * scroll with it.
  */
 export function PullToRefresh() {
   const intl = useIntl()
@@ -118,7 +112,6 @@ export function PullToRefresh() {
   const [gap, setGap] = useState(false)
   const stageRef = useRef(stage)
   const readyRef = useRef(false)
-  const bouncing = useRef(false)
   const circle = useRef<HTMLDivElement>(null)
   const pull = useRef(0)
   const space = useRef<HTMLDivElement>(null)
@@ -146,22 +139,7 @@ export function PullToRefresh() {
     const el = circle.current
     if (!el) return
     if (pinned.current) el.style.setProperty('--pull-from', `${pinned.current.from}px`)
-    // Where the page bounces (an iPhone), the circle stays still where it
-    // rests while it reloads, and the list pulls away from under it. The
-    // bounce is drawn at the screen's full rate and the page's own code at
-    // no more than 60 frames a second, so a circle moved by the finger would
-    // trail the list. It shows as the list clears it. Where nothing bounces,
-    // the circle itself comes down with the finger.
-    const pulling = stageRef.current === 'pulling'
-    if (pulling && window.scrollY < 0) bouncing.current = true
-    if (bouncing.current) {
-      el.style.setProperty('--pull', `${REST}px`)
-      const clear = pulling ? Math.min(1, Math.max(0, (-window.scrollY - CLEAR_FROM) / CLEAR_OVER)) : 1
-      el.style.setProperty('--pull-clear', `${clear}`)
-    } else {
-      el.style.setProperty('--pull', `${pull.current}px`)
-    }
-    el.toggleAttribute('data-bounce', bouncing.current)
+    el.style.setProperty('--pull', `${pull.current}px`)
     // Full from ready on, while it spins and as it goes too, though the circle
     // then rests above the threshold.
     const progress = readyRef.current ? 1 : Math.min(1, pull.current / PULL_THRESHOLD)
@@ -172,8 +150,8 @@ export function PullToRefresh() {
   // The circle's first frame, once it is in the page to be drawn.
   useLayoutEffect(draw, [stage])
 
-  // Fixes the header and turns off Android's own pull to refresh, which would
-  // run as well (styles.css).
+  // Fixes the header, and turns off an iPhone's bounce and Android's own pull to
+  // refresh, which would run as well (styles.css).
   useLayoutEffect(() => {
     if (!enabled) return
     document.documentElement.dataset.pullToRefresh = ''
@@ -212,7 +190,6 @@ export function PullToRefresh() {
           start = null
           return
         }
-        bouncing.current = false
         pin()
         go('pulling')
       }
@@ -247,12 +224,12 @@ export function PullToRefresh() {
     }
   }, [enabled])
 
-  // The title and tabs go back in the page once the circle has gone and the
-  // page is done bouncing, or as soon as it is scrolled, as they go with it.
+  // The title and tabs go back in the page once the circle has gone, or as soon
+  // as it is scrolled, as they go with it.
   useEffect(() => {
     if (stage === 'pulling') return
     const settle = () => {
-      if (window.scrollY > 0 || (stage === 'idle' && window.scrollY === 0)) unpin()
+      if (window.scrollY > 0 || stage === 'idle') unpin()
     }
     settle()
     window.addEventListener('scroll', settle, { passive: true })

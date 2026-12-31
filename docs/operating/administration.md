@@ -270,13 +270,15 @@ post button and the drawer's foot keep clear of the home indicator on a phone
 that has one, as an installed app reaches the bottom of the screen. In the
 installed app, which has no reload button and no pull to refresh of the
 browser's, pulling the page down from its top reloads it in place, as clicking
-the navigation's row for the page already open does; the header, the page's
-title and tabs, and the tab bar stay where they are, and only the list under
-them comes down, with the circle that shows the reload in between. A finger
-moved left or right across a timeline takes it along and brings in the one
-whose tab is beside it (Following, the site's own feed, Elsewhere), as X's app
-does. Let go past the middle, or with a flick, it goes there; let go sooner, or
-flicked back, it stays where it was. The ones beside it are drawn before the
+the navigation's row for the page already open does. A circle comes down over
+the list with the finger, and once let go the list makes room for it while the
+page reloads; the header, the page's title and tabs, and the tab bar stay where
+they are. The page does not bounce at its ends there, as an iPhone's otherwise
+do, because Safari's engine can leave a fixed header out of its place after a
+bounce. A finger moved left or right across a timeline takes it along and brings
+in the one whose tab is beside it (Following, the site's own feed, Elsewhere),
+as X's app does. Let go past the middle, or with a flick, it goes there; let go
+sooner, or flicked back, it stays where it was. The ones beside it are drawn before the
 finger moves, with the pictures one will see first, so that they come in whole.
 Following, the site's own feed and Notifications' tabs are fetched for that
 before they are first opened, unless the browser was asked to save data; the

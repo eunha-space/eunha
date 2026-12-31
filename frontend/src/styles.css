@@ -2088,16 +2088,17 @@ html[data-page-change='back']::view-transition-new(root) {
 }
 
 /* The installed app's pull to refresh (pull-to-refresh.tsx) moves a circle
-   down from under the header, or the page's title and tabs. `contain` turns off Android's own pull to
-   refresh and leaves an iPhone's pages their bounce, at both ends; `none`
-   would take that away too. */
+   down from under the header, or the page's title and tabs. `none` turns off
+   Android's own pull to refresh, and an iPhone's bounce at both ends: laid out
+   in the middle of one, what is fixed to the screen was left as far off its
+   place as the page had bounced, cut off or out of sight, for Safari's engine
+   goes on from where it was at the last layout. */
 html[data-pull-to-refresh] {
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
 }
 
-/* The list is what is pulled and bounces, not the bars around it. A bounce
-   carries a sticky header down with the page and leaves a fixed one where it
-   is, so there the header is fixed, `.pull-gap` stands in for it in the page,
+/* The bars stay where they are as the list makes room for the circle: the
+   header is fixed, `.pull-gap` stands in for it in the page,
    and a finger on either bar scrolls nothing up or down. But a page a finger
    is moving, and the one under it (`useBackSwipe`), each take their header
    along, and what is fixed in a page being moved is at its start, however far
@@ -2168,7 +2169,7 @@ html[data-pull-to-refresh] {
 }
 
 .pull-to-refresh > span {
-  opacity: calc(var(--pull-progress, 0) * var(--pull-clear, 1));
+  opacity: var(--pull-progress, 0);
   transform: scale(calc(0.6 + 0.4 * var(--pull-progress, 0)));
   will-change: transform, opacity;
 }
@@ -2234,9 +2235,8 @@ html[data-pull-to-refresh] {
   transition: opacity 220ms ease-out, transform 220ms ease-out;
 }
 
-/* Let go too early it goes back up; with the reload in it goes where it is.
-   Where the page bounced it was never moved, so it fades where it is too. */
-.pull-to-refresh[data-stage='leaving']:not([data-ready], [data-bounce]) {
+/* Let go too early it goes back up; with the reload in it goes where it is. */
+.pull-to-refresh[data-stage='leaving']:not([data-ready]) {
   transform: translate3d(0, 0, 0);
   transition: transform 220ms ease-out;
 }

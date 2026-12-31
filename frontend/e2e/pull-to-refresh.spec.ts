@@ -68,24 +68,13 @@ test('in the installed app, pulling far enough refreshes the feed', async ({ pag
   await expect(page.locator('.pull-to-refresh')).toHaveCount(0)
 })
 
-test('the page keeps its bounce, and a refresh does not cut it short', async ({ page }) => {
-  const fetches = await signedIn(page, true)
+// Safari's engine leaves the header off its place after an iPhone's page has
+// bounced, which no browser here does: only that it is told not to is tested.
+test('the page does not bounce, nor reload by the browser too', async ({ page }) => {
+  await signedIn(page, true)
   await page.goto('/')
-  await expect.poll(fetches).toBeGreaterThan(0)
   await page.waitForLoadState('networkidle')
-  const loaded = fetches()
-  // `none` would stop an iPhone's bounce; `auto` would let Android reload too.
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('contain')
-  // Mid-bounce, an iPhone's page is above its top.
-  await page.evaluate(() => {
-    const calls: unknown[] = []
-    Object.assign(window, { calls })
-    Object.defineProperty(window, 'scrollY', { get: () => -80 })
-    window.scrollTo = (...args: unknown[]) => { calls.push(args) }
-  })
-  await pull(page, 200)
-  await expect.poll(fetches).toBe(loaded + 1)
-  expect(await page.evaluate(() => (window as unknown as { calls: unknown[] }).calls)).toEqual([])
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none')
 })
 
 test('the circle follows the finger, and settles and leaves without a jump', async ({ page }) => {
@@ -152,33 +141,6 @@ test('the circle turns ready where letting go refreshes', async ({ page }) => {
   await expect(circle).not.toHaveAttribute('data-ready')
 })
 
-test('where the page bounces, the circle shows as the list clears it', async ({ page }) => {
-  await signedIn(page, true)
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
-  const circle = page.locator('.pull-to-refresh')
-  const opacity = () => circle.evaluate((el) => Number(getComputedStyle(el.firstElementChild!).opacity))
-  // An iPhone's page above its top by `bounce` as the finger reaches `to`.
-  const move = (to: number, bounce: number) => page.evaluate(({ to, bounce }) => {
-    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => -bounce })
-    const touch = (y: number) => new Touch({ identifier: 1, target: document.body, clientX: 195, clientY: y })
-    window.dispatchEvent(new TouchEvent('touchmove', { touches: [touch(to)], changedTouches: [touch(to)] }))
-  }, { to, bounce })
-  await page.evaluate(() => {
-    const touch = new Touch({ identifier: 1, target: document.body, clientX: 195, clientY: 100 })
-    window.dispatchEvent(new TouchEvent('touchstart', { touches: [touch], changedTouches: [touch] }))
-  })
-  await move(100 + 8 + 40, 10)
-  expect(await opacity()).toBe(0)
-  await move(100 + 8 + 100, 40)
-  const partly = await opacity()
-  expect(partly).toBeGreaterThan(0)
-  expect(partly).toBeLessThan(1)
-  await move(100 + 8 + 300, 90)
-  await expect(circle).toHaveAttribute('data-ready')
-  expect(await opacity()).toBe(1)
-})
-
 test('the list comes down for the circle, and the header stays put', async ({ page }) => {
   await signedIn(page, true)
   await page.goto('/')
@@ -216,7 +178,7 @@ for (const [path, heading] of [
       return box.y + box.height
     }
 
-    // The heading is fixed while the page is pulled, so a bounce leaves it.
+    // The heading is fixed over the circle while the page is pulled.
     await pull(page, 200, false)
     await expect(bar).toHaveCSS('position', 'fixed')
     await expect.poll(async () => (await circle.boundingBox())!.y).toBeGreaterThan(await bottom())
