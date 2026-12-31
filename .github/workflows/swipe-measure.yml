@@ -14,8 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: layer, ref: origin/place-layer, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '[".timeline-scroller button:active { translate: 0 1px !important }", "", ".timeline-scroller button:active { translate: 0 1px !important }", "", ".timeline-scroller button:active { translate: 0 1px !important }"]' }
-          - { name: layer, ref: origin/place-layer, mode: host, test: testImagesHost, url: '', css: '[""]' }
+          - { name: still1, ref: origin/image-swipe, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '["", ".timeline-scroller button { transition-property: color, background-color, opacity !important }", "", ".timeline-scroller button { transition-property: color, background-color, opacity !important }", ""]' }
+          - { name: still2, ref: origin/image-swipe, mode: safari, test: testImages, url: 'http://localhost:8099/', css: '["", ".timeline-scroller button { transition-property: color, background-color, opacity !important }", "", ".timeline-scroller button { transition-property: color, background-color, opacity !important }", ""]' }
+          - { name: still3, ref: origin/image-swipe, mode: host, test: testImagesHost, url: '', css: '["", ".timeline-scroller button { transition-property: color, background-color, opacity !important }", "", ".timeline-scroller button { transition-property: color, background-color, opacity !important }", ""]' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
