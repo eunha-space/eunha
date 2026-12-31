@@ -460,6 +460,16 @@ test('tapping the open tab goes to the top, and tapping it again does not stop i
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await expect(page.getByText('home 0.')).not.toBeInViewport()
   const tab = page.locator('.tab-bar').getByRole('link', { name: 'Home', exact: true })
+  // Every place the page is drawn at on its way.
+  await page.evaluate(() => {
+    const w = window as unknown as { drawn: number[] }
+    w.drawn = []
+    const look = () => {
+      w.drawn.push(scrollY)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
   await tab.tap()
   // A finger put down on the tab again, and not lifted.
   await tab.evaluate(async (el) => {
@@ -468,4 +478,10 @@ test('tapping the open tab goes to the top, and tapping it again does not stop i
   })
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
   await expect(page.getByText('home 0.')).toBeInViewport()
+  // Over the posts between rather than in one jump, and without creeping up the
+  // last of the way. Counted in frames, as a slow machine only draws fewer.
+  const drawn = await page.evaluate(() => (window as unknown as { drawn: number[] }).drawn)
+  const moving = drawn.filter((y, i) => y > 0 && y < drawn[0] && y !== drawn[i - 1])
+  expect(moving.length).toBeGreaterThan(3)
+  expect(moving.filter((y) => y < 100).length).toBeLessThan(12)
 })

@@ -97,7 +97,7 @@ export function refreshPage(floor = 0) {
   // Glides up while the page loads again. Not when already there: an
   // iPhone's page in a browser's tab can have been pulled above its top, and a
   // scroll would cut short its spring back (`scrollToTop` leaves it). On a touch
-  // screen it moves as iOS does when the status bar is tapped.
+  // screen it goes the whole way, as iOS does when the status bar is tapped.
   scrollToTop(window, undefined, floor, matchMedia('(pointer: coarse)').matches)
   set(feeds > 0
     ? { fetch: state.fetch + 1, phase: 'active', reason: 'refresh' }

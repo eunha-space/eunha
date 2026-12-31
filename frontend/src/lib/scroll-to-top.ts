@@ -1,7 +1,7 @@
 // Going back to the top of a timeline: clicking the navigation's row for the
 // page already open (or pressing `.`), the Show new posts button, and a
 // column's title. It glides there rather than jumping (`glide`).
-import { glide, jump, scrollTopOf, stopGlide, type Scroller } from '@/lib/glide.ts'
+import { glide, glidingTo, jump, scrollTopOf, stopGlide, type Scroller } from '@/lib/glide.ts'
 import { motionReduced } from '@/lib/motion.ts'
 
 /**
@@ -11,9 +11,11 @@ import { motionReduced } from '@/lib/motion.ts'
  * alone. A wheel, touch, click or key on the way stops it where it is. `ended`
  * is called once it is there, or has stopped, which may be at once.
  * `floor` stops it that far down instead, for a page whose list starts there.
- * `settle` moves as iOS's own scroll to the top does (`glide`).
+ * `whole` goes all the way there from where the page is (`glide`). Asked for
+ * again on the way, it carries on rather than setting off anew.
  */
-export function scrollToTop(target: Scroller = window, ended?: () => void, floor = 0, settle = false) {
+export function scrollToTop(target: Scroller = window, ended?: () => void, floor = 0, whole = false) {
+  if (whole && !ended && glidingTo(target) === floor) return
   stopGlide()
   if (scrollTopOf(target) <= floor) {
     ended?.()
@@ -24,5 +26,5 @@ export function scrollToTop(target: Scroller = window, ended?: () => void, floor
     ended?.()
     return
   }
-  glide(target, floor, { done: ended, stopped: ended, settle })
+  glide(target, floor, { done: ended, stopped: ended, whole })
 }
