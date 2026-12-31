@@ -19,7 +19,7 @@ import { matchRoutes, type createBrowserRouter, type RouteObject } from 'react-r
 import { getToken } from '../auth.ts'
 import type { HostAccount } from '@/lib/host-accounts.ts'
 import { closeOverlays, isOverlayEntry, pageNumber } from '@/hooks/use-back-dismiss.ts'
-import { refreshPage } from '@/lib/refresh.ts'
+import { isHomeTimeline, refreshPage } from '@/lib/refresh.ts'
 import { positionOf, savePositionOnScreen } from '@/lib/resume.ts'
 import type { Composes } from '@/lib/shown-profile.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
@@ -344,7 +344,7 @@ export function openForHost(routes: RouteObject[], router: ReturnType<typeof cre
       else if (isTab && path === '/explore' && searchHere()) return
       // There already, it is asked for to see what is new. Home is there on any
       // of its timelines: the one open is gone to the top of, not left for the first.
-      else if (path === pathname + search + hash || (isTab && path === '/' && tabOf(pathname) === '/')) refreshPage()
+      else if (path === pathname + search + hash || (isTab && path === '/' && isHomeTimeline(pathname))) refreshPage()
       else if (isTab) openTab(path, navigate)
       else if (hostDrawsNavigation() && isPlace(path)) backToFirst(() => navigate(path, { replace: true }))
       else navigate(path)
