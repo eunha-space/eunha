@@ -152,6 +152,35 @@ test('the tab open goes back to its own page, and then to its top', async ({ pag
   await expect.poll(() => scrollY(page)).toBe(0)
 })
 
+// The app's button is not on the page, so no touch tells the page that the
+// reader has moved on from where it was left.
+test('come back to and taken to its top at once, a tab stays there as what is new comes in', async ({ page }) => {
+  await start(page)
+  await scrollDown(page)
+  const offset = await scrollY(page)
+  await open(page, '/notifications')
+  await expect(page).toHaveURL('/notifications')
+  await open(page, '/')
+  await expect(page).toHaveURL('/')
+  await isBackAt(page, offset)
+  await isStill(page)
+
+  // Longer ones, once the page is at its top, make it taller again.
+  let answer = () => {}
+  const asked = new Promise<void>((done) => { answer = done })
+  await page.route('**/api/v1/timelines/home**', async (r) => {
+    await asked
+    const from = Number(new URL(r.request().url()).searchParams.get('max_id') ?? 105)
+    await r.fulfill({ json: Array.from({ length: 20 }, (_, i) => ({ ...post(from - 1 - i), content: `<p>post ${from - 1 - i}.</p><p>And more of it.</p>` })) })
+  })
+  await open(page, '/')
+  await expect.poll(() => scrollY(page)).toBe(0)
+  answer()
+  await expect(page.getByText('post 104.')).toBeVisible()
+  await isStill(page)
+  expect(await scrollY(page)).toBe(0)
+})
+
 for (const [timeline, word] of [['/local', 'here'], ['/public', 'elsewhere']]) {
   test(`home asked for on ${timeline} goes to the top of that timeline`, async ({ page }) => {
     let newest = 101
