@@ -146,6 +146,10 @@ page is in the tab it was opened from, unless it is another's own, such as
 `/search`, which is in the tab of `/explore`. Loading the web client anew
 forgets all of it.
 
+A page brought back is held where it was for as long as it is still loading, up
+to ten seconds, and let go of as soon as the reader touches it, or the app asks
+for its top.
+
 What `/explore`, `/notifications` and `/messages` open on is fetched once the
 page the web view starts on is there, so that each is drawn at once the first
 time too, and then brought up to date. Loading the web client in a web view out

@@ -1,4 +1,5 @@
 import { RefreshBar } from '@/components/refresh-bar.tsx'
+import { onMovedOn } from '@/lib/glide.ts'
 import { isIos } from '@/lib/install.ts'
 import { pageDrawn } from '@/lib/page-change.ts'
 import { loadPage, useRefreshKey } from '@/lib/refresh.ts'
@@ -85,11 +86,15 @@ export function NavigationScroll() {
     window.addEventListener('scroll', record, { passive: true })
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
     for (const event of events) window.addEventListener(event, stop, { passive: true })
+    // Taken somewhere by the client itself, as by an app's Home button, which is
+    // no touch on the page.
+    const unhold = onMovedOn(stop)
     const save = () => savePosition(location.key, lastPosition)
     const unregister = onScreenSavedBy(save)
     return () => {
       save()
       unregister()
+      unhold()
       window.clearTimeout(timer)
       observer.disconnect()
       window.removeEventListener('scroll', record)

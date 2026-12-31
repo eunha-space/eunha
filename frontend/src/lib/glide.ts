@@ -30,6 +30,23 @@ export type Scroller = HTMLElement | Window
 export const scrollTopOf = (target: Scroller) => (target instanceof Window ? target.scrollY : target.scrollTop)
 export const jump = (target: Scroller, top: number) => target.scrollTo({ top, behavior: 'instant' })
 
+// Whoever holds a page's place, to be told that it is let go of.
+const holders = new Set<() => void>()
+/**
+ * Has `letGo` called once `movesOn` says that the page is taken somewhere else,
+ * until undone. A touch, wheel or key on the page says as much by itself, but an
+ * app's own button that takes it there is none of these.
+ */
+export function onMovedOn(letGo: () => void): () => void {
+  holders.add(letGo)
+  return () => { holders.delete(letGo) }
+}
+/** Says that `target` is taken somewhere for the reader, so nothing is to put
+ *  it back where it was. */
+export const movesOn = (target: Scroller) => {
+  if (target instanceof Window) for (const letGo of [...holders]) letGo()
+}
+
 /** What scrolls `node`: an advanced layout's column, or the page (`null`). */
 export function scrollerOf(node: Element | null): HTMLElement | null {
   for (let el = node?.parentElement; el && el !== document.body; el = el.parentElement) {

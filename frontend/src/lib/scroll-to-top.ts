@@ -1,7 +1,7 @@
 // Going back to the top of a timeline: clicking the navigation's row for the
 // page already open (or pressing `.`), the Show new posts button, and a
 // column's title. It glides there rather than jumping (`glide`).
-import { glide, glidingTo, jump, scrollTopOf, stopGlide, type Scroller } from '@/lib/glide.ts'
+import { glide, glidingTo, jump, movesOn, scrollTopOf, stopGlide, type Scroller } from '@/lib/glide.ts'
 import { motionReduced } from '@/lib/motion.ts'
 
 /**
@@ -17,6 +17,9 @@ import { motionReduced } from '@/lib/motion.ts'
 export function scrollToTop(target: Scroller = window, ended?: () => void, floor = 0, whole = false) {
   if (whole && !ended && glidingTo(target) === floor) return
   stopGlide()
+  // Also when there already, as is a page that is held further down but not yet
+  // that tall.
+  movesOn(target)
   if (scrollTopOf(target) <= floor) {
     ended?.()
     return
