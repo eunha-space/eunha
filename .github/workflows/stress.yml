@@ -1,0 +1,29 @@
+name: Stress
+on:
+  push:
+    branches: [steady-tests-late]
+jobs:
+  stress:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: late, args: --project=chromium drawer-swipe back-swipe-everywhere ios-app-tabs page-change --repeat-each=2 }
+          - { name: late webkit, args: --project=webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium webkit
+      - working-directory: frontend
+        env: { ARGS: "${{ matrix.args }}" }
+        run: pnpm exec playwright test $ARGS
+      - if: failure()
+        working-directory: frontend
+        run: find test-results -name error-context.md | head -25 | while read f; do echo "=== $f"; head -c 7000 "$f"; done

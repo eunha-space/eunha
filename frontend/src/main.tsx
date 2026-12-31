@@ -353,6 +353,11 @@ function Root() {
 }
 
 const router = createBrowserRouter([{ element: <Root />, children: routes }])
+// THROWAWAY: draws every page late, as a very slow machine would.
+{
+  const subscribe = router.subscribe.bind(router)
+  router.subscribe = (draw) => subscribe((...args) => void window.setTimeout(() => draw(...args), 300))
+}
 navigateOverOverlays(router)
 // Before the changes are drawn, which the page is told of only as they are.
 openForHost(routes, router)
