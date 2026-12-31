@@ -30,7 +30,7 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   let far = 0, goal = 0
   if (window.eunhaHost) setInterval(() => {
     if (performance.now() - asked < 2600 || document.documentElement.scrollHeight < 5000) return
-    if (scrollY < 5 && !goal) { goal = [900, 3000, 6000, 14000][far++ % 4] }
+    if (scrollY < 5 && !goal) { goal = [900, 2000, 3000, 1400][far++ % 4] }
     if (!goal) return
     const h = document.documentElement.scrollHeight
     if (h > goal + 2000) { window.scrollTo(0, goal); goal = 0 } else window.scrollTo(0, h)

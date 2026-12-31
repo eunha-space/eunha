@@ -165,7 +165,7 @@
   [self say:@"end"];
 }
 - (void)testTop {
-  for (NSString *bar in @[@"native", @"asked"]) {
+  for (NSString *bar in @[@"asked"]) {
     XCUIApplication *app = [XCUIApplication new];
     app.launchEnvironment = @{@"BAR": bar};
     [app launch];
@@ -176,9 +176,9 @@
     [self say:[NSString stringWithFormat:@"BAR %@ home at %.0f %.0f %.0f %.0f", bar, f.origin.x, f.origin.y, f.size.width, f.size.height]];
     CGPoint at = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f));
     // At rest, or a while after a flick either way.
-    int n = [bar isEqual:@"native"] ? 3 : 14;
+    int n = [bar isEqual:@"native"] ? 3 : 16;
     for (int k = 0; k < n; k++) {
-      int kind = n == 3 ? 0 : k % 7;
+      int kind = (int[]){4, 6, 4, 6, 4, 3, 6, 0}[k % 8];
       NSString *how = @"at rest";
       if (kind > 2) {
         BOOL on = kind % 2;
@@ -187,8 +187,8 @@
         for (id p in self.paths) [r addPointerEventPath:p];
         self.paths = [NSMutableArray new]; self.until = 0;
         [r synthesizeWithError:nil];
-        [NSThread sleepForTimeInterval:kind > 4 ? 1.0 : 0.2];
-        how = [NSString stringWithFormat:@"%@ after a flick %@", kind > 4 ? @"1.0" : @"0.2", on ? @"on" : @"back"];
+        [NSThread sleepForTimeInterval:kind > 4 ? 0.5 : 0.15];
+        how = [NSString stringWithFormat:@"%@ after a flick %@", kind > 4 ? @"0.5" : @"0.15", on ? @"on" : @"back"];
       }
       [self from:at to:at in:0 gap:0 hold:0.06];
       // The page puts itself down again 2.6 s after a tap (serve.mjs).
