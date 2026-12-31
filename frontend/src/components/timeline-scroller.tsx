@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { ARRIVING, BesideFeed, drawBar, liftBar, putBarDown, takeOver, tieBar, useBeside, type Bar, type Timelines } from '@/components/timeline-beside.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
-import { useSwipesTabs } from '@/hooks/use-mobile.ts'
+import { hasTrackpad, useSwipesTabs } from '@/hooks/use-mobile.ts'
 import { FeedOverlayContext } from '@/lib/feed-overlay.ts'
 
 // How long after the last scroll the row is taken to have come to rest, where
@@ -19,7 +19,7 @@ const awayFrom = (row: HTMLElement, place: number) =>
   row.children[place].getBoundingClientRect().left - row.getBoundingClientRect().left
 
 /**
- * `TimelinePager` for iPhone and iPad. Safari there draws what a script moves
+ * `TimelinePager` for iPhone and iPad, and for a trackpad. Safari there draws what a script moves
  * at 60 frames a second whatever the screen can do, and only its own
  * scrolling at the screen's full rate, so the timelines are places in a row
  * that scrolls sideways and snaps to each. Once it rests at another one, the
@@ -55,7 +55,9 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
   // The fingers that came down on the row and are still there.
   const fingers = useRef(new Set<number>())
   const { beside, held, bring, letGo, clear, restSoon, setElement } = useBeside(
-    { paths, current, floor, ahead },
+    // Most at a computer go by the tabs: there, one never looked at is fetched
+    // once it is on its way.
+    { paths, current, floor, ahead: ahead && !hasTrackpad() },
     () => fingers.current.size > 0,
   )
 
@@ -103,6 +105,9 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
     let gone = false
     let timer = 0
     let frame = 0
+    // A trackpad moved it last. Its fingers may be resting between two
+    // timelines, which nothing says; the browser snaps the row as they go.
+    let wheeled = false
 
     const settle = () => {
       window.clearTimeout(timer)
@@ -111,6 +116,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
       const at = Math.min(paths.length - 1, Math.max(0, Math.round(row.scrollLeft / row.clientWidth)))
       const away = awayFrom(row, at)
       if (Math.abs(away) > 1) {
+        if (wheeled) return
         // More scrolling is to come, and ends here again. Or a finger that
         // caught the row on its way has let go of it there, and it is still.
         const { scrollLeft } = row
@@ -163,6 +169,7 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
     // The page is not changed under a finger, which would take the row away
     // from it. Heard from what was touched, as that may leave the page.
     const onTouch = (event: TouchEvent) => {
+      wheeled = false
       const down = [...event.touches].map((it) => it.identifier)
       for (const it of fingers.current) if (!down.includes(it)) fingers.current.delete(it)
       for (const { identifier, target } of event.changedTouches) {
@@ -181,6 +188,20 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
       }
     }
 
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaX !== 0) wheeled = true
+    }
+
+    // Text selected with a mouse, or a picture dragged, past the row's edge
+    // would have the browser scroll it there.
+    const letLoose = () => row.style.removeProperty('overflow-x')
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse') row.style.overflowX = 'hidden'
+    }
+
+    row.addEventListener('wheel', onWheel, { passive: true })
+    row.addEventListener('pointerdown', onPointer)
+    for (const end of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(end, letLoose)
     row.addEventListener('scroll', onScroll, { passive: true })
     row.addEventListener('scrollend', settle)
     row.addEventListener('touchstart', onTouch, { passive: true })
@@ -191,6 +212,10 @@ export function TimelineScroller({ paths: timelines, at: address, draw, floor, a
       window.clearTimeout(timer)
       cancelAnimationFrame(frame)
       overlay?.removeAttribute('data-away')
+      letLoose()
+      row.removeEventListener('wheel', onWheel)
+      row.removeEventListener('pointerdown', onPointer)
+      for (const end of ['pointerup', 'pointercancel', 'blur']) window.removeEventListener(end, letLoose)
       row.removeEventListener('scroll', onScroll)
       row.removeEventListener('scrollend', settle)
       row.removeEventListener('touchstart', onTouch)

@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ARRIVING, BesideFeed, drawBar, glideBar, liftBar, putBarDown, putDown, takeOver, useBeside, type Bar, type Beside, type Timelines } from '@/components/timeline-beside.tsx'
 import { TimelineScroller } from '@/components/timeline-scroller.tsx'
 import { arriveByFinger } from '@/components/timeline-tabs.tsx'
-import { useIsMobile, useSwipesTabs } from '@/hooks/use-mobile.ts'
+import { hasTrackpad, useIsMobile, useSwipesTabs } from '@/hooks/use-mobile.ts'
 import { swipeGoesBack } from '@/hooks/use-back-swipe.ts'
 import { swipeOpensDrawer } from '@/hooks/use-drawer-swipe.ts'
 import { useSwipe } from '@/hooks/use-swipe.ts'
@@ -46,11 +46,12 @@ type Drag = {
  * anew.
  *
  * On iPhone and iPad the browser's own scrolling does this instead, for its
- * frame rate: `TimelineScroller`.
+ * frame rate, and on a computer, for a trackpad, which scrolls and has no
+ * finger to follow: `TimelineScroller`.
  */
 export function TimelinePager(props: Timelines & { children: ReactNode }) {
-  const [ios] = useState(isIos)
-  return ios ? <TimelineScroller {...props} /> : <DraggedPager {...props} />
+  const [scrolls] = useState(() => isIos() || hasTrackpad())
+  return scrolls ? <TimelineScroller {...props} /> : <DraggedPager {...props} />
 }
 
 function DraggedPager({ paths, at, draw: drawFeed, floor, ahead, children }: Timelines & { children: ReactNode }) {

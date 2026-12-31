@@ -553,14 +553,14 @@ test('each tab goes on to the end, with nothing twice and nothing left out', asy
   await page.goto('/search?q=bird&type=accounts')
   await onTab(page, 'People')
   await toEnd(page)
-  const people = page.locator('.timeline-pager a[href^="/@bird"]')
+  const people = page.locator('.timeline-place:not([data-beside]) a[href^="/@bird"]')
   expect(await people.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(all.map((i) => `/@bird${i}`))
 
   await tabs(page).getByRole('link', { name: 'Hashtags' }).click()
   await expect(page).toHaveURL(/type=hashtags$/)
   await onTab(page, 'Hashtags')
   await toEnd(page)
-  const tags = page.locator('.timeline-pager a[href^="/tags/bird"]')
+  const tags = page.locator('.timeline-place:not([data-beside]) a[href^="/tags/bird"]')
   expect(await tags.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(all.map((i) => `/tags/bird${i}`))
 
   await tabs(page).getByRole('link', { name: 'Posts' }).click()
@@ -587,7 +587,7 @@ test('a tab just opened stays where it is scrolled to as more arrives', async ({
   await toEnd(page)
   await tabs(page).getByRole('link', { name: 'Hashtags' }).click()
   await onTab(page, 'Hashtags')
-  const tag = (i: number) => page.locator(`.timeline-pager a[href="/tags/bird${i}"]`)
+  const tag = (i: number) => page.locator(`.timeline-place:not([data-beside]) a[href="/tags/bird${i}"]`)
   await expect(tag(19)).toBeAttached()
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(tag(19)).toBeInViewport()
@@ -611,7 +611,7 @@ test('the people after a whole handle are all there', async ({ page }) => {
   await page.route('**/api/v1/accounts/relationships**', (r) => r.fulfill({ json: [] }))
   await page.goto('/search?q=bob@remote.example&type=accounts')
   await toEnd(page)
-  await expect(page.locator('.timeline-pager a[href^="/@bob"]')).toHaveCount(31)
+  await expect(page.locator('.timeline-place:not([data-beside]) a[href^="/@bob"]')).toHaveCount(31)
 })
 
 test('a visitor gets as many as the server gives at once, and is told how to get more', async ({ page }) => {
@@ -619,7 +619,7 @@ test('a visitor gets as many as the server gives at once, and is told how to get
   await page.goto('/search?q=bird&type=accounts')
   await onTab(page, 'People')
   await expect(tabs(page).getByRole('link', { name: 'Posts' })).toHaveCount(0)
-  await expect(page.locator('.timeline-pager a[href^="/@bird"]')).toHaveCount(40)
+  await expect(page.locator('.timeline-place:not([data-beside]) a[href^="/@bird"]')).toHaveCount(40)
   await expect(page.getByText('Sign in to see more results.')).toBeAttached()
   await expect(page.getByText('End', { exact: true })).toHaveCount(0)
   // Only a member may ask for a page past the first.

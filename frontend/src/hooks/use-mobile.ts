@@ -28,10 +28,14 @@ export function useIsMobile() {
   return isMobile
 }
 
-// Where the tabs of a page are swiped between: on a phone's width, and on any
-// screen for fingers, as a tablet's is. styles.css lays them out by the same.
+// Where the tabs of a page are swiped between: on a phone's width, on any
+// screen for fingers, as a tablet's is, and with a trackpad, which the browser
+// does not tell from a mouse. styles.css lays them out by the same.
 // i18n-ignore: CSS
-const SWIPED = `(max-width: ${MOBILE_BREAKPOINT - 1}px), (any-pointer: coarse)`
+const SWIPED = `(max-width: ${MOBILE_BREAKPOINT - 1}px), (any-pointer: coarse), (pointer: fine)`
+
+/** Whether this is a computer, used with a trackpad or a mouse first. */
+export const hasTrackpad = () => window.matchMedia("(pointer: fine)").matches
 
 const onSwipedChange = (changed: () => void) => {
   const mql = window.matchMedia(SWIPED)
@@ -39,6 +43,6 @@ const onSwipedChange = (changed: () => void) => {
   return () => mql.removeEventListener("change", changed)
 }
 
-/** Whether a finger going sideways across a timeline goes to the next one. */
+/** Whether going sideways across a timeline goes to the next one. */
 export const useSwipesTabs = () =>
   React.useSyncExternalStore(onSwipedChange, () => window.matchMedia(SWIPED).matches)
