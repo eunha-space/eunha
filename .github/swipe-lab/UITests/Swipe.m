@@ -131,7 +131,7 @@
   self.paths = [NSMutableArray new];
   [NSThread sleepForTimeInterval:8];
   [self say:@"check 0 0 opened"];
-  for (int k = 0; k < 2; k++) for (NSNumber *r in @[@0, @0.1, @0.2, @0.35]) for (NSNumber *y in @[@480, @225]) {
+  for (int k = 0; k < 2; k++) for (NSNumber *r in @[@0, @0.2]) for (NSNumber *y in @[@480, @225]) {
     self.Y = y.doubleValue;
     self.rests = r.doubleValue;
     NSString *what = y.intValue > 300 ? @"image" : @"words";

@@ -16,6 +16,12 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   const at = () => { const r = document.querySelector('.timeline-scroller'); return r ? (r.scrollLeft / r.clientWidth).toFixed(3) : 'none' }
   const state = () => [at(), location.pathname, document.querySelectorAll('[data-slot="timeline-tabs"] a[aria-current]').length ? [...document.querySelectorAll('[data-slot="timeline-tabs"] a')].findIndex((a) => a.hasAttribute('aria-current')) : -1, [...(document.querySelector('.timeline-scroller')?.children ?? [])].findIndex((p) => !p.inert), document.querySelectorAll('.timeline-peek').length, document.querySelectorAll('.timeline-rest').length, Math.round(scrollY / 50) * 50, document.documentElement.dataset.drawerHeld === '' || document.querySelector('[data-slot="sidebar"][data-mobile="true"]') ? 'drawer' : ''].join(' ')
   for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (e) => put(type + ' ' + e.touches.length + ' ' + at() + (type === 'touchstart' ? ' on ' + e.target.tagName + '<' + e.target.parentElement?.tagName : '') + (e.cancelable ? '' : ' uncancelable')), { capture: true, passive: true })
+  const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
+  Object.defineProperty(Element.prototype, 'scrollLeft', { ...own, set(v) { put('SET scrollLeft ' + v); own.set.call(this, v) } })
+  for (const name of ['scrollTo', 'scrollIntoView', 'focus']) { const was = Element.prototype[name] ?? HTMLElement.prototype[name]; const home = Element.prototype[name] ? Element.prototype : HTMLElement.prototype; home[name] = function (...a) { put('CALL ' + name + ' ' + this.className?.toString().slice(0, 30)); return was.apply(this, a) } }
+  let active = ''
+  setInterval(() => { const a = [...document.querySelectorAll(':active')].pop()?.tagName ?? ''; if (a !== active) { put('active ' + a); active = a } }, 16)
+  document.addEventListener('scroll', (e) => { if (e.target === document) put('window scroll ' + Math.round(scrollY)) }, true)
   let moves = 0
   addEventListener('touchstart', () => { moves = 0 }, { capture: true, passive: true })
   addEventListener('touchmove', (e) => { if (moves++ < 40) put('move ' + Math.round(e.touches[0].clientX) + ',' + Math.round(e.touches[0].clientY) + ' ' + at() + (e.cancelable ? '' : ' uncancelable')) }, { capture: true, passive: true })
