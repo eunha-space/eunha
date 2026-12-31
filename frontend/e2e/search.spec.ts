@@ -481,7 +481,8 @@ const onTab = (page: import('@playwright/test').Page, name: string) =>
 const toEnd = async (page: import('@playwright/test').Page) => {
   await expect(async () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expect(page.getByText('End', { exact: true })).toBeVisible({ timeout: 500 })
+    // Not that of a tab drawn beside the open one.
+    await expect(page.getByText('End', { exact: true }).and(page.locator(':not([inert] *)'))).toBeVisible({ timeout: 500 })
   }).toPass()
 }
 // Ids that hold a time, as Mastodon's do, so many milliseconds into it.
