@@ -74,11 +74,11 @@ test.describe('on an iPhone', () => {
     await signedIn(page)
     await page.goto('/settings/preferences/appearance')
     await expect(page.getByRole('combobox', { name: 'Text size' })).toBeVisible()
-    const before = parseFloat(await rootFontSize(page))
-    // Only an iPhone has its text (`-apple-system-body`): here what watches it
-    // has the size of the text around it.
-    await page.evaluate(() => { document.body.style.fontSize = '22px' })
-    await expect.poll(async () => parseFloat(await rootFontSize(page))).toBeGreaterThan(before)
+    // Only an iPhone has its text (`-apple-system-body`): elsewhere what
+    // watches it has the usual size, and is given another here.
+    expect(await rootFontSize(page)).toBe('16px')
+    await page.locator('[data-phone-text]').evaluate((el) => { el.style.fontSize = '20px' })
+    await expect.poll(async () => parseFloat(await rootFontSize(page))).toBeGreaterThan(16)
   })
 })
 

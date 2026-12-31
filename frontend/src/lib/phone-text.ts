@@ -19,7 +19,10 @@ export function followPhoneText() {
   if (!isIos()) return
   const probe = document.createElement('span')
   probe.ariaHidden = 'true'
-  probe.style.cssText = 'font: -apple-system-body; position: fixed; top: 0; left: 0; width: 1em; height: 1em; visibility: hidden; pointer-events: none'
+  probe.dataset.phoneText = ''
+  // A browser that does not know the phone's text has the usual size: that of
+  // the page around it would go with every change made here.
+  probe.style.cssText = `font-size: ${USUAL}px; font: -apple-system-body; position: fixed; top: 0; left: 0; width: 1em; height: 1em; visibility: hidden; pointer-events: none` // i18n-ignore: CSS
   document.body.append(probe)
   const tell = () => {
     const size = parseFloat(getComputedStyle(probe).fontSize)
