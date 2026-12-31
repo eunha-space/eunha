@@ -1549,6 +1549,13 @@ nav > .refresh-bar-edge {
     overflow: clip;
   }
 
+  /* A button gives a little as it is pressed (`Button`), but not in here: when
+     what a finger is on moves as the finger begins to take the row along,
+     Safari puts the row back, and a swipe from a picture did nothing. */
+  .timeline-scroller :active {
+    translate: none;
+  }
+
   .timeline-place > :is(.timeline-peek, .timeline-rest) {
     inset-inline: var(--frame-gutter, 0px);
     width: auto;
