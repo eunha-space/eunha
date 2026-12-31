@@ -109,6 +109,69 @@ test('the bar goes with the row, moved by the scrolling', async ({ page }) => {
   await on(page, 'localhost')
 })
 
+test('the last of the way, once a finger lets go, is quick', async ({ page }) => {
+  await open(page)
+  await finger(page, 'touchstart')
+  await row(page).evaluate((el) => {
+    el.style.scrollSnapType = 'none'
+    el.scrollLeft = el.clientWidth * 0.6
+  })
+  await expect(page.locator('.timeline-peek')).toHaveCount(1)
+  // The finger leaves, and the browser takes the row on a little, and then no
+  // further.
+  const drawn = await row(page).evaluate(async (el) => {
+    const touch = { identifier: 1, target: el, clientX: 200, clientY: 500 }
+    el.dispatchEvent(Object.assign(new Event('touchend', { bubbles: true }), { touches: [], changedTouches: [touch] }))
+    for (const part of [0.65, 0.7]) {
+      el.scrollLeft = el.clientWidth * part
+      await new Promise(requestAnimationFrame)
+    }
+    const drawn = []
+    while (el.scrollLeft < el.clientWidth && drawn.length < 200) {
+      drawn.push(el.scrollLeft)
+      await new Promise(requestAnimationFrame)
+    }
+    return drawn
+  })
+  // Neither in one jump nor creeping. Counted in frames, as a slow machine only
+  // draws fewer.
+  expect(drawn.length).toBeLessThan(18)
+  expect(drawn).toEqual([...drawn].sort((a, b) => a - b))
+  await on(page, 'localhost')
+  expect(await place(page)).toBe(1)
+  // The browser has the row again.
+  expect(await row(page).evaluate((el) => el.style.scrollSnapType)).toBe('')
+})
+
+test('a finger that catches the row on the last of the way finds it there', async ({ page }) => {
+  await open(page)
+  await finger(page, 'touchstart')
+  await row(page).evaluate((el) => {
+    el.style.scrollSnapType = 'none'
+    el.scrollLeft = el.clientWidth * 0.6
+  })
+  await expect(page.locator('.timeline-peek')).toHaveCount(1)
+  const at = await row(page).evaluate(async (el) => {
+    const touch = { identifier: 1, target: el, clientX: 200, clientY: 500 }
+    const send = (type: string, touches: object[]) =>
+      el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches, changedTouches: [touch] }))
+    send('touchend', [])
+    for (const part of [0.65, 0.7]) {
+      el.scrollLeft = el.clientWidth * part
+      await new Promise(requestAnimationFrame)
+    }
+    await new Promise(requestAnimationFrame)
+    send('touchstart', [touch])
+    return el.scrollLeft / el.clientWidth
+  })
+  expect(at).toBe(1)
+  // Under a finger the page stays.
+  await page.waitForTimeout(300)
+  await on(page, 'Following')
+  await finger(page, 'touchend')
+  await on(page, 'localhost')
+})
+
 test('the names go with the row too, before the page does', async ({ page }) => {
   await open(page)
   await namesGoWithTheRow(page, 'Following', 'localhost')
