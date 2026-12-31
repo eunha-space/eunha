@@ -15,6 +15,7 @@ jobs:
       matrix:
         include:
           - { name: new, ref: origin/swipe-lands, mode: safari, test: testLands, url: 'http://localhost:8099/', variants: '0' }
+          - { name: main, ref: a9d4ee54, mode: safari, test: testLands, url: 'http://localhost:8099/', variants: '0' }
     name: ${{ matrix.name }} ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4

@@ -77,7 +77,7 @@
     [[(id)XCUIDevice.sharedDevice eventSynthesizer] synthesizeEvent:r completion:^(BOOL ok, NSError *e) { [x fulfill]; }];
     [self waitForExpectations:@[x] timeout:lasts + 10];
   }
-  [NSThread sleepForTimeInterval:1.5];
+  [NSThread sleepForTimeInterval:[name containsString:@"first"] ? 0.9 : 1.5];
   [self say:[NSString stringWithFormat:@"check %d %d %@", _count, place, name]];
 }
 // To the first timeline, by its tab.
@@ -155,9 +155,12 @@
   self.paths = [NSMutableArray new];
   [NSThread sleepForTimeInterval:12];
   [self say:@"check 0 0 opened"];
+  // Each finger played by itself: of two in one record, the second is at times left out.
   for (int k = 0; k < 7; k++) {
-    [self x:345 to:85 in:0.35 gap:0]; [self x:345 to:85 in:0.35 gap:1.3]; [self play:@"slow on" expect:2];
-    [self x:55 to:315 in:0.4 gap:0]; [self x:55 to:315 in:0.4 gap:1.3]; [self play:@"slow home" expect:0];
+    [self x:345 to:85 in:0.35 gap:0]; [self play:@"slow on, first" expect:1];
+    [self x:345 to:85 in:0.35 gap:0]; [self play:@"slow on" expect:2];
+    [self x:55 to:315 in:0.4 gap:0]; [self play:@"slow home, first" expect:1];
+    [self x:55 to:315 in:0.4 gap:0]; [self play:@"slow home" expect:0];
   }
   [self say:@"end"];
 }
