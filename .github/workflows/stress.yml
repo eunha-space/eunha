@@ -1,0 +1,34 @@
+name: Stress
+on:
+  push:
+    branches: [steady-tests-stress]
+jobs:
+  stress:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: slow, args: e2e/zz-slow.spec.ts --project=chromium --repeat-each=5 }
+          - { name: fixed, args: e2e/static-avatars.spec.ts e2e/trackpad-swipe.spec.ts e2e/search.spec.ts --project=chromium --repeat-each=10 }
+          - { name: busy, args: e2e/static-avatars.spec.ts e2e/trackpad-swipe.spec.ts --project=chromium --repeat-each=25 --workers=8 }
+          - { name: whole1, args: --shard=1/4 }
+          - { name: whole2, args: --shard=2/4 }
+          - { name: whole3, args: --shard=3/4 }
+          - { name: whole4, args: --shard=4/4 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium webkit
+      - working-directory: frontend
+        env: { ARGS: "${{ matrix.args }}" }
+        run: pnpm exec playwright test $ARGS
+      - if: failure()
+        working-directory: frontend
+        run: find test-results -name error-context.md | head -25 | while read f; do echo "=== $f"; head -c 7000 "$f"; done
