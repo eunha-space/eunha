@@ -161,6 +161,28 @@
   }
   [self say:@"end"];
 }
+- (void)testTop {
+  for (NSString *bar in @[@"native", @"asked", @"refused"]) {
+    XCUIApplication *app = [XCUIApplication new];
+    app.launchEnvironment = @{@"BAR": bar};
+    [app launch];
+    self.paths = [NSMutableArray new]; self.until = 0;
+    [NSThread sleepForTimeInterval:9];
+    XCUIElement *b = app.tabBars.buttons[@"home"].firstMatch;
+    CGRect f = b.frame;
+    [self say:[NSString stringWithFormat:@"BAR %@ home at %.0f %.0f %.0f %.0f", bar, f.origin.x, f.origin.y, f.size.width, f.size.height]];
+    CGPoint at = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f));
+    for (int k = 0; k < 6; k++) {
+      int flicks = k % 2 ? 6 : 2;
+      for (int i = 0; i < flicks; i++) [self from:CGPointMake(200, 620) to:CGPointMake(204, 300) in:0.13 gap:0.3 hold:0];
+      [self from:at to:at in:0 gap:k < 4 ? 2.5 : 0.3 hold:0.06];
+      [self play:[NSString stringWithFormat:@"%@: %d flicks, home %@", bar, flicks, k < 4 ? @"at rest" : @"on the way"] expect:0];
+      [NSThread sleepForTimeInterval:2];
+    }
+    [app terminate];
+  }
+  [self say:@"end"];
+}
 - (void)testLands { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self lands]; }
 - (void)testLandsHost { [[XCUIApplication new] launch]; [self lands]; }
 - (void)testSafari { [[[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.mobilesafari"] activate]; [self go]; }

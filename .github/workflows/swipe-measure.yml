@@ -3,7 +3,7 @@ name: Lands measure
 on:
   push:
     branches: [lands-lab]
-    paths: ['.github/swipe-lab/run.sh', '.github/swipe-lab/UITests/**', '.github/workflows/swipe-measure.yml']
+    paths: ['.github/swipe-lab/run.sh', '.github/workflows/swipe-measure.yml']
 permissions:
   contents: read
 jobs:

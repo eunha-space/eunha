@@ -24,6 +24,9 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
   addEventListener('touchstart', () => { moves = 0 }, { capture: true, passive: true })
   addEventListener('touchmove', (e) => { if (moves++ < 40) put('move ' + Math.round(e.touches[0].clientX) + ',' + Math.round(e.touches[0].clientY) + ' ' + at() + (e.cancelable ? '' : ' uncancelable')) }, { capture: true, passive: true })
   addEventListener('scrollend', (e) => { if (e.target.classList?.contains('timeline-scroller')) put('scrollend ' + at()) }, true)
+  let asked = 0
+  for (const type of ['eunha:open', 'lab:tap']) addEventListener(type, () => { asked = performance.now(); put('TAP ' + Math.round(scrollY)) }, true)
+  const tall = () => { if (asked && performance.now() - asked < 2600) put('y ' + Math.round(performance.now() - asked) + ' ' + Math.round(scrollY) + ' ' + document.documentElement.scrollHeight) }
   let let_go = 0
   addEventListener('touchend', () => { let_go = performance.now() }, { capture: true, passive: true })
   const drawn = () => {
@@ -34,7 +37,7 @@ localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', ac
     const bar = document.querySelector('[data-slot="timeline-indicator"]')?.getBoundingClientRect()
     put('frame ' + Math.round(performance.now() - let_go) + ' ' + r.scrollLeft.toFixed(1) + ' ' + (r.scrollLeft - off).toFixed(1) + ' ' + (bar ? bar.left.toFixed(1) : ''))
   }
-  const look = () => { drawn(); const now = performance.now(); if (last && now - last > 60) put('slow ' + Math.round(now - last)); last = now; const s = state(); if (s !== was) { put('at ' + s); was = s } requestAnimationFrame(look) }
+  const look = () => { drawn(); tall(); const now = performance.now(); if (last && now - last > 60) put('slow ' + Math.round(now - last)); last = now; const s = state(); if (s !== was) { put('at ' + s); was = s } requestAnimationFrame(look) }
   requestAnimationFrame(look)
   setInterval(() => { const s = state(); if (s !== was) { put('at ' + s + ' (timer)'); was = s } if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 300)
   // Where the first post's bookmark button is.
