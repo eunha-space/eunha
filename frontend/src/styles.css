@@ -1541,6 +1541,7 @@ nav > .refresh-bar-edge {
     flex: 0 0 100%;
     min-width: 0;
     padding-inline: var(--frame-gutter, 0px);
+    will-change: transform;
     scroll-snap-align: start;
     scroll-snap-stop: always;
   }
