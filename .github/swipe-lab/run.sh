@@ -18,3 +18,4 @@ for dist in dist-now dist-new; do
   node .github/swipe-lab/look.mjs "$log" | grep -E "^(ok|BETWEEN|OTHER|DRAWER|NOT|TOTAL|LAGS)"
   node .github/swipe-lab/lands.mjs "$log" "$RUNNER_TEMP/$dist.mov"
 done
+# 2
