@@ -13,6 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { ref: [origin/swipe-unstuck], run: ['--project=chromium quick-measure', '--project=webkit --repeat-each=6 ios-swipe ios-tabs-whole ios-profile-swipe', '--project=chromium --repeat-each=5 mobile-gestures ios-swipe ios-profile-swipe notifications-swipe drawer-swipe back-swipe', 'types'] }
+      # after the names
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -24,4 +25,4 @@ jobs:
       - working-directory: frontend
         run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium webkit
       - working-directory: frontend
-        run: if [ '${{ matrix.run }}' = types ]; then pnpm run typecheck; else pnpm exec playwright test ${{ matrix.run }}; fi
+        run: if [ '${{ matrix.run }}' = types ]; then pnpm exec tsc -b; else pnpm exec playwright test ${{ matrix.run }}; fi
