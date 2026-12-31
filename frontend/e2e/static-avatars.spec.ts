@@ -55,6 +55,8 @@ test('the composer’s @mention suggestions show still avatars', async ({ page }
   await page.getByRole('textbox').pressSequentially('hi @bo')
   const option = page.getByRole('option', { name: /Bob/ })
   await expect(option.locator('img')).toHaveAttribute('src', '/media/bob.png')
+  // The list slides in, and would leave a pointer put there before it has.
+  await expect.poll(() => page.locator('.suggestions-popup').evaluate((el) => el.getAnimations().length)).toBe(0)
   await option.locator('img').hover()
   await expect(option.locator('img')).toHaveAttribute('src', '/media/bob.gif')
 })
