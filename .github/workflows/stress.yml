@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: a, args: e2e/zz-slow.spec.ts --project=chromium --repeat-each=8 --workers=1 }
+          - { name: a, args: e2e/zz-slow.spec.ts --project=chromium --repeat-each=16 --workers=1 }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -21,7 +21,7 @@ jobs:
       - working-directory: frontend
         run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium webkit
       - working-directory: frontend
-        env: { ARGS: "${{ matrix.args }}" }
+        env: { ARGS: "${{ matrix.args }}", DEBUG: "pw:api" }
         run: pnpm exec playwright test $ARGS
       - if: failure()
         working-directory: frontend

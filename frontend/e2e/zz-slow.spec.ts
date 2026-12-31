@@ -46,7 +46,7 @@ test('trace', async ({ page }) => {
     const step = () => {
       const p = document.querySelector<HTMLElement>('.suggestions-popup')
       const up = p?.parentElement
-      const now = `val ${JSON.stringify(document.querySelector('textarea')?.value)} dialog ${r('[role=dialog]:not(.suggestions-popup)')} ta ${r('textarea')} popup ${r('.suggestions-popup')} side ${p?.dataset.side} attrs ${p?.getAttributeNames().filter((n) => n.startsWith('data-')).join(',')} positioner ${up?.style.transform || up?.style.top} img ${r('[role=option] img')} src ${document.querySelector('[role=option] img')?.getAttribute('src')} anims ${document.getAnimations().map((a) => `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty}@${Number(a.currentTime).toFixed(0)}${a.playState[0]}`).slice(0, 6)}`
+      const now = `Y ${scrollY}/${document.documentElement.scrollHeight - innerHeight} val ${JSON.stringify(document.querySelector('textarea')?.value)} dialog ${r('[role=dialog]:not(.suggestions-popup)')} ta ${r('textarea')} popup ${r('.suggestions-popup')} side ${p?.dataset.side} attrs ${p?.getAttributeNames().filter((n) => n.startsWith('data-')).join(',')} positioner ${up?.style.transform || up?.style.top} img ${r('[role=option] img')} src ${document.querySelector('[role=option] img')?.getAttribute('src')} anims ${document.getAnimations().map((a) => `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty}@${Number(a.currentTime).toFixed(0)}${a.playState[0]}`).slice(0, 6)}`
       if (now !== last) { last = now; w.log.push(`${performance.now().toFixed(0)} ${now}`) }
       requestAnimationFrame(step)
     }
