@@ -34,6 +34,8 @@ if (look === 'alive' || look.endsWith('header')) addEventListener('DOMContentLoa
   addEventListener('scroll', () => { if (scrollY < 0 && !on) { on = true; still = 0; step() } }, { passive: true });
 });
 if (look === 'nogapplain') { const no = (event) => event.stopImmediatePropagation(); for (const type of ['touchstart', 'touchmove', 'touchend']) addEventListener(type, no, true) }
+// A quick flick can pass for a tap, which would open a post.
+addEventListener('click', (event) => { event.preventDefault(); event.stopImmediatePropagation() }, true);
 let edge;
 const probe = () => { if (!edge) { edge = document.createElement('div'); edge.style.cssText = 'position:fixed;inset:0;width:1px;visibility:hidden;pointer-events:none'; document.body.append(edge) } const b = edge.getBoundingClientRect(); return Math.round(b.top) + '+' + Math.round(b.height) };
 (() => { let rows = [], was = ''; const look = () => { const h = document.querySelector('.mobile-header'); if (h) { const b = h.getBoundingClientRect(); const row = [Math.round(scrollY), Math.round(b.top), Math.round(b.height), Math.round(visualViewport.offsetTop * 10) / 10, innerHeight, document.documentElement.scrollHeight, document.querySelector('.pull-gap')?.offsetHeight ?? '', document.querySelector('.pull-to-refresh')?.dataset.stage ?? '', probe()].join(','); if (row !== was) { rows.push(Math.round(performance.timeOrigin + performance.now()) + ',' + row); was = row } } requestAnimationFrame(look) }; requestAnimationFrame(look); setInterval(() => { if (rows.length) { fetch('/log', { method: 'POST', body: rows.join('\\n') }); rows = [] } }, 1500) })()
