@@ -1,15 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { EyeOff, MoreHorizontal, X } from 'lucide-react'
-import { toast } from 'sonner'
 
 import { can } from '../admin-api.ts'
 import type { mastodon } from '../masto.ts'
-import { dismissSuggestion, getCachedInstance, getRelationships, getSuggestions, setFollow } from '../api.ts'
+import { dismissSuggestion, getCachedInstance, getRelationships, getSuggestions } from '../api.ts'
 import { PersonRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { XButton } from '@/components/ui/x-button.tsx'
-import { Spinner } from '@/components/ui/spinner.tsx'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -117,7 +115,6 @@ export function FollowSuggestions({
   const [asked, setAsked] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [followed, setFollowed] = useState(false)
-  const [followingAll, setFollowingAll] = useState(false)
   const mayHide = can(useMyPermissions(token).permissions, 'manage_taxonomies')
   const changes = useRecommendationChanges()
   const domain = getCachedInstance()?.domain ?? window.location.host
@@ -188,42 +185,14 @@ export function FollowSuggestions({
   const shown = limit === undefined ? people : people.slice(0, limit)
   const reasons = [...new Set(shown.map(why))]
   const grouped = [...shown].sort((a, b) => reasons.indexOf(why(a)) - reasons.indexOf(why(b)))
-  const strangers = shown.filter(({ account }) => {
-    const r = relationships[account.id]
-    return r && !r.following && !r.requested
-  })
-  // One at a time: a server limits how fast it is asked. Whoever cannot be
-  // followed keeps their button, and the rest are followed all the same.
-  const followAll = async () => {
-    setFollowingAll(true)
-    let failure: unknown = null
-    for (const { account } of strangers) {
-      try {
-        const r = await setFollow(account.id, token, true)
-        setRelationships((all) => ({ ...all, [r.id]: r }))
-        setFollowed(true)
-      } catch (e) {
-        failure = e
-      }
-    }
-    if (failure) toast.error(errorMessage(failure))
-    setFollowingAll(false)
-  }
   return (
     <div className={className}>
       {heading}
-      {onShowPosts && (followed || strangers.length > 1) && (
+      {onShowPosts && followed && (
         <div className="px-2 pb-2">
-          {followed && !followingAll ? (
-            <Button onClick={onShowPosts}>
-              {t({ id: 'eunha.home_welcome.show_posts', defaultMessage: 'Show posts from the people you followed' })}
-            </Button>
-          ) : (
-            <Button variant="outline" disabled={followingAll} onClick={() => void followAll()}>
-              {followingAll && <Spinner />}
-              {t({ id: 'eunha.follow_suggestions.follow_all', defaultMessage: 'Follow everyone below' })}
-            </Button>
-          )}
+          <Button onClick={onShowPosts}>
+            {t({ id: 'eunha.home_welcome.show_posts', defaultMessage: 'Show posts from the people you followed' })}
+          </Button>
         </div>
       )}
       {grouped.map((suggestion, i) => {

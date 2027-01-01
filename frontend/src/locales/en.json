@@ -1178,7 +1178,6 @@
   "eunha.follow_button.could_not_update": "Could not update the follow for @{acct}",
   "eunha.follow_requests.no_pending_follow_requests": "No pending follow requests.",
   "eunha.follow_requests.sign_in_to_review_your_follow": "Sign in to review your follow requests.",
-  "eunha.follow_suggestions.follow_all": "Follow everyone below",
   "eunha.follow_suggestions.hand_picked_by_the_team": "Hand-picked by the {name} team",
   "eunha.followed_tags.could_not_load_followed_hashtags": "Could not load followed hashtags.",
   "eunha.followed_tags.could_not_unfollow": "Could not unfollow #{name}",

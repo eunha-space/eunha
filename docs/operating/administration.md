@@ -450,7 +450,7 @@ a new member sees on their first sign-in, single sign-on included, and on a
 phone, which has no sidebar. Following someone there brings a button that
 loads the timeline again, since the server merges the posts of someone newly
 followed without telling the stream. Up to ten people are suggested there, with
-the start of their bios, and **Follow everyone below** follows them all at once.
+the start of their bios, each to be followed by themselves.
 With nobody to suggest, as on a new server, it says how to follow people on
 other servers and leads to Search, to the invites of a member who may invite,
 and to the composer. Until they follow five people, three of

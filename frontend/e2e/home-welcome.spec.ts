@@ -104,7 +104,7 @@ const signedIn = (page: Page) =>
     localStorage.setItem('eunha:active-account', '1')
   })
 
-test('everyone suggested can be followed at once, and says who they are', async ({ page }) => {
+test('those suggested say who they are, and are followed one by one', async ({ page }) => {
   await signedIn(page)
   const followed: string[] = []
   const relationship = (id: string) => ({ id, following: followed.includes(id), followed_by: false, requested: false })
@@ -122,10 +122,11 @@ test('everyone suggested can be followed at once, and says who they are', async 
   })
   await page.goto('/')
   await expect(page.getByText('Paints birds. And boats.')).toBeVisible()
-  await page.getByRole('button', { name: 'Follow everyone below' }).click()
+  await expect(page.getByRole('button', { name: 'Follow everyone below' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Follow', exact: true }).first().click()
   await expect(page.getByRole('button', { name: 'Show posts from the people you followed' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Following', exact: true })).toHaveCount(2)
-  expect(followed).toEqual(['6', '7'])
+  await expect(page.getByRole('button', { name: 'Following', exact: true })).toHaveCount(1)
+  expect(followed).toEqual(['6'])
 })
 
 test('a server with nobody to suggest leads somewhere', async ({ page }) => {
