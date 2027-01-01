@@ -205,11 +205,13 @@ test('where the provider is the only way in, no login settings are offered', asy
   })
 
   await page.goto('/settings')
-  await expect(page.getByText('Sessions and authorized apps')).toBeVisible()
+  await expect(page.getByText('Authorized apps, deleting the account')).toBeVisible()
   await expect(page.getByText('Password and security')).toHaveCount(0)
 
   await page.goto('/settings/account')
-  await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Authorized apps' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sessions' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Authentication history' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Password' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Email address' })).toHaveCount(0)

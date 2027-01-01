@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { ListRowsSkeleton } from '@/components/skeletons.tsx'
 import { useSectionData } from '@/hooks/use-section-data.ts'
 import { calendarDay, dateTime } from '@/lib/date.ts'
+import { signUpThroughProviderOnly } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 import { defineMessage } from 'react-intl'
 
@@ -227,11 +228,13 @@ function AuthenticationHistory({ token }: { token: string }) {
 }
 
 export function SessionsSettings({ token }: { token: string }) {
+  // Where someone is signed in is the provider's to show, where it is the only way in.
+  const showsSignIns = !signUpThroughProviderOnly()
   return (
     <>
-      <Sessions token={token} />
+      {showsSignIns && <Sessions token={token} />}
       <AuthorizedApplications token={token} />
-      <AuthenticationHistory token={token} />
+      {showsSignIns && <AuthenticationHistory token={token} />}
     </>
   )
 }

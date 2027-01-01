@@ -21,6 +21,7 @@ import { Switch } from '@/components/ui/switch.tsx'
 import { Pending } from '@/components/skeletons.tsx'
 import { useSectionData } from '@/hooks/use-section-data.ts'
 import { t } from '@/i18n.tsx'
+import { siteName } from '@/lib/server-meta.ts'
 
 /**
  * X's "Protect your posts": followers are approved one by one, only they see
@@ -87,7 +88,7 @@ export function ProtectedSettings({ token, onKnown }: {
   const onLines: ReactNode[] = [
     t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public.' }),
     t({ id: 'eunha.protected.on_likes', defaultMessage: 'What you already liked and reposted stays visible. Only new likes and reposts are kept to your followers.' }),
-    t({ id: 'eunha.protected.on_sites', defaultMessage: 'If a follower is on another site, your posts are sent there. Whoever runs that site could read them, and it may show that they follow you.' }),
+    t({ id: 'eunha.protected.on_sites', defaultMessage: 'If a follower is outside {name}, your posts are sent to their site. Whoever runs that site could read them, and it may show that they follow you.' }, { name: siteName() }),
   ]
   const lines = on ? offLines : onLines
 
@@ -99,7 +100,7 @@ export function ProtectedSettings({ token, onKnown }: {
           {t({ id: 'eunha.protected.title', defaultMessage: 'Protect your posts' })}
         </Label>
         <p className="text-muted-foreground text-xs">
-          {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower on another site has your posts sent there, where whoever runs it could read them.' })}
+          {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower outside {name} has your posts sent to their site, where whoever runs it could read them.' }, { name: siteName() })}
         </p>
         {locked && !on && (
           <p className="text-sm text-pretty">

@@ -73,9 +73,9 @@ browser to `/`, and an app's lookup of an invite code answers 403, as
 Mastodon's `allowed_registration?` has them. The web client offers no invites
 then, as with open registrations: the account menu's **Invite people**, the
 about page's links, and the invite and invite tree pages are hidden. The
-settings leave out the email address, password and two-factor authentication,
-which are the provider's to keep, and the account page its password link; what
-is left is the sessions, the authorized apps, the sign-in history and deleting
+settings leave out the email address, password, two-factor authentication,
+the sessions and the sign-in history, which are the provider's to keep, and the
+account page its password link; what is left is the authorized apps and deleting
 the account. Apps can do the same by `registrations.provider_only` in
 `/api/v2/instance`. With
 `one_click` as well, signing in skips the page and goes straight to the

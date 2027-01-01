@@ -31,10 +31,10 @@ export const SETTINGS_PAGES: PageLink[] = [
     to: '/settings/account',
     icon: KeyRound,
     label: () => signUpThroughProviderOnly()
-      ? t({ id: 'eunha.settings_layout.security', defaultMessage: 'Security' })
+      ? t({ id: 'eunha.settings_layout.account', defaultMessage: 'Account' })
       : t({ id: 'eunha.navigation_bar.account_settings', defaultMessage: 'Password and security' }),
     summary: () => signUpThroughProviderOnly()
-      ? t({ id: 'eunha.settings_layout.security_summary', defaultMessage: 'Sessions and authorized apps' })
+      ? t({ id: 'eunha.settings_layout.account_apps_summary', defaultMessage: 'Authorized apps, deleting the account' })
       : t({ id: 'eunha.settings_layout.account_summary', defaultMessage: 'Email, password, two-factor, sessions' }),
   },
   {
