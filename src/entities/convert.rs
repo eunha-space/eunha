@@ -611,6 +611,17 @@ pub fn account_from_db_for_viewer(
     // deletion request both blank the profile out.
     let suspended = a.is_unavailable();
 
+    let avatar = if suspended {
+        urls.missing_avatar().to_string()
+    } else {
+        account_avatar_url(urls, a)
+    };
+    let header = if suspended {
+        urls.missing_header().to_string()
+    } else {
+        account_header_url(urls, a)
+    };
+
     types::Account {
         id: a.id.to_string(),
         username: a.pretty_username(),
@@ -638,21 +649,15 @@ pub fn account_from_db_for_viewer(
         },
         url,
         uri,
-        avatar: if suspended {
-            urls.missing_avatar().to_string()
-        } else {
-            account_avatar_url(urls, a)
-        },
+        has_avatar: avatar != urls.missing_avatar(),
+        has_header: header != urls.missing_header(),
+        avatar,
         avatar_static: if suspended {
             urls.missing_avatar().to_string()
         } else {
             account_avatar_static_url(urls, a)
         },
-        header: if suspended {
-            urls.missing_header().to_string()
-        } else {
-            account_header_url(urls, a)
-        },
+        header,
         header_static: if suspended {
             urls.missing_header().to_string()
         } else {

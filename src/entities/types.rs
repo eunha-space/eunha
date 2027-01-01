@@ -31,6 +31,11 @@ pub struct Account {
     pub header: String,
     pub header_static: String,
     pub header_description: String,
+    /// Eunha's: whether the account has an avatar and a header of its own.
+    /// Without one, `avatar` or `header` is the server's default picture, and a
+    /// client that draws its own stand-in need not know that one's address.
+    pub has_avatar: bool,
+    pub has_header: bool,
     /// Profile display preferences: whether the account's media, media in
     /// replies, and featured collections are shown on its profile.
     pub show_media: bool,

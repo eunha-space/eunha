@@ -132,6 +132,9 @@ DELIBERATE_FIELDS = (
     "mentions[].avatar_static",
     "mentions[].display_name",
     "mentions[].emojis",
+    # `accounts-say-whether-they-have-pictures`
+    "has_avatar",
+    "has_header",
 )
 
 

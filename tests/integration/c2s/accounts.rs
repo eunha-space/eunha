@@ -898,6 +898,7 @@ async fn test_lookup_account_suspended_returns_suspended() {
     assert_eq!(resp.status(), StatusCode::OK);
     let body: serde_json::Value = resp.json().await.unwrap();
     assert_eq!(body["suspended"], true);
+    assert_eq!(body["has_avatar"], false);
 }
 
 /// GET /api/v1/accounts/:id/followers returns a list after a follow.

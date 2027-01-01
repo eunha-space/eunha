@@ -193,6 +193,7 @@ async fn test_the_default_pictures_are_served_by_the_server() {
         let url = account[field].as_str().unwrap();
         assert_eq!(url, format!("https://{}{path}", ctx.domain));
         assert_eq!(account[format!("{field}_static")], url);
+        assert_eq!(account[format!("has_{field}")], false);
         let resp = ctx.api.get(path, None).await;
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(resp.headers()["content-type"], "image/png");
@@ -208,6 +209,8 @@ async fn test_a_png_avatar_is_its_own_static_one() {
     assert_eq!(resp.status(), StatusCode::OK);
     let account: Value = resp.json().await.unwrap();
     assert_eq!(account["avatar"], account["avatar_static"]);
+    assert_eq!(account["has_avatar"], true);
+    assert_eq!(account["has_header"], false);
     assert!(account["avatar"].as_str().unwrap().contains("/original/"));
 }
 

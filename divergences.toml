@@ -5056,6 +5056,23 @@ since = "5.0.4"
 reviewed_for = "5.0.4"
 
 [[divergence]]
+id = "accounts-say-whether-they-have-pictures"
+kind = "addition"
+summary = "An account says whether it has an avatar and a header of its own"
+mastodon = """
+Gives an account without one the address of a default picture, which a client \
+can only tell by its name, `missing.png`."""
+eunha = """
+Gives the same address, and beside it `has_avatar` and `has_header`, false \
+where the picture is the default one."""
+why = """
+A client that draws the first letter of the handle instead would otherwise \
+depend on the address of a file."""
+evidence = "tests/integration/c2s/profile_images.rs"
+since = "5.0.4"
+reviewed_for = "5.0.4"
+
+[[divergence]]
 id = "bio-translation"
 kind = "addition"
 summary = "A profile's bio and fields can be translated"
