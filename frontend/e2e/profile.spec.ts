@@ -1152,6 +1152,41 @@ for (const count of [0, 1]) test(`the tab of the followers you know is ${count ?
     : ['Followers', 'Following', 'Followers you know'])
 })
 
+test('going from tab to tab of an account’s follows, back still leads to where they were opened', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
+    localStorage.setItem('eunha:active-account', '1')
+    localStorage.setItem('eunha:me-id', '1')
+  })
+  const named = (id: string, name: string) => ({ ...account, id, username: name.toLowerCase(), acct: name.toLowerCase(), display_name: name })
+  const [carol, dave, erin] = [named('10', 'Carol'), named('11', 'Dave'), named('12', 'Erin')]
+  await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/2/followers**', (route) => route.fulfill({ json: [carol, dave] }))
+  await page.route('**/api/v1/accounts/2/following**', (route) => route.fulfill({ json: [erin] }))
+  await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))
+  await page.route('**/api/v1/accounts/verify_credentials**', (route) =>
+    route.fulfill({ json: { ...account, id: '1', username: 'alice', acct: 'alice' } }))
+  await page.route('**/api/v1/accounts/relationships**', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/accounts/familiar_followers**', (route) =>
+    route.fulfill({ json: [{ id: '2', accounts: [carol] }] }))
+  await page.goto('/@bob')
+  await page.locator('.page-frame a[href="/@bob/followers"]').click()
+  const tabs = page.getByRole('navigation', { name: '@bob' })
+  // The page's own list, apart from those beside it.
+  const row = (acct: string) => page.locator(`.page-frame a[href="/@${acct}"]:not([inert] *)`).first()
+  await expect(row('dave')).toBeVisible()
+  for (const [name, path, acct] of [
+    ['Following', 'following', 'erin'], ['Followers you know', 'followers_you_know', 'carol'], ['Followers', 'followers', 'dave'],
+  ]) {
+    await tabs.getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/@bob/${path}$`))
+    await expect(tabs.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(row(acct)).toBeVisible()
+  }
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page).toHaveURL(/\/@bob$/)
+})
+
 test('only a member has followers they know, and not of their own', async ({ page }) => {
   await page.route('**/api/v1/accounts/2/**', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/v1/accounts/lookup**', (route) => route.fulfill({ json: account }))

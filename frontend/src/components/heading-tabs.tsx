@@ -8,10 +8,11 @@ import { RefreshBar } from '@/components/refresh-bar.tsx'
 import { TabName, useSwitchMotion } from '@/components/timeline-tabs.tsx'
 import { refreshPage, useRefreshEdge } from '@/lib/refresh.ts'
 import { noteVisit, takeUp, type Arrival } from '@/lib/resume.ts'
+import { cn } from '@/lib/utils.ts'
 
 /**
  * The tabs under a `PageHeader rule={false}`, each a timeline at a path of its
- * own: All and Mentions, Bookmarks and Likes. They go from one to the other as
+ * own: All and Mentions, Bookmarks and Likes, Followers and Following. They go from one to the other as
  * the home timelines' do (`TimelineTabs`): each is taken up where it was left,
  * in the place of the one before it in the history, and on a phone a finger
  * brings in the one beside it (`TimelinePager`). The one already open is
@@ -23,11 +24,14 @@ export function HeadingTabs({
   tabs,
   mark,
   at,
+  waiting = false,
 }: {
   label: string
   tabs: { to: string; label: string }[]
   mark: RefObject<HTMLDivElement | null>
   at?: string
+  /** Which tab comes first is yet to be known: the row has its room alone. */
+  waiting?: boolean
 }) {
   useRefreshEdge()
   const { pathname, key } = useLocation()
@@ -58,7 +62,7 @@ export function HeadingTabs({
             replace
             onClick={(event) => go(event, tab.to)}
             aria-current={tab.to === here ? 'page' : undefined}
-            className="text-muted-foreground hover:text-foreground text-sm font-medium no-underline"
+            className={cn('text-muted-foreground hover:text-foreground text-sm font-medium no-underline', waiting && 'invisible')}
           >
             <span data-slot="timeline-label" className="relative -mb-px block px-3 pt-2.5 pb-3">
               <TabName label={tab.label} current={tab.to === here} />

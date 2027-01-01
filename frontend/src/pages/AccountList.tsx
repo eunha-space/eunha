@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { MoreHorizontal, UserMinus } from 'lucide-react'
-import { Navigate, NavLink, useLocation, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 
 import type { mastodon } from '../masto.ts'
 import { getFamiliarFollowers, getFollowers, getFollowing, lookupAccount } from '../api.ts'
@@ -11,7 +11,10 @@ import { useListRelationships } from '../hooks/use-list-relationships.ts'
 import { EmptyNote } from '@/components/page-notes.tsx'
 import { Handle } from '@/components/handle.tsx'
 import { TopBar } from '@/components/top-bar.tsx'
-import { PageHeader, PageTabs } from '@/components/page-header.tsx'
+import { HeadingTabs } from '@/components/heading-tabs.tsx'
+import { PageHeader } from '@/components/page-header.tsx'
+import { tabsFloor } from '@/components/profile-tabs.tsx'
+import { TimelinePager } from '@/components/timeline-pager.tsx'
 import { useFamiliarFollowers } from '@/components/familiar-followers.tsx'
 import { AccountRow } from '@/components/account-row.tsx'
 import { FollowButton } from '@/components/follow-button.tsx'
@@ -26,14 +29,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx'
 import { knowAccount, knownAccount } from '@/lib/known.ts'
-import { cn, errorMessage } from '@/lib/utils.ts'
+import { errorMessage } from '@/lib/utils.ts'
 import { AccountListSkeleton, FollowButtonSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
-
-const tab =
-  'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
-const cls = ({ isActive }: { isActive: boolean }) =>
-  cn(tab, isActive && 'border-primary text-foreground')
 
 // How long the tabs wait for whether anyone the reader knows is a follower.
 const ORDER_WAIT_MS = 1000
@@ -48,33 +46,18 @@ async function* familiarPages(id: string, token: string): AsyncIterable<mastodon
   yield await getFamiliarFollowers(id, token)
 }
 
-export default function AccountList() {
-  const { acct = '' } = useParams()
-  const handle = acct.replace(/^@/, '')
-  const { pathname } = useLocation()
-  const following = pathname.endsWith('/following')
-  const familiar = pathname.endsWith('/followers_you_know')
+type ListKind = 'followers' | 'following' | 'followers_you_know'
+const kindAt = (path: string) => path.slice(path.lastIndexOf('/') + 1) as ListKind
+
+/** One of an account's lists; `account` is null while it is being looked up. */
+function Accounts({ kind, account, lookupError }: {
+  kind: ListKind
+  account: mastodon.v1.Account | null
+  lookupError: string | null
+}) {
   const token = getToken()
-
-  const [account, setAccount] = useState(() => knownAccount(handle) ?? null)
-  const [lookupError, setLookupError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setAccount(knownAccount(handle) ?? null)
-    setLookupError(null)
-    lookupAccount(handle, token ?? undefined)
-      .then((found) => {
-        knowAccount(found)
-        if (!cancelled) setAccount(found)
-      })
-      .catch((e) => {
-        if (!cancelled) setLookupError(errorMessage(e))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [handle, token])
+  const following = kind === 'following'
+  const familiar = kind === 'followers_you_know'
 
   // Followers and following are ordered by relationship IDs, not account IDs.
   // Their Link headers therefore carry the only safe next-page cursor.
@@ -101,49 +84,10 @@ export default function AccountList() {
   const hidden =
     !!(account as { hideCollections?: boolean | null } | null)?.hideCollections && account?.id !== getMeId()
 
-  // A visitor knows no one, and one's own followers are not looked up this way.
-  const knows = !!token && (account ? account.id !== getMeId() : familiar)
-  const known = useFamiliarFollowers(knows && account ? account.id : null, token)
-  // Their tab is first if there are any. The tabs wait a moment to be drawn
-  // until that is known, as it is coming from the profile, and then keep their
-  // places.
-  const [order, setOrder] = useState<{ handle: string; knownFirst: boolean } | null>(null)
-  const ordered = order?.handle === handle
-  if (!ordered && (!token || error || (account && known))) {
-    setOrder({ handle, knownFirst: !!known?.length })
-  }
-  useEffect(() => {
-    if (ordered) return
-    const timer = window.setTimeout(() => setOrder({ handle, knownFirst: false }), ORDER_WAIT_MS)
-    return () => window.clearTimeout(timer)
-  }, [handle, ordered])
-  const knownFirst = ordered && order.knownFirst
-  const knownTab = knows && (
-    <NavLink to={`/@${handle}/followers_you_know`} className={cls}>
-      {t({ id: 'eunha.profile.followers_you_know', defaultMessage: 'Followers you know' })}
-    </NavLink>
-  )
-
   const { relationshipOf, setRelationship, isAsked } = useListRelationships(accounts, token)
 
-  if (familiar && !knows) return <Navigate to={`/@${handle}/followers`} replace />
-
   return (
-    <div className="page-frame">
-      <TopBar />
-      <PageHeader title={<Handle acct={account?.acct ?? handle} />} back={`/@${handle}`} rule={false} />
-      <PageTabs>
-        <div className={cn('flex gap-1', !ordered && 'invisible')}>
-          {knownFirst && knownTab}
-          <NavLink to={`/@${handle}/followers`} className={cls}>
-            {t({ id: 'account.followers', defaultMessage: 'Followers' })}
-          </NavLink>
-          <NavLink to={`/@${handle}/following`} className={cls}>
-            {t({ id: 'account.following', defaultMessage: 'Following' })}
-          </NavLink>
-          {!knownFirst && knownTab}
-        </div>
-      </PageTabs>
+    <>
       {error && <p className="text-destructive text-sm">{error}</p>}
       <div className="space-y-1">
         {accounts === null && !error && (
@@ -208,6 +152,90 @@ export default function AccountList() {
         />
         {account && accounts && feed.done && <RemoteHint account={account} list={following ? 'following' : 'followers'} />}
       </div>
+    </>
+  )
+}
+
+// Who follows an account, whom it follows, and who among its followers the
+// reader knows, a tab each. One page for them all, so that the row they are
+// swiped along stays the same element as the page goes from one to another
+// (`Home`).
+export default function AccountList() {
+  const { acct = '' } = useParams()
+  const handle = acct.replace(/^@/, '')
+  const { pathname } = useLocation()
+  const familiar = kindAt(pathname) === 'followers_you_know'
+  const token = getToken()
+  const mark = useRef<HTMLDivElement>(null)
+  const floor = useCallback(() => tabsFloor(mark.current), [])
+
+  const [account, setAccount] = useState(() => knownAccount(handle) ?? null)
+  const [lookupError, setLookupError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setAccount(knownAccount(handle) ?? null)
+    setLookupError(null)
+    lookupAccount(handle, token ?? undefined)
+      .then((found) => {
+        knowAccount(found)
+        if (!cancelled) setAccount(found)
+      })
+      .catch((e) => {
+        if (!cancelled) setLookupError(errorMessage(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [handle, token])
+
+  // A visitor knows no one, and one's own followers are not looked up this way.
+  const knows = !!token && (account ? account.id !== getMeId() : familiar)
+  const known = useFamiliarFollowers(knows && account ? account.id : null, token)
+  // Their tab is first if there are any. The tabs wait a moment to be drawn
+  // until that is known, as it is coming from the profile, and then keep their
+  // places.
+  const [order, setOrder] = useState<{ handle: string; knownFirst: boolean } | null>(null)
+  const ordered = order?.handle === handle
+  if (!ordered && (!token || lookupError || (account && known))) {
+    setOrder({ handle, knownFirst: !!known?.length })
+  }
+  useEffect(() => {
+    if (ordered) return
+    const timer = window.setTimeout(() => setOrder({ handle, knownFirst: false }), ORDER_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [handle, ordered])
+
+  const draw = useCallback(
+    (path: string) => <Accounts kind={kindAt(path)} account={account} lookupError={lookupError} />,
+    [account, lookupError],
+  )
+
+  const base = pathname.slice(0, pathname.lastIndexOf('/'))
+  if (familiar && !knows) return <Navigate to={`${base}/followers`} replace />
+
+  const tabs = [
+    { to: `${base}/followers`, label: t({ id: 'account.followers', defaultMessage: 'Followers' }) },
+    { to: `${base}/following`, label: t({ id: 'account.following', defaultMessage: 'Following' }) },
+  ]
+  if (knows) {
+    const tab = {
+      to: `${base}/followers_you_know`,
+      label: t({ id: 'eunha.profile.followers_you_know', defaultMessage: 'Followers you know' }),
+    }
+    if (ordered && order.knownFirst) tabs.unshift(tab)
+    else tabs.push(tab)
+  }
+
+  return (
+    <div className="page-frame">
+      <TopBar />
+      <PageHeader title={<Handle acct={account?.acct ?? handle} />} back={`/@${handle}`} rule={false} />
+      <HeadingTabs mark={mark} label={`@${account?.acct ?? handle}`} tabs={tabs} waiting={!ordered} />
+      {/* Alone until the others have their places beside it. */}
+      <TimelinePager paths={ordered ? tabs.map((tab) => tab.to) : [pathname]} draw={draw} floor={floor}>
+        {draw(pathname)}
+      </TimelinePager>
     </div>
   )
 }
