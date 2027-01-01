@@ -88,7 +88,7 @@ export function ProtectedSettings({ token, onKnown }: {
   const onLines: ReactNode[] = [
     t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public.' }),
     t({ id: 'eunha.protected.on_likes', defaultMessage: 'What you already liked and reposted stays visible. Only new likes and reposts are kept to your followers.' }),
-    t({ id: 'eunha.protected.on_sites', defaultMessage: 'Your posts are sent to your followers outside {name} too.' }, { name: siteName() }),
+    t({ id: 'eunha.protected.on_sites', defaultMessage: 'Followers you approve can see your posts even if they are outside {name}.' }, { name: siteName() }),
   ]
   const lines = on ? offLines : onLines
 
@@ -100,7 +100,7 @@ export function ProtectedSettings({ token, onKnown }: {
           {t({ id: 'eunha.protected.title', defaultMessage: 'Protect your posts' })}
         </Label>
         <p className="text-muted-foreground text-xs">
-          {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower outside {name} has your posts sent to their site.' }, { name: siteName() })}
+          {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. Followers you approve can see your posts even if they are outside {name}.' }, { name: siteName() })}
         </p>
         {locked && !on && (
           <p className="text-sm text-pretty">
