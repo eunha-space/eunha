@@ -34,7 +34,10 @@ Rules
     an identifier: the command, the crate, the schema, API paths and domains.
  -  Migrations are applied by `eunha migrate`, never by starting the server.
  -  A deliberate difference from Mastodon gets an entry in *divergences.toml*,
-    which `cargo test` checks.
+    which `cargo test` checks, where the same API request, the same activity
+    from another server or the same imported database comes out differently.
+    The web client's look and words and how the server is run need none, and
+    what the API only has more of is a line under `additions` there.
  -  Every file under *src/* names the Mastodon files it implements in a
     `//! Mastodon:` line, or says `//! Mastodon: none`; `cargo test` checks
     the paths against the tracked release.

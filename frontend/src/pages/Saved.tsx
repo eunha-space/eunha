@@ -90,10 +90,9 @@ function SavedFeed({ likes }: { likes: boolean }) {
 
 const drawFeed = (path: string) => <SavedFeed likes={path === LIKES} />
 
-// The posts the member has bookmarked and those they have liked, a tab each
-// (`saved-page`). One page for both, so that on iPhone and iPad the row they
-// are swiped along stays the same element as the page goes from one to the
-// other (`Home`).
+// The posts the member has bookmarked and those they have liked, a tab each.
+// One page for both, so that on iPhone and iPad the row they are swiped along
+// stays the same element as the page goes from one to the other (`Home`).
 export default function Saved() {
   const token = getToken()
   const { pathname } = useLocation()

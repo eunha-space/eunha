@@ -242,22 +242,10 @@ async fn plan(to: Option<String>, sql: bool) -> Result<()> {
         );
         println!("scripts/build_mastodon_schema.sh, which records the new reference.");
 
-        let divergences = eunha::mastodon::divergence::all();
-        if !divergences.is_empty() {
-            println!(
-                "\nThen re-examine {} deliberate divergence(s) against {target}. For each:\n\
-                 has upstream adopted it, changed what it differs from, or ruled it out?",
-                divergences.len()
-            );
-            for d in &divergences {
-                println!("\n  {} ({})", d.id, d.kind.as_str());
-                println!("    mastodon: {}", d.mastodon.trim().replace('\n', " "));
-                println!("    Eunha:    {}", d.eunha.trim().replace('\n', " "));
-            }
-            println!(
-                "\nMoving each `reviewed_for` in divergences.toml is what records the answer."
-            );
-        }
+        println!(
+            "\nThen `mise run mastodon:changes` lists what else {target} changed, and the \
+             deliberate divergences to look at again."
+        );
     }
 
     if sql && !outstanding.is_empty() {
@@ -488,6 +476,31 @@ async fn changes(to: Option<String>, repo: Option<std::path::PathBuf>) -> Result
         );
         for file in &unclaimed {
             println!("    {file}");
+        }
+    }
+
+    // A rename counts under either path: entries name the old one until the
+    // files of the new release are recorded.
+    let paths: Vec<&str> = changed
+        .iter()
+        .flat_map(|&(_, path, new)| std::iter::once(path).chain(new))
+        .collect();
+    let all = eunha::mastodon::divergence::all();
+    let due: Vec<_> = all.iter().filter(|d| d.is_due(&paths)).collect();
+    println!(
+        "\n{} of {} deliberate divergence(s) differ from a file that changed. For each: \n\
+         has upstream adopted it, changed what it differs from, or ruled it out?",
+        due.len(),
+        all.len()
+    );
+    for d in due {
+        println!("\n  {} ({})", d.id, d.kind.as_str());
+        println!("    mastodon: {}", d.mastodon.trim().replace('\n', " "));
+        println!("    Eunha:    {}", d.eunha.trim().replace('\n', " "));
+        for path in &d.files {
+            if paths.iter().any(|f| counterparts::covers(path, f)) {
+                println!("    {path}");
+            }
         }
     }
     println!("\nDiff: https://github.com/mastodon/mastodon/compare/{from}...{target}");

@@ -17,10 +17,20 @@ export interface Divergence {
   why: string;
   evidence: string;
   since: string;
-  reviewedFor: string;
 }
 
-declare const data: Divergence[];
+export interface Addition {
+  id: string;
+  /** Rendered Markdown. */
+  what: string;
+}
+
+export interface Registry {
+  divergences: Divergence[];
+  additions: Addition[];
+}
+
+declare const data: Registry;
 export { data };
 
 const registry = fileURLToPath(
@@ -29,13 +39,16 @@ const registry = fileURLToPath(
 
 export default defineLoader({
   watch: [registry],
-  async load(): Promise<Divergence[]> {
+  async load(): Promise<Registry> {
     const md = await createMarkdownRenderer(process.cwd());
     const inline = (text: string) => md.renderInline(text);
-    const { divergence } = parse(readFileSync(registry, "utf8")) as {
+    const { divergence, additions } = parse(
+      readFileSync(registry, "utf8"),
+    ) as {
       divergence: Record<string, string>[];
+      additions: Record<string, string>;
     };
-    return divergence.map((entry) => ({
+    const divergences = divergence.map((entry) => ({
       id: entry.id,
       kind: entry.kind as Kind,
       summary: inline(entry.summary),
@@ -44,7 +57,13 @@ export default defineLoader({
       why: inline(entry.why),
       evidence: entry.evidence,
       since: entry.since,
-      reviewedFor: entry.reviewed_for,
     }));
+    return {
+      divergences,
+      additions: Object.entries(additions).map(([id, what]) => ({
+        id,
+        what: inline(what),
+      })),
+    };
   },
 });

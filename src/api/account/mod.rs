@@ -1325,8 +1325,7 @@ pub async fn setup_post(
         mailed = true;
     }
     // Not again for an address just mailed, as Mastodon would: a second mail
-    // carries a new code and leaves the first one's spent
-    // (`one-confirmation-mail-per-correction`).
+    // carries a new code and leaves the first one's spent.
     if !user.confirmed && !mailed {
         if let Err(error) =
             crate::accounts::send_confirmation_instructions(&state, session.user_id).await

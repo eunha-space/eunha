@@ -7,31 +7,23 @@
 
 use std::collections::HashSet;
 
-use eunha::mastodon::divergence;
+use eunha::mastodon::{counterparts, divergence};
 
-/// Every divergence has been weighed against the release eunha now tracks.
-///
-/// This is the test that makes the registry worth keeping. Adopting a new
-/// Mastodon release fails here until each entry is looked at again: upstream may
-/// have adopted the same idea, changed what is being diverged from, or ruled it
-/// out, and none of those show up on their own.
+/// Each entry names files of the release eunha tracks. Recording the next
+/// release's fails here for one that is gone, which asks where what the entry
+/// differs from went.
 #[tokio::test]
-async fn test_every_divergence_was_reviewed_for_the_tracked_release() {
-    let stale = divergence::needing_review();
-    assert!(
-        stale.is_empty(),
-        "eunha tracks Mastodon {}, but {} divergence(s) were last judged against \
-         an earlier release. Re-examine each against {} — has upstream adopted \
-         it, changed it, or ruled it out? — then move `reviewed_for` forward:\n{}",
-        eunha::version::MASTODON,
-        stale.len(),
-        eunha::version::MASTODON,
-        stale
-            .iter()
-            .map(|d| format!("  {} (reviewed for {})", d.id, d.reviewed_for))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
+async fn test_every_divergence_names_mastodon_files_that_exist() {
+    let (tag, files) = counterparts::tracked_files();
+    for d in divergence::all() {
+        for path in &d.files {
+            assert!(
+                counterparts::exists(path, &files),
+                "divergence `{}` names {path}, which Mastodon {tag} does not have",
+                d.id
+            );
+        }
+    }
 }
 
 /// Each entry names a test that would fail if the divergence stopped being
@@ -62,7 +54,12 @@ async fn test_entries_are_distinct_and_filled_in() {
          rather than deleting the file"
     );
 
-    let mut seen = HashSet::new();
+    let additions = divergence::additions();
+    for (id, what) in &additions {
+        assert!(!what.trim().is_empty(), "addition `{id}` says nothing");
+    }
+
+    let mut seen: HashSet<String> = additions.into_keys().collect();
     for d in &divergences {
         assert!(
             seen.insert(d.id.clone()),
@@ -95,49 +92,4 @@ async fn test_entries_are_distinct_and_filled_in() {
             d.id
         );
     }
-}
-
-/// A divergence cannot claim to predate the release it was reviewed for.
-#[tokio::test]
-async fn test_versions_are_coherent() {
-    for d in divergence::all() {
-        assert!(
-            release_order(&d.since) <= release_order(&d.reviewed_for),
-            "divergence `{}` was introduced against {} but reviewed for {}",
-            d.id,
-            d.since,
-            d.reviewed_for
-        );
-    }
-}
-
-/// A release's place in order, as semver has it: by its numbers, then a
-/// prerelease (`5.0.0-beta.1`, `5.0.0-rc.3`) before the release it leads to.
-fn release_order(version: &str) -> (Vec<u32>, bool, Vec<(u32, String)>) {
-    let (core, prerelease) = match version.split_once('-') {
-        Some((core, prerelease)) => (core, Some(prerelease)),
-        None => (version, None),
-    };
-    let numbers = core.split('.').filter_map(|p| p.parse().ok()).collect();
-    // A field that is a number sorts before one that is not.
-    let fields = prerelease
-        .map(|p| {
-            p.split('.')
-                .map(|field| match field.parse::<u32>() {
-                    Ok(n) => (n, String::new()),
-                    Err(_) => (u32::MAX, field.to_owned()),
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    (numbers, prerelease.is_none(), fields)
-}
-
-#[test]
-fn releases_are_ordered_as_semver_orders_them() {
-    assert!(release_order("5.0.0-beta.1") < release_order("5.0.0-rc.3"));
-    assert!(release_order("5.0.0-rc.2") < release_order("5.0.0-rc.3"));
-    assert!(release_order("5.0.0-rc.3") < release_order("5.0.0"));
-    assert!(release_order("4.7.6") < release_order("5.0.0-beta.1"));
-    assert!(release_order("4.7.10") > release_order("4.7.9"));
 }

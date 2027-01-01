@@ -420,7 +420,7 @@ function CompactBody({
       )}
       {!beside && media}
       {status.card ? (
-        // Drawn wherever the full quote draws it (`quoted-post-link-card`).
+        // Drawn wherever the full quote draws it.
         // The composer names it: a link to its author would lose the draft.
         linked && status.mediaAttachments.length === 0 && !status.quote ? (
           <PreviewCard

@@ -225,7 +225,7 @@ test('a moderator opens the report queue from the sections and works a report', 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Moderate @spammer')).toBeVisible()
   await dialog.getByRole('button', { name: 'Limit', exact: true }).click()
-  // No email unless the moderator asks for one (`moderation-email-opt-in`).
+  // No email unless the moderator asks for one.
   await expect.poll(() => action).toMatchObject({
     type: 'silence',
     report_id: '7',

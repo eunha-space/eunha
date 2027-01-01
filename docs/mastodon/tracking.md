@@ -104,10 +104,10 @@ Adopting a release
 ------------------
 
 1.  `mise run mastodon:plan --to vX.Y.Z` lists the Rails migrations upstream
-    added since the tracked release, and the deliberate divergences that now
-    need re-examining against it. `mise run mastodon:changes --to vX.Y.Z`
+    added since the tracked release. `mise run mastodon:changes --to vX.Y.Z`
     lists the Eunha modules whose counterparts changed, which is the
-    behavioural side of the same question.
+    behavioural side of the same question, and the deliberate divergences that
+    differ from a file that changed.
 
 2.  Write one Eunha migration reproducing them, ending with an
     `INSERT INTO public.schema_migrations` of the versions it covers — a
@@ -118,10 +118,12 @@ Adopting a release
 3.  Update `mastodon.toml` and `Cargo.toml`, replace `mastodon/schema.rb` with
     that release's, and run `mise run schema:build-reference`. The reference's
     diff is the schema delta you are adopting. Run `mise run mastodon:files`
-    too, and correct any header that names a path the release no longer has.
+    too, and correct any header or divergence that names a path the release no
+    longer has.
 
-4.  Re-examine each divergence and move its `reviewed_for` forward in
-    `divergences.toml`; the suite fails until every entry has been looked at.
+4.  Re-examine the divergences `mastodon:changes` listed, and correct
+    `divergences.toml` where upstream has moved. The suite fails for an entry
+    naming a file the release no longer has.
 
 5.  `mise run schema:check` against a database that has run the new migration.
 

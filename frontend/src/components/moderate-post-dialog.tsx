@@ -36,7 +36,7 @@ export function ModeratePostDialog({
   onDone: () => void
 }) {
   const [busy, setBusy] = useState(false)
-  // Unchecked unless the moderator asks (`moderation-email-opt-in`).
+  // Unchecked unless the moderator asks.
   const [notify, setNotify] = useState(false)
   const { acct } = status.account
   // Only a member of this server can be written to.

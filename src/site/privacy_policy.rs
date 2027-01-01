@@ -1,6 +1,6 @@
 //! Mastodon's `PrivacyPolicy`: the `site_terms` setting an administrator
 //! writes, or a default when that is blank: the policy Mastodon ships, with
-//! what Eunha does otherwise corrected (`default-privacy-policy`). The instance
+//! what Eunha does otherwise corrected. The instance
 //! configuration's `privacy_policy`, where eunha kept the policy before it
 //! read the setting, is read only by `eunha settings import-config`.
 //!

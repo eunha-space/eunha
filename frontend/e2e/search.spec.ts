@@ -308,7 +308,7 @@ test('people on this server are listed before people elsewhere', async ({ page }
   await expect(people.getByRole('link', { name: /@bobo/ })).toBeVisible()
   const handles = (await people.locator('a[href^="/@"] .text-muted-foreground').allTextContents())
     .filter((text) => text.startsWith('@'))
-  // Only a remote handle has a server in it (`remote-handles`).
+  // Only a remote handle has a server in it.
   expect(handles).toEqual(['@bob', '@bobo', '@bobby@remote.example', '@bobcat@far.example'])
 })
 

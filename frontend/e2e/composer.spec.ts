@@ -564,7 +564,7 @@ test('the character counter uses graphemes, the URL budget and the content warni
   await expect(page.getByLabel('Post character count')).toHaveText('27/500')
 })
 
-// Who can quote is not a choice here (`quote-policy-not-offered`): anyone may
+// Who can quote is not a choice here: anyone may
 // quote a public post, whatever another app made the account's default, and
 // nobody one for followers.
 // Said outright, since another app may have set the account's default.

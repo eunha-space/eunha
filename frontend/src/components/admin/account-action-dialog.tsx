@@ -137,7 +137,7 @@ export function AccountActionDialog({
   const [type, setType] = useState<ActionType>(firstEnabled)
   const [text, setText] = useState('')
   // Unchecked unless the moderator asks: Mastodon checks it
-  // (`Admin::BaseAction`), eunha does not (`moderation-email-opt-in`).
+  // (`Admin::BaseAction`), eunha does not.
   const [notify, setNotify] = useState(false)
   const [includeStatuses, setIncludeStatuses] = useState(true)
   const [includeRules, setIncludeRules] = useState(true)

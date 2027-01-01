@@ -29,7 +29,7 @@ async function load(token: string): Promise<FeedShortcuts> {
 
 /**
  * The lists and followed hashtags of the signed-in member, so the navigation
- * can link each one (`empty-feeds-hidden`). Empty until the answer arrives,
+ * can link each one. Empty until the answer arrives,
  * and when asking fails.
  */
 export function useFeedShortcuts(token: string | null): FeedShortcuts {

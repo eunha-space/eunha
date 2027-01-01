@@ -3,7 +3,7 @@
 //! eunha keeps no copies of other servers' media
 //! (`remote-account-images-not-downloaded`), so `remove` only ever finds the
 //! copies a Mastodon sharing the database made, and `refresh`, which
-//! downloads them again, is not offered (`maintenance-commands-in-eunha-terms`).
+//! downloads them again, is not offered.
 //!
 //! Mastodon: lib/mastodon/cli/media.rb
 

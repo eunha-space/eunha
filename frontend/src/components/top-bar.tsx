@@ -129,14 +129,14 @@ const messages = defineMessages({
   explore: { id: 'tabs_bar.explore', defaultMessage: 'Explore' },
   // Not Mastodon's Federated, which means nothing to someone who has not read
   // about the fediverse; the local feed goes by the site's own name
-  // (`siteName`, `plain-live-feed-names`).
+  // (`siteName`).
   federated: { id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' },
   feeds: { id: 'eunha.navigation.feeds', defaultMessage: 'Feeds' },
   lists: { id: 'column.lists', defaultMessage: 'Lists' },
   followedTags: { id: 'search_results.hashtags', defaultMessage: 'Hashtags' },
   saved: { id: 'eunha.saved.title', defaultMessage: 'Saved' },
   bookmarks: { id: 'column.bookmarks', defaultMessage: 'Bookmarks' },
-  // X's word for Mastodon's Favourites (`words-from-x`).
+  // X's word for Mastodon's Favourites.
   likes: { id: 'eunha.likes.title', defaultMessage: 'Likes' },
   scheduled: { id: 'eunha.scheduled.title', defaultMessage: 'Scheduled posts' },
   invitePeople: { id: 'mastodon.invites.title', defaultMessage: 'Invite people' },
@@ -285,7 +285,7 @@ function canViewFeed(
  * `remote_live_feed_access`, and never while the instance is in limited
  * federation mode, which keeps a closed community to itself; there the feed
  * holds little but the allow list's servers, and its row reads as an open
- * door (`federated-row-hidden-in-limited-federation`).
+ * door.
  */
 function canViewFederated(signedIn: boolean, account: MeAccount | null): boolean {
   const { remote } = liveFeedAccess()
@@ -358,7 +358,7 @@ export function useNav(
     : { to: '/search', icon: Search, label: t(messages.search) }
   if (!token) {
     // Search is a member's: signed out, an empty Explore leaves its row out
-    // rather than offering Search instead (`no-search-for-visitors`).
+    // rather than offering Search instead.
     return {
       rows: [
         // Signed out, "/" *is* the local timeline, so that row owns both paths.
@@ -1142,7 +1142,7 @@ function Preferences({ className }: { className?: string }) {
 const isFeed = (item: NavItem) => item.to === '/local' || item.to === '/public'
 
 // A member's feeds, as both the rail and the phone menu list them at every
-// size: each list and each followed hashtag by name (`empty-feeds-hidden`).
+// size: each list and each followed hashtag by name.
 // The live feeds are tabs over the timeline instead.
 function feedItems(shortcuts: FeedShortcuts): NavItem[] {
   return [
@@ -1274,7 +1274,7 @@ function FeedsHeading({ className }: { className?: string }) {
 // Signed in, it lists Profile, Home, Search, Messages and Saved, then
 // Scheduled posts while any wait, in one run. Explore and Notifications are
 // left to the tab bar. Then Feeds, which name every list and every followed
-// hashtag, and are left out while there are none (`empty-feeds-hidden`).
+// hashtag, and are left out while there are none.
 // Settings, installing and the server's pages (About, invites,
 // administration) open with the accounts under the header, as they are in
 // the rail's account menu. A visitor has no tab bar, so theirs lists every

@@ -125,7 +125,7 @@ export function statusToTextMentions(
 
 // From the widest audience to the narrowest. What a post reaches is never
 // chosen in the composer: it is the account's default, which protecting posts
-// makes followers-only (`audience-follows-the-account`), or whatever is
+// makes followers-only, or whatever is
 // narrower of what the post belongs to.
 const PRIVACY_ORDER: mastodon.v1.StatusVisibility[] = [
   'public',
@@ -290,8 +290,7 @@ export function Compose({
   const linkCard = useLinkCard(token, text, attachments.length === 0 && !uploading && !quoteOf)
   const warned = warningOpen && !!warning.trim()
 
-  // The account's default: the composer has no choice of language
-  // (`no-posting-defaults-page`).
+  // The account's default: the composer has no choice of language.
   const [language, setLanguage] = useState('')
   const [ownPostsAtHome, setOwnPostsAtHome] = useState(true)
   const [poll, setPoll] = useState<PollDraft | undefined>(restored?.poll)
@@ -608,8 +607,7 @@ export function Compose({
         inReplyToId: replyTo?.id ?? chat?.lastStatus?.id,
         quotedStatusId: quoteOf?.id,
         // Said outright, since another app may have set the account's default
-        // to something else, which nothing here would show
-        // (`quote-policy-not-offered`).
+        // to something else, which nothing here would show.
         quoteApprovalPolicy:
           visibility === 'private' || visibility === 'direct' ? 'nobody' as const : 'public' as const,
         mediaIds: attachments.map((a) => a.id),

@@ -73,7 +73,7 @@ test('local and federated columns are headed by their feed', async ({ page }) =>
 })
 
 // Elsewhere is the federated feed without this server's own posts, which
-// the site's own feed already shows (`other-servers-feed`).
+// the site's own feed already shows.
 test('the Elsewhere feed asks only for remote posts', async ({ page }) => {
   await signedIn(page)
   const asked: URL[] = []

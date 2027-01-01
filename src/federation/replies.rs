@@ -539,7 +539,7 @@ async fn walk_replies(
         return Ok(());
     };
 
-    // eunha's (`fasp-post-responses`): what the providers have heard of, whether
+    // eunha's: what the providers have heard of, whether
     // or not the post's own server answers.
     crate::fasp::workers::post_responses_later(state, root_status_id, batch_id).await;
 

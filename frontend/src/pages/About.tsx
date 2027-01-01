@@ -18,8 +18,7 @@ import { useInvitesAdmit } from '../hooks/use-open-registrations.ts'
 // The server's banner (its thumbnail), as Mastodon's About page leads with
 // it, but only one its administrators uploaded. With none, the API names
 // eunha's own link-preview art, which says nothing about the server; that
-// answer has no `versions`, which an uploaded thumbnail always has
-// (`about-banner-only-uploaded`).
+// answer has no `versions`, which an uploaded thumbnail always has.
 export function ServerBanner({ instance, className }: { instance: mastodon.v2.Instance; className?: string }) {
   const thumbnail = instance.thumbnail as
     | { url?: string; description?: string | null; versions?: object }

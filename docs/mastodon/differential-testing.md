@@ -78,7 +78,8 @@ side is still reported. There is one: a profile's ten fields to Mastodon's four
 
 A field Eunha sends and Mastodon does not is reported too, unless it is listed
 in `DELIBERATE_FIELDS` with its divergence. Those are the name, picture and
-emojis of who a post mentions (`mentions-carry-profiles`).
+emojis of who a post mentions (`mentions-carry-profiles`), and whether an
+account has pictures of its own (`accounts-say-whether-they-have-pictures`).
 
 Everything else stays shape-only on purpose. `followers_count`, ids and
 timestamps depend on each instance's data, and comparing them would bury real

@@ -78,7 +78,6 @@ test('a narrower window keeps the rail and asks for no sidebar', async ({ page }
   expect(limits.filter((limit) => limit !== '40')).toEqual([])
 })
 
-// (`remote-handles` in divergences.toml).
 test('who to follow shows which server someone is on', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await signedIn(page)

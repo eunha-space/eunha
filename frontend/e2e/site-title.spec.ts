@@ -27,7 +27,7 @@ test('the rail names the server, not the profile, before the instance loads', as
   await expect(rail.getByText('Example', { exact: true })).toBeVisible()
 })
 
-// A member joined a site with a name, not "this server" (`sites-not-servers`).
+// A member joined a site with a name, not "this server".
 test.describe('in Korean', () => {
   test.use({ locale: 'ko-KR' })
 

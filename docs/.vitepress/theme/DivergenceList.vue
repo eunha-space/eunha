@@ -85,7 +85,7 @@ const matching = computed(() => {
         </dd>
       </dl>
       <footer>
-        Since Mastodon {{ d.since }}, last reviewed for {{ d.reviewedFor }}
+        Since Mastodon {{ d.since }}
       </footer>
     </article>
   </div>

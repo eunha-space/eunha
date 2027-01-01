@@ -584,5 +584,4 @@ allows growth again, even while its old TOML file remains on disk. A standalone
 operator may omit the expiry for a deliberately persistent manual restriction;
 a hosting control plane should always lease a restriction from a fresh reading.
 The control plane owns allowances, warnings, grace periods and billing policy;
-Eunha only applies the decision. See `leased-hosting-growth-limits` in the
-divergence registry.
+Eunha only applies the decision.

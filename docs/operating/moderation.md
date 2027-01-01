@@ -103,7 +103,7 @@ and, as Mastodon's admin form has them but not its API, `include_statuses` and
 
 The web client's form leaves **Notify the user by email** unchecked, so it
 sends `send_email_notification: false` unless the moderator ticks it; the API
-still mails by default (`moderation-email-opt-in` in the divergences).
+still mails by default.
 
 The email gives the strike's text, and, when the strike came from a report
 that is not `other`, its category as the reason, with the rules it cites if
@@ -469,7 +469,7 @@ hashtag that may not be used here cannot be promoted, and keeping one from
 trending, here or in the administration, ends its promotion. Promoted hashtags
 are kept in `eunha.promoted_tags`; `/api/eunha/v1/admin/promoted_tags/:name`
 says whether one is promoted, and `PUT` and `DELETE` there change it. Mastodon
-can only allow a hashtag to trend (`promoted-hashtags`).
+can only allow a hashtag to trend.
 
 Trends are scored as Mastodon scores them. Each use is counted as it
 happens: the distinct people using a hashtag or link each day go into

@@ -22,12 +22,11 @@ import { scrollToPost } from '@/lib/scroll-to-post.ts'
 import { shortcutKey } from '@/lib/shortcut-key.ts'
 import { t } from '@/i18n.tsx'
 
-// The web client's keyboard shortcuts, X's (the `web-keyboard-shortcuts`
-// divergence): single keys pressed outside any text field, with G starting
-// a two-key jump to another page. Nothing here runs while a dialog, menu or
-// the composer is open, or with Command, Control or Alt held, so the
-// browser's own shortcuts and those of whatever is open keep their keys.
-// Keys are read by `shortcutKey`, so they work under a Hangul or other
+// The web client's keyboard shortcuts, X's: single keys pressed outside any
+// text field, with G starting a two-key jump to another page. Nothing here runs
+// while a dialog, menu or the composer is open, or with Command, Control or Alt
+// held, so the browser's own shortcuts and those of whatever is open keep their
+// keys. Keys are read by `shortcutKey`, so they work under a Hangul or other
 // non-Latin input source too.
 
 // The composer sends on Command-Enter on Apple's systems, Control-Enter

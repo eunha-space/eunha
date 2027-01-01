@@ -9,7 +9,8 @@
 //! includes conditionally. These tests fetch real responses from a running
 //! eunha and compare the two.
 //!
-//! A missing field is a finding. An extra field is a finding. A conditional
+//! A missing field is a finding. An extra field is a finding, unless
+//! `divergences.toml` names it under `fields`. A conditional
 //! field being absent is not — Mastodon omits those too, depending on who is
 //! asking.
 
@@ -70,7 +71,12 @@ fn compare(entity: &str, actual: &Value, findings: &mut Vec<String>) {
     for field in definition.always.difference(&present) {
         findings.push(format!("{entity}: missing `{field}`"));
     }
+    let added = eunha::mastodon::divergence::fields();
+    let added = added.get(entity);
     for field in &present {
+        if added.is_some_and(|fields| fields.contains(field)) {
+            continue;
+        }
         if !definition.always.contains(field) && !definition.conditional.contains(field) {
             findings.push(format!("{entity}: unexpected `{field}`"));
         }

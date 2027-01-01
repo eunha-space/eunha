@@ -42,8 +42,7 @@ their own sign-up, so nobody hears of it. An account not yet approved is mailed
 to those staff as a pending account instead. Mastodon approves after
 confirming, so with `--approve` on an instance that reviews sign-ups it mails
 that review request too, to the new owner among others; Eunha approves first,
-and does not (`accounts-create-approves-before-confirming` in
-*divergences.toml*).
+and does not.
 
 Without `--confirmed`, the account waits as a Mastodon sign-up does: a `users`
 row with no `confirmed_at`, whose owner is mailed the link that confirms it.

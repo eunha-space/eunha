@@ -102,8 +102,7 @@ pub struct TagReview {
 /// `Trends.tags.query`: the tags in `tag_trends`, `allowed` ones only unless
 /// `staff`, who see those still awaiting review too; those local members used in
 /// the last two days first (`local-trends-first`), then those in `languages`,
-/// then by score. Those a moderator promoted come before all of them
-/// (divergences.toml, `promoted-hashtags`).
+/// then by score. Those a moderator promoted come before all of them.
 pub(crate) async fn tags_query(
     state: &AppState,
     domain: &str,

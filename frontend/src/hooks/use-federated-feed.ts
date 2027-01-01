@@ -44,7 +44,7 @@ export function useFederatedFeed(): 'away' | 'wait' | 'open' {
   if (!getToken() && access !== undefined && access !== 'public') return 'away'
   // In limited federation mode nobody is offered the federated feed, so a
   // link to it, an old bookmark say, goes home rather than to a feed the
-  // navigation no longer has (`federated-row-hidden-in-limited-federation`).
+  // navigation no longer has.
   if (limited) return 'away'
   return access === undefined ? 'wait' : 'open'
 }

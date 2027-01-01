@@ -253,9 +253,9 @@ down for the better part of one. Tapping the tab again on the way does not
 interrupt it.
 
 A page flicked goes on moving by itself, also while an app's own button for the
-page is tapped, as that is not a press on the page. The glide sets off from where
-the page has got to, not from where it was at the tap, which it would first be
-seen to go back to.
+page is tapped, as that is not a press on the page. The glide sets off from
+where the page has got to, not from where it was at the tap, which it would
+first be seen to go back to.
 
 What the reader posts themselves does not wait for the stream, which has it only
 once the post has gone to every follower: it is drawn on the home timeline, and

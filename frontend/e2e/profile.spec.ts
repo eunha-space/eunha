@@ -725,8 +725,7 @@ test('a private note is added from the menu and shown on the profile', async ({
 
 // Writing to someone is as easy to find on their profile as following them:
 // Mention and Message sit beside Follow. Mention opens the composer addressed
-// to them, Message the conversation with them (the
-// `profile-mention-message-buttons` divergence).
+// to them, Message the conversation with them.
 test('a profile is mentioned or messaged from beside Follow', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))

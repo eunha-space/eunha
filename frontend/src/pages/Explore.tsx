@@ -148,7 +148,7 @@ function LinkRow({ card }: { card: mastodon.v1.TrendLink }) {
 // hashtags, unlike in the tabs: on a small server one hashtag may trend for
 // days, while a growing one has posts enough to open there by itself. With
 // enough nowhere it is the first with anything, and with nothing at all it is
-// Posts, as in Mastodon (`explore-opens-on-a-tab-with-content`). Each is asked
+// Posts, as in Mastodon. Each is asked
 // for only as many as are enough, at once; one that fails counts as empty.
 const ENOUGH_POSTS = 5
 const ENOUGH = 3
@@ -274,9 +274,9 @@ const landing = kept<string>(5)
 
 // The tabs, and the page of each. People is a member's suggestions, as in
 // Mastodon, and beside them the local directory, on one tab. Mastodon has no
-// People tab for a visitor; eunha's is the directory alone
-// (`people-for-visitors`), at either address. Both need someone in the
-// directory. Without it, a visitor's address shows posts.
+// People tab for a visitor; eunha's is the directory alone, at either address.
+// Both need someone in the directory. Without it, a visitor's address shows
+// posts.
 const POSTS = '/explore/posts'
 const TAGS = '/explore/tags'
 const SUGGESTIONS = '/explore/suggestions'
@@ -475,7 +475,7 @@ export default function Explore() {
       <TopBar />
       <PageHeader title={title} rule={false} />
       {/* Wherever the right sidebar, which has a box of its own, is not shown
-          (styles.css). Search is a member's (`no-search-for-visitors`). */}
+          (styles.css). Search is a member's. */}
       {token && <SearchField className="explore-search mb-2" />}
       <HeadingTabs mark={mark} label={title} tabs={tabs} at={at} />
       <TimelinePager paths={tabs.map((tab) => tab.to)} at={at} draw={drawPane} floor={floor}>

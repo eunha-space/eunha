@@ -9,7 +9,7 @@ An instance's staff can place two kinds of ad in the web client:
 
 They are written and turned on in **Administration** › **Ads**, which takes
 `manage_settings`, as the server's other settings do. Mastodon has no ads, so
-this is Eunha's own (`web-client-ads` in the divergences).
+this is Eunha's own.
 
 Both kinds are off until an administrator turns them on, each by its own
 switch.

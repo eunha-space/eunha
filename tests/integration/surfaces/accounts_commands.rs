@@ -690,8 +690,7 @@ async fn test_modify_changes_what_it_is_asked_to() {
 }
 
 /// `--email` with `--confirm` takes the address at once and mails no link,
-/// where `tootctl` mails one `--confirm` has already spent
-/// (`accounts-modify-confirm-sends-no-link` in divergences.toml).
+/// where `tootctl` mails one `--confirm` has already spent.
 #[tokio::test]
 async fn test_modify_confirmed_email_mails_no_link() {
     let ctx = TestContext::new("accounts-modify-email-confirm").await;

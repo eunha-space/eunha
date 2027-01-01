@@ -29,7 +29,7 @@ const DISPLAY_MEDIA: [Preferences['display_media'], MessageDescriptor][] = [
  * From Mastodon's appearance page, how media and GIFs are shown
  * (`web.display_media`, `web.auto_play`), which apps read from
  * `GET /api/v1/preferences`. The rest of its choices, and eunha's own, are
- * the API's alone (`few-timeline-preferences` in divergences.toml).
+ * the API's alone.
  */
 export function TimelinePreferences({ token }: { token: string }) {
   const { value: prefs, setValue: setPrefs, waiting, missing } = useSectionData('preferences', async () => {

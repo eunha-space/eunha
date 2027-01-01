@@ -12,7 +12,8 @@ decides what is actually emitted, and `app/javascript/mastodon/api_types` states
 plainly which fields are optional, where the serializers hide that behind `if:`
 conditions. 4.7.1's instance serializer emits `icon` and `wrapstodon` that the
 TypeScript does not mention, so the serializers are the authority on what
-exists.
+exists. A field Eunha adds to one of these entities is named under `fields` in
+*divergences.toml*, which the tests read.
 
 ~~~~
 mise run entities:build        # re-record from a Mastodon checkout

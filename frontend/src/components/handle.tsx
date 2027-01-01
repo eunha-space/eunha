@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils.ts'
 /**
  * A handle as it is drawn: `@alice` for someone on this server and
  * `@carol@remote.example`, the server in full, for anyone else
- * (`remote-handles`, and see `lib/handle.ts`). It is never cut short: one too
+ * (see `lib/handle.ts`). It is never cut short: one too
  * long for its line goes on to the next, first before the server's `@` and,
  * failing that, anywhere. So it says it wraps itself, and does in a heading or
  * a row that keeps the rest of its text to one line.

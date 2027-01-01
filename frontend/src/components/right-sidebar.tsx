@@ -247,7 +247,7 @@ export function RightSidebar({ token }: { token: string | null }) {
       aria-label={t({ id: 'eunha.right_sidebar.label', defaultMessage: 'Sidebar' })}
       className="right-sidebar flex-col gap-4"
     >
-      {/* Search is a member's, as in the rail (`no-search-for-visitors`). */}
+      {/* Search is a member's, as in the rail. */}
       {token && <SearchField />}
 
       {waiting && (

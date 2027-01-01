@@ -76,8 +76,7 @@ none.
 
 The route needs a token with `write:statuses`. Each draft with a link counts
 towards the `link_cards` family, 300 an hour (see
-[Rate limits](./rate-limits#families)). Mastodon's composer shows no card;
-the entry is `composer-link-card` in *divergences.toml*.
+[Rate limits](./rate-limits#families)). Mastodon's composer shows no card.
 
 
 Images
@@ -124,4 +123,4 @@ Differences from Mastodon
  -  Opening a remote post fetches the card it lacks (`link-card-on-open` in
     *divergences.toml*).
  -  A quoted post's card is drawn in timelines too, where Mastodon's web client
-    shows only its address (`quoted-post-link-card` in *divergences.toml*).
+    shows only its address.

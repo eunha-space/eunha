@@ -846,7 +846,7 @@ settings offer none of these but “Protect your posts” (see
 `users.settings`; Eunha used to write `web.default_sensitive`, and before
 that `sensitive`, `privacy`, `language` and `quote_policy` for the other
 posting defaults, which it still reads when Mastodon's key is missing.
-There is no page of posting defaults (`no-posting-defaults-page`), and
+There is no page of posting defaults, and
 Mastodon's address for it leads to the privacy page, where protecting posts is
 what decides the default audience (`source[privacy]`), and so
 [who sees a post](#who-sees-a-post). The web client has no setting for the
@@ -890,7 +890,7 @@ be unfollowed from the list. The list follows the pagination links from
 Who sees a post
 ---------------
 
-The web composer has no choice of audience (`audience-follows-the-account`).
+The web composer has no choice of audience.
 A post goes to everyone, or to followers alone if the account
 [protects its posts](#protected-accounts), and a reply does too, whoever it
 answers:
@@ -926,10 +926,10 @@ Protected accounts
 “Protect your posts”, at the top of the privacy settings, is X's protected
 account (`protected-accounts`): the member approves each follower, only
 followers see what they post from then on, and strangers are not led to the
-profile. It is the only choice on the web client's privacy page
-(`protection-is-the-only-privacy-setting`): an account is open or it is
-protected. It is `source[protected]` in `update_credentials`, kept as
-`protected` in `users.settings`, and shown in `source` only while it is on.
+profile. It is the only choice on the web client's privacy page: an account is
+open or it is protected. It is `source[protected]` in `update_credentials`,
+kept as `protected` in `users.settings`, and shown in `source` only while it is
+on.
 
  -  Turning it on sets `locked` and makes followers-only the default audience.
     While it is on neither can be undone, and a public or quiet public post or
@@ -999,7 +999,7 @@ an iPhone or iPad it goes on top of the size chosen in the phone's own settings,
 which the page follows from 85% to 135%, also as it is changed with the page
 open, as Android's browsers and web views already have a page do. Corner
 roundness changes every rounded corner but leaves avatars and pills round. Both
-are Eunha's own (`web-text-size-and-corners`).
+are Eunha's own.
 
 The same section saves the colour palette, reduced motion and contrast to the
 account (`theme_color`, `reduce_motion` and `contrast` above), so they follow
@@ -1014,10 +1014,9 @@ How posts are shown
 The appearance page's *How posts are shown* offers two choices: whether media
 is hidden, and whether GIFs play by themselves. `aggregate_reblogs`,
 `show_stats_in_feed`, `show_remote_reactions`, `display_own_posts`,
-`display_own_boosts` and `expand_content_warnings` have no switch there
-(`few-timeline-preferences`): they keep their defaults unless set through
-`PATCH /api/eunha/v1/preferences` or before, on Mastodon, and are still
-followed.
+`display_own_boosts` and `expand_content_warnings` have no switch there: they
+keep their defaults unless set through `PATCH /api/eunha/v1/preferences` or
+before, on Mastodon, and are still followed.
 
 The web client loads the signed-in account's `display_media`,
 `expand_content_warnings`, `auto_play` and `show_stats_in_feed` when it
@@ -1034,9 +1033,9 @@ follows them, as Mastodon's web client does:
     already marks every post of an account forced sensitive). A custom filter
     that blurs media hides it whatever the setting. The cover says why
     (“Sensitive content”, “Media hidden”, or the filter's name), and Hide puts
-    it back. Media with no reason to be covered has no Hide button
-    (`hide-button-only-on-covered-media`). Hidden media is drawn from its
-    blurhash alone: none of it is loaded until it is shown.
+    it back. Media with no reason to be covered has no Hide button. Hidden
+    media is drawn from its blurhash alone: none of it is loaded until it is
+    shown.
  -  A post with a content warning starts folded, or open with
     `expand_content_warnings`. The same goes for a quoted post.
  -  With `show_stats_in_feed` off, a post on a timeline, a profile, the
@@ -1064,10 +1063,10 @@ follows them, as Mastodon's web client does:
     when the post is sensitive or with `hide_all`; `show_all` does not
     uncover a sensitive post's card, since Mastodon's card does not read it.
     A hidden image is drawn from its blurhash and not loaded until it is
-    shown, as for media, where Mastodon's card loads it behind the cover
-    (`web-hidden-card-image-not-loaded`). A video card loads its player only
-    when Play is clicked, in an `iframe` given the sandbox Mastodon's oEmbed
-    sanitizer gives it; only the player's address is taken from the card's HTML.
+    shown, as for media, where Mastodon's card loads it behind the cover. A
+    video card loads its player only when Play is clicked, in an `iframe` given
+    the sandbox Mastodon's oEmbed sanitizer gives it; only the player's address
+    is taken from the card's HTML.
  -  A quoted post is drawn in full only on a thread's focused post, as
     Mastodon's legacy `QuotedStatus` draws it: its content warning, content
     and poll, then its media under the same rules as a post's own, or, with

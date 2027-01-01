@@ -54,8 +54,7 @@ or a link on another server.
 it. As results come in, the first row stays selected, so **Enter** searches
 for the words, until the arrows pick another. A phone, with no key to press,
 has the drawer's Search row instead. Signed out, it only goes to pages, as
-search is a member's (`no-search-for-visitors`). The palette is the
-`web-command-palette` addition in *divergences.toml*.
+search is a member's. Mastodon has no palette.
 
 
 Moving through posts
@@ -130,5 +129,4 @@ keys mean something else there: **F** favourites, **B** boosts, **Q** quotes,
 **M** mentions the author, **O** opens a post, **E** opens its media, **X**
 shows a content warning's text, **T** translates, and **G** with a letter goes
 to Mastodon's own pages. Most people who come to the fediverse already have X's
-keys in their fingers, so Eunha uses those. The decision is recorded as
-`web-keyboard-shortcuts` in *divergences.toml*.
+keys in their fingers, so Eunha uses those.

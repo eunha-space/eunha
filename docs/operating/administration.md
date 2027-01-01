@@ -99,7 +99,7 @@ reason in the log; export them as JPEG or PNG first.
 
 Eunha adds a fifth, `background`, kept as it was given: its web client draws
 it behind every page, as large as the window, as Misskey draws an instance's
-background (`site-background`). The reading column, the advanced layout's
+background. The reading column, the advanced layout's
 columns, the rail and the right sidebar stand on grounds of their own, so they
 stay legible over any picture. The rail is two cards, its links and the
 account at its foot, each as tall as what it holds, so the picture shows
@@ -324,7 +324,7 @@ on the requests' page opens too.
 
 **Saved** has two tabs, **Bookmarks** (`/bookmarks`), which it opens on, and
 **Likes** (`/favourites`), the posts the member has bookmarked and those they
-have liked, the latest first (`saved-page`). They go from one to the other as
+have liked, the latest first. They go from one to the other as
 the timelines do, by a tap or, on a phone, a finger moved across the list, each
 where it was left.
 
@@ -361,7 +361,7 @@ the manifest at `/manifest.json`, whose name and icons are the server's.
 
 The web client shows a local account's handle as `@alice` and a remote one's in
 full, `@alice@community.example`, going on to another line rather than cutting
-it short, in the text of a post too (`remote-handles`). On a profile, the
+it short, in the text of a post too. On a profile, the
 server's half of the handle, or all of a local one, opens an explanation of it:
 what a handle is, as Mastodon's says, or for a local one that the name alone is
 enough here and what the whole handle is elsewhere. The button beside it copies
@@ -369,7 +369,7 @@ the handle with its domain, a local account's too. As in Mastodon's, the posts,
 media, followers and follows of an account on another server end by saying that
 some may be missing, with a link to its own server. The web client, mail and
 push use X's words, Repost, Like and Post, where Mastodon says Boost, Favourite
-and Publish, and 재게시 in Korean rather than 부스트 (`words-from-x`). A post's
+and Publish, and 재게시 in Korean rather than 부스트. A post's
 menu mutes its conversation, on your own posts and those that mention you, so
 that it notifies you no more. It shows Mastodon's grouped notifications the same
 way the server would group them: favourites and boosts of one post, follows, and
@@ -522,8 +522,7 @@ Misskey and its forks colour the instance ticker of a post from this server
 with it (`theme-color-palettes`, `nodeinfo-theme-color`).
 
 Eunha's Appearance page also has settings of its own, for an instance that
-wants to look like itself rather than like every other Eunha
-(`site-look-settings`):
+wants to look like itself rather than like every other Eunha:
 
  -  `theme_color = custom` with `accent_color`, a `#rrggbb` colour, draws the
     site in that accent rather than one of Eunha's palettes. The light theme

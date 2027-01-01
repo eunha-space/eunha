@@ -45,7 +45,7 @@ export function LimitAccountDialog({
   const run = async () => {
     setBusy(true)
     try {
-      // The email is sent unless told not to (`moderation-email-opt-in`).
+      // The email is sent unless told not to.
       await accountAction(token, id, { type: 'silence', send_email_notification: false })
     } catch (e) {
       toast.error(errorMessage(e))

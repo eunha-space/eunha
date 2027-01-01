@@ -165,7 +165,7 @@ async fn test_trends_links_keep_only_a_given_limit() {
 }
 
 /// The web client's rail offers Explore only while something is allowed to
-/// trend (the `explore-only-with-trends` divergence): an instance with no
+/// trend: an instance with no
 /// trends has none, and one whose crowd made a hashtag trend has it.
 #[tokio::test]
 async fn test_explore_is_offered_only_once_something_trends() {

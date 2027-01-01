@@ -27,7 +27,7 @@ import { Handle, NameAndHandle } from '@/components/handle.tsx'
 // posts as they type. Arrows move, Enter opens, Escape closes. The search is
 // the search page's first three parts, on this server only; the first row
 // hands the words to the search page, which also looks up handles and links
-// on other servers. Search is a member's (`no-search-for-visitors`), so a
+// on other servers. Search is a member's, so a
 // visitor's palette only goes to pages.
 
 // How many of each kind of result the palette lists.

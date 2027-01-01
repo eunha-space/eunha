@@ -276,8 +276,7 @@ function ModerateButton({ account }: { account: mastodon.v1.Account }) {
 }
 
 // Mention and Message sit beside Follow rather than in the menu, so that
-// writing to someone is as easy to find as following them (the
-// `profile-mention-message-buttons` divergence).
+// writing to someone is as easy to find as following them.
 function ProfileIconAction({
   label,
   onClick,
@@ -1186,7 +1185,7 @@ function ProfilePage() {
         // In an app it is no tab, but a page of the drawer's.
         keepsBar={!!token && !hostDrawsNavigation() && getMeAccount()?.acct === handle}
       >
-        {/* Search is a member's (`no-search-for-visitors`). */}
+        {/* Search is a member's. */}
         {token && account && !account.suspended && (
           <Tooltip>
             <TooltipTrigger

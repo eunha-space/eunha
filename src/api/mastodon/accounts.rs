@@ -1080,7 +1080,7 @@ pub async fn get_directory(
 /// Whether the web client's directory has anyone in it: the directory is on
 /// and some local account [`get_directory`] would list has posted. The web
 /// client leaves out those who never have, and offers Explore's People tab
-/// its Directory only then (the `people-for-visitors` divergence).
+/// its Directory only then.
 pub async fn local_directory_has_people(state: &AppState) -> bool {
     if !crate::settings::boolean(state, "profile_directory").await {
         return false;

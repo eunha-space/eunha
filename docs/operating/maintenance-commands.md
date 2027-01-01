@@ -34,8 +34,7 @@ Accounts
     is the one those servers hold; with `--all`, a thousand accounts every
     five minutes. The account's other keys stay, and the instance actor is
     left alone, since a running server keeps its key for the life of the
-    process (`key-rotation-replaces-the-rsa-keys`,
-    `command-line-leaves-the-instance-actor-out`).
+    process.
  -  `eunha accounts delete USERNAME`, or `--email ADDRESS`, deletes the user,
     its address and everything the account posted, as deleting one's own
     account does but at once; the username stays taken.
@@ -64,8 +63,7 @@ Accounts
     silenced accounts stay.
  -  `eunha accounts refresh USERNAME@DOMAIN…`, `--domain DOMAIN` or `--all`
     fetches remote accounts' actors again. Mastodon downloads their avatars
-    and headers again instead; Eunha keeps no copies of them
-    (`accounts-refresh-fetches-the-actor`).
+    and headers again instead; Eunha keeps no copies of them.
  -  `eunha accounts merge FROM TO`, both `username@domain`, gives TO
     everything FROM had and removes FROM: for the duplicates a server that
     changed its domain leaves behind. It refuses two accounts whose keys
@@ -154,6 +152,6 @@ connected to the database, and asks once more before it starts. It takes long
 and may be destructive: stop every process using the database, and have a
 backup. A dump [`eunha import-mastodon`](./importing) cannot restore for
 duplicates is repaired at its source with this, pointed at the Mastodon
-database (`fix-duplicates-for-the-tracked-schema`).
+database.
 
 [PostgreSQL's wiki]: https://wiki.postgresql.org/wiki/Locale_data_changes

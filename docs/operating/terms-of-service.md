@@ -108,14 +108,13 @@ Privacy policy
 `GET /api/v1/instance/privacy_policy` serves `site_terms` when it is set, as
 Mastodon does, rendered the same way as the terms, and when it is blank a
 default, dated 2026-12-28. The default is the policy Mastodon ships
-(*config/templates/privacy-policy.md*), corrected where Eunha does otherwise
-(`default-privacy-policy` in the divergences): followers-only posts go to
-followers alone, media from other servers loads from them, so they see the
-reader's address, and who liked a post is shown to anyone who can see it, a
-protected member included. A policy an administrator has written is left as it
-is, and may need the same said in it. The configuration's `privacy_policy`,
-where Eunha kept the policy before, is read only by that import, which copies
-it into a `site_terms` nobody has saved.
+(*config/templates/privacy-policy.md*), corrected where Eunha does otherwise:
+followers-only posts go to followers alone, media from other servers loads from
+them, so they see the reader's address, and who liked a post is shown to anyone
+who can see it, a protected member included. A policy an administrator has
+written is left as it is, and may need the same said in it. The configuration's
+`privacy_policy`, where Eunha kept the policy before, is read only by that
+import, which copies it into a `site_terms` nobody has saved.
 
 The policy is written on the about page of the
 [server settings](./administration#server-settings), as in Mastodon.

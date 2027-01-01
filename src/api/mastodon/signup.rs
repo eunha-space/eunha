@@ -1189,8 +1189,7 @@ pub async fn resend_email_confirmation(
             // address `update!` held back.
             crate::accounts::send_confirmation_instructions(&state, user.id).await?;
             // Not again, as Mastodon would: a second mail carries a new code
-            // and leaves the first one's spent
-            // (`one-confirmation-mail-per-correction`).
+            // and leaves the first one's spent.
             return Ok(Json(serde_json::json!({})));
         }
     }

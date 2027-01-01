@@ -913,7 +913,7 @@ export async function dismissSuggestion(id: string, token: string): Promise<void
 }
 
 // This server's posts, or only other servers': the federated feed leaves out
-// local posts, which the local feed already shows (`other-servers-feed`).
+// local posts, which the local feed already shows.
 export async function getPublicTimeline(
   scope: 'local' | 'remote',
   token?: string,

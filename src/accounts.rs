@@ -641,8 +641,7 @@ pub async fn create_from_command(
 
     // `--approve` before confirming, where Mastodon approves after: confirming
     // an account not yet approved tells staff it waits for their review, and
-    // the first account, an Owner, would be told about itself
-    // (`accounts-create-approves-before-confirming` in divergences.toml).
+    // the first account, an Owner, would be told about itself.
     // Approved first, confirming prepares it as a new user instead.
     if options.approve {
         approve(state, account_id).await?;
@@ -802,8 +801,7 @@ pub async fn modify_from_command(
     }
     // `send_reconfirmation_instructions`, after the save — unless `--confirm`
     // is about to take the address, which would leave the link mailed for it
-    // spent before it arrives (`accounts-modify-confirm-sends-no-link` in
-    // divergences.toml).
+    // spent before it arrives.
     if email.is_some() && !options.confirm {
         send_confirmation_instructions(state, user.id).await?;
     }

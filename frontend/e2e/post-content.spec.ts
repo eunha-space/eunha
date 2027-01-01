@@ -182,7 +182,7 @@ test("a post's mentions and hashtags open here, not on the server it came from",
   const mention = page.locator('.status-content a.mention:not(.hashtag)')
   await expect(mention).toHaveAttribute('href', '/@carol@other.example')
   await expect(mention).not.toHaveAttribute('target')
-  // It came as `@carol`, which hides which server that is (`remote-handles`).
+  // It came as `@carol`, which hides which server that is.
   await expect(mention).toHaveText('@carol@other.example')
   await expect(page.locator('.status-content a.hashtag')).toHaveAttribute('href', '/tags/birds')
   // A link to anything else is left as it came.

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-// X's keyboard shortcuts (the `web-keyboard-shortcuts` divergence).
+// X's keyboard shortcuts.
 
 async function signIn(page: Page) {
   await page.addInitScript(() => {

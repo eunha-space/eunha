@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-// The Cmd K palette (the `web-command-palette` divergence): pages to go to,
+// The Cmd K palette: pages to go to,
 // and for a member, people, hashtags and posts found as they type.
 
 async function signIn(page: Page) {

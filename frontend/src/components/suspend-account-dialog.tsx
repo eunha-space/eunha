@@ -35,7 +35,7 @@ export function SuspendAccountDialog({
   onDone?: () => void
 }) {
   const [busy, setBusy] = useState(false)
-  // Unchecked unless the moderator asks (`moderation-email-opt-in`).
+  // Unchecked unless the moderator asks.
   const [notify, setNotify] = useState(false)
   const { id, acct } = account
   const undo = async () => {

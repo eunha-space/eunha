@@ -291,8 +291,7 @@ or the line before. A message missing from a catalog shows in English.
 The interface language is the account's `users.locale`, chosen in the account
 menu, then the language chosen in the browser, then the browser's own, then
 English (*frontend/src/i18n.tsx*). The client is offered in English and Korean
-only; see `web-interface-languages` in
-[divergences](../mastodon/divergences.md). The browser tests run in English.
+only. The browser tests run in English.
 
 [react-intl]: https://formatjs.github.io/docs/react-intl/
 

@@ -2392,7 +2392,7 @@ async fn test_get_directory() {
 }
 
 /// The page tells a visitor's web client whether the local directory has
-/// anyone, as the directory would list them (`people-for-visitors`): not
+/// anyone, as the directory would list them: not
 /// once nobody is discoverable, and not while the directory is off.
 #[tokio::test]
 async fn test_local_directory_has_people_follows_the_directory() {
@@ -2418,7 +2418,7 @@ async fn test_local_directory_has_people_follows_the_directory() {
 
 /// Someone who has never posted is in the API's directory, last and with no
 /// `last_status_at`, as in Mastodon, but does not make the web client offer
-/// its own, which leaves them out (`people-for-visitors`).
+/// its own, which leaves them out.
 #[tokio::test]
 async fn test_directory_of_those_who_never_posted() {
     let ctx = TestContext::new("directory-never-posted").await;

@@ -18,7 +18,7 @@ use crate::{
 
 /// `Form::AdminSettings::UPLOAD_KEYS`, and eunha's `background`: the
 /// picture its web client draws behind every page, as Misskey draws its
-/// instance background (`site-background`), with the two it may be swapped
+/// instance background, with the two it may be swapped
 /// for, `background_dark` in the dark theme and `background_portrait` in a
 /// window taller than it is wide. They are kept as they were given, as the
 /// mascot is.

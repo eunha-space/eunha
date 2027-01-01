@@ -184,7 +184,7 @@ for (const [role, permissions, shown] of [
 // In limited federation mode the instance keeps to itself, so nobody is
 // offered the federated feed, whatever `remote_live_feed_access` says: not
 // in the timeline's tabs, the rail, the phone menu or the palette, and `/public`
-// goes home (`federated-row-hidden-in-limited-federation`).
+// goes home.
 test('in limited federation mode, the federated feed is offered nowhere', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))
@@ -291,7 +291,7 @@ test('signed in, the rail leads with your places and lists your feeds', async ({
 })
 
 // A member with no lists or followed hashtags has no Feeds, and is not shown
-// its heading while the answer is on its way either (`empty-feeds-hidden`).
+// its heading while the answer is on its way either.
 test('Feeds does not show before it is known to hold anything', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eunha:accounts', JSON.stringify([{ token: 'test-token', account: { id: '1', acct: 'alice' } }]))

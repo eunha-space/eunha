@@ -259,8 +259,8 @@ async fn eligible_statuses(state: &AppState, ids: &[i64]) -> sqlx::Result<HashSe
 
 /// Whether Explore has anything to show anyone: an allowed hashtag, link or
 /// post among the scored trends. The web client's rail offers Explore only
-/// then, where Mastodon's offers it whenever the `trends` setting is on; see
-/// the `explore-only-with-trends` divergence. The trend tables are rewritten
+/// then, where Mastodon's offers it whenever the `trends` setting is on.
+/// The trend tables are rewritten
 /// every five minutes, so this changes no more often than they do.
 pub async fn any_allowed(state: &AppState) -> bool {
     sqlx::query_scalar::<_, bool>(
@@ -386,7 +386,7 @@ pub async fn tag_promoted(state: &AppState, tag_id: i64) -> sqlx::Result<bool> {
 }
 
 /// Makes a hashtag trend whatever its score, from now until [`demote_tag`],
-/// which approves it too (divergences.toml, `promoted-hashtags`). False for
+/// which approves it too. False for
 /// one that may not be used here, which is left as it is.
 pub async fn promote_tag(state: &AppState, tag_id: i64, by: i64) -> sqlx::Result<bool> {
     let mut tx = state.db.begin().await?;

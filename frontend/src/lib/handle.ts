@@ -5,7 +5,7 @@ import type { mastodon } from '../masto.ts'
  * `@acct`, as a handle is shown, and what every handle on a page is: an
  * account's `acct` is its username alone where it is of this server and
  * `user@domain` where it is not, so a local account shows no domain and a
- * remote one always shows its own (`remote-handles`). Where one is drawn
+ * remote one always shows its own. Where one is drawn
  * rather than put in a sentence or a label, use `<Handle>`, which wraps it
  * instead of letting it be cut short.
  */
