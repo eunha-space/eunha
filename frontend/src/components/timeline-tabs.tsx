@@ -39,15 +39,14 @@ export function useTimelineTabs() {
   // The feed being read has its tab whatever the instance has said, so a
   // page never lacks the tab that names it; the server decides what it shows.
   const access = liveFeedsFor(token, getMeAccount())
-  const local = access.local || pathname === '/local'
+  // Without posts, a visitor's local timeline is the About page (`Home`),
+  // which is no tab.
+  const local = (token || localFeedHasPosts()) && (access.local || pathname === '/local')
   const federated = access.federated || pathname === '/public'
-  // Without posts, a visitor's local timeline is what About says
-  // (`LandingFeed`), and goes by that name, as its row in the sidebar does.
-  const localName = !token && !localFeedHasPosts() ? t({ id: 'column.about', defaultMessage: 'About' }) : siteName()
   const unknown = !instance && !failed && !liveFeedAccessOfPage()
   const tabs: ({ to: string; label: string } | null)[] = [
     ...(token ? [{ to: '/', label: t({ id: 'account.following', defaultMessage: 'Following' }) }] : []),
-    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: localName }] : unknown && (token || !federated) ? [null] : []),
+    ...(local ? [{ to: !token && landingPage() === 'local_feed' && pathname !== '/local' ? '/' : '/local', label: siteName() }] : unknown && (token || !federated) ? [null] : []),
     ...(federated ? [{ to: '/public', label: t({ id: 'eunha.navigation.elsewhere', defaultMessage: 'Elsewhere' }) }] : unknown && token ? [null] : []),
   ]
   return tabs

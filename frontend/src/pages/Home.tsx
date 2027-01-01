@@ -19,7 +19,8 @@ import {
 } from '@/components/announcements.tsx'
 import { useFederatedFeed } from '@/hooks/use-federated-feed.ts'
 import { LandingFeed } from '@/components/landing-feed.tsx'
-import { landingPage } from '@/lib/server-meta.ts'
+import { landingPage, localFeedHasPosts } from '@/lib/server-meta.ts'
+import About from './About.tsx'
 import Cover from './Cover.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -57,6 +58,9 @@ export default function Home() {
     if (page === 'about') return <Navigate to="/about" replace />
     if (page === 'overview') return <Cover />
   }
+  // Nothing to read yet: the About page, heading and all. `LandingFeed` stands
+  // in for it where the last post has gone since the page was loaded.
+  if (kind === 'local' && !getToken() && !localFeedHasPosts()) return <About />
   if (kind === 'home' && isAdvancedLayout() && !isMobile && !hostDrawsSidebar()) {
     return (
       <>

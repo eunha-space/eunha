@@ -69,11 +69,18 @@ for (const path of ['/', '/local', '/about']) {
 for (const path of ['/', '/local']) {
   test(`${path} of a server without posts is headed About`, async ({ page }) => {
     await arrive(page, 'local_feed', [], path, '<meta name="local-feed-has-posts" content="false" />')
-    const tabs = page.getByRole('navigation', { name: 'Timelines' })
-    await expect(tabs.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page')
-    await expect(tabs.getByRole('link', { name: 'localhost' })).toHaveCount(0)
+    const main = page.locator('.page-frame')
+    await expect(main.getByRole('heading', { name: 'About', level: 1 })).toBeVisible()
+    await expect(main.getByRole('heading', { name: 'Community' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Timelines' })).toHaveCount(0)
   })
 }
+
+test('Elsewhere has no tab for the timeline of a server without posts', async ({ page }) => {
+  await arrive(page, 'local_feed', [], '/public', '<meta name="local-feed-has-posts" content="false" />')
+  const tabs = page.getByRole('navigation', { name: 'Timelines' })
+  await expect(tabs.getByRole('link')).toHaveText(['Elsewhere'])
+})
 
 test('the sidebar of a server with posts has its timeline and About', async ({ page }) => {
   await arrive(page, 'local_feed', [post], '/', '<meta name="local-feed-has-posts" content="true" />')
