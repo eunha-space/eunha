@@ -114,12 +114,15 @@ export function MessageBubble({
   token,
   focused,
   onReply,
+  onDeleted,
 }: {
   status: mastodon.v1.Status
   token: string
   // The post the thread's URL names, when it is not simply the newest.
   focused?: boolean
   onReply: (status: mastodon.v1.Status) => void
+  /** The reader deleted the message from here. */
+  onDeleted?: (id: string) => void
 }) {
   const [status, setStatus] = useState(() => currentPost(initial))
   const changed = (next: mastodon.v1.Status) => {
@@ -456,7 +459,13 @@ export function MessageBubble({
       </div>
       {actions}
       {confirmingDelete && (
-        <DeletePostDialog message id={status.id} token={token} onClose={() => setConfirmingDelete(false)} />
+        <DeletePostDialog
+          message
+          id={status.id}
+          token={token}
+          onClose={() => setConfirmingDelete(false)}
+          onDeleted={() => onDeleted?.(status.id)}
+        />
       )}
       {!mine && token && (
         <ReportDialog
@@ -560,11 +569,14 @@ export function MessageList({
   token,
   focusedId,
   onReply,
+  onDeleted,
 }: {
   messages: mastodon.v1.Status[]
   token: string
   focusedId?: string
   onReply: (status: mastodon.v1.Status) => void
+  /** The reader deleted the message from here. */
+  onDeleted?: (id: string) => void
 }) {
   const me = readerId()
   // Names above runs only help when more than one other person talks.
@@ -626,6 +638,7 @@ export function MessageList({
                   token={token}
                   focused={m.id === focusedId && m.id !== messages.at(-1)?.id}
                   onReply={onReply}
+                  onDeleted={onDeleted}
                 />
               </div>
             </div>

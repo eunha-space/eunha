@@ -193,6 +193,10 @@ uses Eunha's own endpoints, which gather them by whom they are with
     take off the list, every conversation of the chat with exactly
     `account_ids[]`, and answer 404 when there is none.
 
+Deleting the last message of a chat in the web client goes back to the list of
+chats, which leaves the chat out at once, though the server may go on listing it
+until the message's removal has run.
+
 Whom a chat is with is what names it, as its `id` is another once a new thread
 starts. `account_ids` is everyone in it but the member, or the member alone for
 their notes to themself. An account since removed is still in it, while

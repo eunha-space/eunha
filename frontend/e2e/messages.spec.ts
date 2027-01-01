@@ -1402,6 +1402,37 @@ test('deleting a chat asks first', async ({ page }) => {
   expect(deleted).toBe(1)
 })
 
+// The server may go on listing the chat for a moment after its last message.
+test('deleting the last message of a chat goes back to the list without it', async ({ page }) => {
+  await signedIn(page)
+  const messages = ['1', '2'].map((id) => ({ ...status(id, `mine ${id}`, 'direct', me), mentions: [mention(bob)] }))
+  await page.route('**/api/eunha/v1/chats?**', (r) =>
+    r.fulfill({ json: [{ id: '7', unread: false, accounts: [bob], account_ids: [bob.id], last_status: messages[1] }] }),
+  )
+  await page.route('**/api/eunha/v1/chats/messages**', (r) => r.fulfill({ json: [...messages].reverse() }))
+  await page.route('**/api/v1/statuses/2/context', (r) => r.fulfill({ json: { ancestors: [messages[0]], descendants: [] } }))
+  await page.route('**/api/v1/statuses/*', (r) =>
+    r.fulfill({ json: messages.find((m) => r.request().url().endsWith(`/${m.id}`)) }),
+  )
+
+  await page.goto('/messages')
+  const row = page.locator('.page-frame').getByRole('link', { name: /mine 2/ })
+  await row.click()
+  const remove = async (id: string) => {
+    await page.locator(`[data-message="${id}"] [data-bubble]`).hover()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('alertdialog', { name: 'Delete this message?' }).getByRole('button', { name: 'Delete' }).click()
+    await expect(page.locator(`[data-message="${id}"]`)).toHaveCount(0)
+  }
+  await remove('1')
+  await expect(page).toHaveURL(/\/@alice\/2$/)
+  await remove('2')
+  await expect(page).toHaveURL(/\/messages$/)
+  await expect(page.getByText('No messages yet.')).toBeVisible()
+  await expect(row).toHaveCount(0)
+})
+
 test('the Messages list moves a chat to the top when a message arrives', async ({ page }) => {
   await signedIn(page)
   const carol = account('4', 'carol', 'Carol')

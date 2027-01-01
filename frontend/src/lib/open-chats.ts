@@ -82,6 +82,19 @@ export function fetchAhead(people: string, message: mastodon.v1.Status) {
     .finally(() => coming.delete(people))
 }
 
+// The last message of each chat all of whose messages were deleted here, by
+// whom it is with (`audienceKey`): the server may go on listing it for a moment.
+const emptied = new Map<string, string>()
+
+/** Nothing is left of the chat with `people`, `last` having been deleted. */
+export const chatEmptied = (people: string, last: string) => emptied.set(people, last)
+
+/** Whether a listed chat is one emptied here, with nothing said in it since. */
+export function isChatEmptied(people: string, last: string | undefined) {
+  const gone = emptied.get(people)
+  return gone !== undefined && (last === undefined || last === gone)
+}
+
 /** What `fetchAhead` asked for and is still waiting on, for the chat opened at `id`. */
 export function aheadOf(people: string, id: string): Ahead | undefined {
   const ahead = coming.get(people)

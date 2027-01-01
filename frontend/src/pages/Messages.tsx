@@ -21,11 +21,11 @@ import { useConfirm } from '@/components/confirm.tsx'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { useChatChanges } from '@/lib/chat-changes.ts'
-import { chatNames, fetchAhead, knowMessage } from '@/lib/open-chats.ts'
+import { chatNames, fetchAhead, isChatEmptied, knowMessage } from '@/lib/open-chats.ts'
 import { hostDrawsNavigation } from '@/lib/host.ts'
 import { cn, errorMessage } from '@/lib/utils.ts'
 import { AnimateEmoji, EmojiText } from '@/components/emoji.tsx'
-import { audienceKey, excerpt } from '@/components/message-bubble.tsx'
+import { audienceKey, chatKey, excerpt } from '@/components/message-bubble.tsx'
 import { AccountListSkeleton } from '@/components/skeletons.tsx'
 import { t } from '@/i18n.tsx'
 
@@ -168,6 +168,7 @@ function ConversationRow({
       {href ? (
         <Link
           to={href}
+          state={{ fromList: true }}
           {...longPress}
           onPointerDown={(e) => {
             longPress.onPointerDown(e)
@@ -245,7 +246,7 @@ export function MessagesFeed() {
     [token],
     'messages',
   )
-  const conversations = feed.items
+  const conversations = feed.items?.filter((c) => !isChatEmptied(chatKey(c.accountIds), c.lastStatus?.id)) ?? null
   // The chat moved aside, off its Delete button. A tap anywhere but on the
   // button puts it back and does nothing else, as does a scroll.
   const [aside, setAside] = useState<string | null>(null)

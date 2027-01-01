@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useLocation, useNavigationType, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import { MastoHttpError } from 'masto'
 import { toast } from 'sonner'
 import { UserPlus } from 'lucide-react'
 
 import type { mastodon } from '../masto.ts'
+import { afterOverlay } from '../hooks/use-back-dismiss.ts'
 import { useStreamingSubscription } from '../hooks/use-streaming-subscription.ts'
 import { useChatChanges } from '@/lib/chat-changes.ts'
 import { markDeleted, useDeletedPosts } from '@/lib/deleted-posts.ts'
@@ -28,7 +29,7 @@ import { useNewMessage } from '@/components/new-message.tsx'
 import { useComposeModal } from '@/components/compose-modal.tsx'
 import { statusToTextMentions } from '@/components/compose.tsx'
 import { ChatLoading, ThreadSkeleton } from '@/components/skeletons.tsx'
-import { accountIdsOf, aheadOf, byId, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
+import { accountIdsOf, aheadOf, byId, chatEmptied, keepChat, keptChat, knownMessage, withNewest, type Chat } from '@/lib/open-chats.ts'
 import { useRefreshKey } from '@/lib/refresh.ts'
 import { knownPost, knowPost, threads } from '@/lib/known.ts'
 import { replyRuns } from '@/lib/statuses.ts'
@@ -413,6 +414,19 @@ function Thread({ id }: { id: string }) {
   }, [])
   useStreamingSubscription({ enabled: direct, token: token ?? undefined, subscribe: subscribeUser, onEvent })
 
+  // With its last message the chat is gone too, and there is nothing to stay
+  // for: the list of chats is next, and this page not one to come back to.
+  const navigate = useNavigate()
+  const onDeleted = (gone: string) => {
+    if (chatPeople === null || !chat || chat.next || shown.current.some((m) => m.id !== gone)) return
+    chatEmptied(chatPeople, gone)
+    // Once the question's entry is off the history, or it would be the one left.
+    afterOverlay(() => window.setTimeout(() => {
+      if ((location.state as { fromList?: boolean } | null)?.fromList) navigate(-1)
+      else navigate('/messages', { replace: true })
+    }))
+  }
+
   const reloadAndPin = () => {
     load()
     setChanges((n) => n + 1)
@@ -558,6 +572,7 @@ function Thread({ id }: { id: string }) {
                   token={token ?? ''}
                   focusedId={ringed ? status.id : undefined}
                   onReply={(replyTo) => setAnsweringId(replyTo.id === latest?.id ? null : replyTo.id)}
+                  onDeleted={onDeleted}
                 />
               )}
             </PageBody>
