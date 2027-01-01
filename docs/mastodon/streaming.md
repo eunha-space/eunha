@@ -159,9 +159,9 @@ server filters `update` and `status.update` for each connection, in this order:
     mutes included — by someone who blocks the viewer, or from a domain the
     viewer blocks, is dropped.
 4.  With `exclude_following=true` in the connection's URL, a parameter of
-    Eunha's that the web client sends, a post by someone the viewer follows is
-    dropped from the public streams, though not from the hashtag ones. It is
-    for the whole connection, whatever it subscribes to.
+    Eunha's that the web client sends, a post by someone the viewer follows, or
+    by the viewer, is dropped from the public streams, though not from the
+    hashtag ones. It is for the whole connection, whatever it subscribes to.
 5.  `filtered` is set from the viewer's keyword filters, of any context, with
     the filter reduced to `id`, `title`, `context`, `expires_at` and
     `filter_action`, `keyword_matches` the text that matched and
@@ -262,12 +262,12 @@ where the page has got to, not from where it was at the tap, which it would
 first be seen to go back to.
 
 What the reader posts themselves does not wait for the stream, which has it only
-once the post has gone to every follower: it is drawn on the home timeline, and
-on the local one where it belongs there, as soon as the server has taken it. It
-goes in its place whether or not they are at the top, without moving the page,
-or under the posts they have yet to scroll up to, where they see it.
-For five minutes it is also put back on a timeline loaded without it, unless it
-was deleted. An account that leaves its own posts out of its home timeline
+once the post has gone to every follower: it is drawn on the home timeline as
+soon as the server has taken it; the local one leaves it out. It goes in its
+place whether or not they are at the top, without moving the page, or under the
+posts they have yet to scroll up to, where they see it. For five minutes it is
+also put back on a timeline loaded without it, unless it was deleted. An
+account that leaves its own posts out of its home timeline
 (`display_own_posts`) does not get them this way either.
 
 Events sent while the connection was down are not sent again. Each time the

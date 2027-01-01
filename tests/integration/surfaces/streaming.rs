@@ -376,7 +376,7 @@ async fn test_public_stream_filters_for_the_viewer() {
 }
 
 /// `exclude_following` in the URL keeps the posts of accounts the viewer follows
-/// off the public streams, and only those.
+/// off the public streams, and the viewer's own.
 #[tokio::test]
 async fn test_public_stream_exclude_following() {
     let ctx = TestContext::new("stream-not-following").await;
@@ -396,6 +396,12 @@ async fn test_public_stream_exclude_following() {
         .await;
     assert_eq!(next_event(&mut ws).await.unwrap()["event"], "update");
     assert_eq!(next_event(&mut everyone).await.unwrap()["event"], "update");
+
+    ctx.api
+        .post_status(&ctx.bob_token, "by the viewer", "public")
+        .await;
+    assert_eq!(next_event(&mut everyone).await.unwrap()["event"], "update");
+    assert!(quiet(&mut ws).await);
 
     ctx.api.follow(&ctx.bob_token, &ctx.alice_id).await;
     ctx.api

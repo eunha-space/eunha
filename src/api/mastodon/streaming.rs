@@ -101,7 +101,7 @@ struct Session {
     chosen_languages: Option<Vec<String>>,
     permissions: i64,
     /// Eunha's `exclude_following` in the URL: whether the public streams leave
-    /// out the posts of accounts this one follows.
+    /// out the posts of accounts this one follows, and its own.
     exclude_following: bool,
     /// `req.cachedFilters`, dropped on `filters_changed`.
     cached_filters: Mutex<Option<Arc<BTreeMap<i64, CachedFilter>>>>,
@@ -694,6 +694,9 @@ async fn listen(
         return None;
     }
     if options.exclude_following {
+        if author_id == session.account_id {
+            return None;
+        }
         let following = sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM follows WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
             session.account_id,

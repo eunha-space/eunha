@@ -2906,7 +2906,7 @@ async fn test_home_timeline_with_above() {
 }
 
 /// `exclude_following` leaves the posts of accounts the viewer follows out of
-/// the public timelines, in either direction of paging, and keeps their own.
+/// the public timelines, and the viewer's own, in either direction of paging.
 #[tokio::test]
 async fn test_public_timeline_exclude_following() {
     let ctx = TestContext::new("pub-tl-not-following").await;
@@ -2938,9 +2938,8 @@ async fn test_public_timeline_exclude_following() {
     let alice = || Some(ctx.alice_token.clone());
 
     // Nobody is followed yet.
-    assert!(ids("&exclude_following=true", alice())
-        .await
-        .contains(&followed));
+    let page = ids("&exclude_following=true", alice()).await;
+    assert!(page.contains(&followed) && !page.contains(&own));
 
     ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
     for query in [
@@ -2949,11 +2948,11 @@ async fn test_public_timeline_exclude_following() {
     ] {
         let page = ids(query, alice()).await;
         assert!(!page.contains(&followed), "{query}");
-        assert!(page.contains(&own), "{query}");
+        assert!(!page.contains(&own), "{query}");
     }
     // Mastodon's own answer, for whoever does not ask, and for visitors.
-    assert!(ids("", alice()).await.contains(&followed));
-    assert!(ids("&exclude_following=true", None)
-        .await
-        .contains(&followed));
+    for (query, token) in [("", alice()), ("&exclude_following=true", None)] {
+        let page = ids(query, token).await;
+        assert!(page.contains(&followed) && page.contains(&own), "{query}");
+    }
 }

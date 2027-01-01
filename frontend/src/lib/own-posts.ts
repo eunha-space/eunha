@@ -56,24 +56,19 @@ export function forgetOwnPost(id: string) {
 }
 
 /**
- * The reader's own posts of the last few minutes that belong on a timeline.
- * One that names somebody is left to the stream on the local timeline, which
- * leaves out a post that opens by addressing someone.
+ * The reader's own posts of the last few minutes that belong on a timeline:
+ * the home one alone, as the others leave them out (`getPublicTimeline`).
  */
 export function useOwnPosts(kind: 'home' | 'local' | 'public', token: string | null): mastodon.v1.Status[] {
   const all = useSyncExternalStore(subscribe, () => posts)
   return useMemo(
     () =>
       all
-        .filter(({ status, token: by, atHome, at }) =>
+        .filter(({ token: by, atHome, at }) =>
           by === token &&
           Date.now() - at < KEPT_FOR_MS &&
-          (kind === 'home'
-            ? atHome
-            : kind === 'local' &&
-              status.visibility === 'public' &&
-              status.mentions.length === 0 &&
-              (!status.inReplyToId || status.inReplyToAccountId === status.account.id)))
+          kind === 'home' &&
+          atHome)
         .map(({ status }) => status),
     [all, kind, token],
   )

@@ -212,8 +212,8 @@ feed. On a phone the tabs ride in the top bar, which stays on screen.
 Unlike Mastodon's Federated feed, Elsewhere shows only posts from other
 servers (`remote=true` and the `public:remote` stream), since the site's own
 feed already shows the rest. For a member, neither the site's own feed nor
-Elsewhere has the posts of accounts they follow, which are in Following; their
-own posts stay in the site's feed. That goes too for the local timeline shown
+Elsewhere has the posts of accounts they follow or their own, which are in
+Following. That goes too for the local timeline shown
 where their home timeline is empty or ends. The web client asks for this with
 `exclude_following=true`, a parameter of Eunha's on `/api/v1/timelines/public`
 and in the URL of a [stream](../mastodon/streaming.md#filtering-for-the-viewer);
