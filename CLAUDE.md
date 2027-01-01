@@ -49,6 +49,11 @@ Rules
     something missing, hidden, covered, off screen or out of order, or a
     scroll position lost.
  -  Run `mise run docs:build` after editing *docs/*; it fails on dead links.
+ -  Native clients mirror the “Protect your posts” setting
+    (*frontend/src/components/protected-settings.tsx*): its wording in every
+    language, the differences that are ticked before it is turned on or off,
+    and what it does. Change any of these and the native clients have to
+    change with it, so say so in the commit message.
 
 [shadcn/ui]: https://ui.shadcn.com
 [ojak]: https://github.com/eunha-space/ojak
