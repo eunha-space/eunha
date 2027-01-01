@@ -100,7 +100,7 @@ export function ProtectedSettings({ token, onKnown }: {
           {t({ id: 'eunha.protected.title', defaultMessage: 'Protect your posts' })}
         </Label>
         <p className="text-muted-foreground text-xs">
-          {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower outside {name} has your posts sent to their site, where whoever runs it could read them.' }, { name: siteName() })}
+          {t({ id: 'eunha.protected.hint', defaultMessage: 'Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower outside {name} has your posts sent to their site.' }, { name: siteName() })}
         </p>
         {locked && !on && (
           <p className="text-sm text-pretty">

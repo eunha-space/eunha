@@ -1582,7 +1582,7 @@
   "eunha.promotion.tag_trends": "#{name} is trending now, ahead of other hashtags.",
   "eunha.protected.confirm_off_title": "Stop protecting your posts?",
   "eunha.protected.confirm_on_title": "Protect your posts?",
-  "eunha.protected.hint": "Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower outside {name} has your posts sent to their site, where whoever runs it could read them.",
+  "eunha.protected.hint": "Only followers you approve can see what you post from now on, and who you follow and who follows you. Your profile is kept out of suggestions and search engines. A follower outside {name} has your posts sent to their site.",
   "eunha.protected.off_posts": "What you posted, liked and reposted while protected does not become public. Only your followers can see it, including new ones.",
   "eunha.protected.off_requests": "Everyone waiting for your approval becomes your follower. To keep someone out, reject their <a>follow request</a> first.",
   "eunha.protected.off_summary": "New posts are public and show which app you used. Anyone can follow you, see your follows and followers, and find you in search.",
