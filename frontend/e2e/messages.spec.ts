@@ -1419,8 +1419,9 @@ test('deleting the last message of a chat goes back to the list without it', asy
   const row = page.locator('.page-frame').getByRole('link', { name: /mine 2/ })
   await row.click()
   const remove = async (id: string) => {
-    await page.locator(`[data-message="${id}"] [data-bubble]`).hover()
-    await page.getByRole('button', { name: 'More', exact: true }).click()
+    const message = page.locator(`[data-message="${id}"]`)
+    await message.locator('[data-bubble]').hover()
+    await message.getByRole('button', { name: 'More', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page.getByRole('alertdialog', { name: 'Delete this message?' }).getByRole('button', { name: 'Delete' }).click()
     await expect(page.locator(`[data-message="${id}"]`)).toHaveCount(0)

@@ -66,11 +66,11 @@ export default function BlockedAccounts() {
       <TopBar />
       <PageHeader title={t({ id: 'eunha.blocked_accounts.blocked_and_muted', defaultMessage: 'Blocked and muted' })} phoneBack="/settings/privacy" rule={false} />
       <PageTabs>
-        <NavLink to="/blocked" className={cls}>
+        <NavLink to="/blocked" replace className={cls}>
           {t({ id: 'account.blocked', defaultMessage: 'Blocked' })}
         </NavLink>
-        <NavLink to="/domain_blocks" className={cls}>{t({ id: 'eunha.blocked_accounts.domains', defaultMessage: 'Domains' })}</NavLink>
-        <NavLink to="/muted" className={cls}>
+        <NavLink to="/domain_blocks" replace className={cls}>{t({ id: 'eunha.blocked_accounts.domains', defaultMessage: 'Domains' })}</NavLink>
+        <NavLink to="/muted" replace className={cls}>
           {t({ id: 'account.muted', defaultMessage: 'Muted' })}
         </NavLink>
       </PageTabs>

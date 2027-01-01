@@ -83,7 +83,7 @@ export function TabName({ label, current, on, off, className }: {
 
 /**
  * Following, the site's own feed and Elsewhere as one row of tabs, each as wide as
- * the others, the current one in bold over a bar. It stands in for the
+ * its name and close to the next, the current one in bold over a bar. It stands in for the
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
  * the local timeline unless the administrator chose another landing page, so
  * its tab owns that path, except at `/local`, which it then names; a feed the
@@ -110,10 +110,10 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
       ref={nav}
       aria-label={t({ id: 'eunha.timeline_tabs.label', defaultMessage: 'Timelines' })}
       data-slot="timeline-tabs"
-      className="timeline-tabs frame-bleed relative flex items-stretch border-b"
+      className="timeline-tabs frame-bleed relative flex items-stretch gap-1 border-b px-3"
     >
       {slots.map((tab, i) => tab === null ? (
-        <div key={i} aria-hidden className="flex h-12 min-w-0 flex-1 items-center justify-center">
+        <div key={i} aria-hidden className="flex h-12 items-center px-3">
           <Skeleton className="h-3 w-14" />
         </div>
       ) : (
@@ -124,11 +124,11 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
           onClick={reclick(tab.to)}
           replace
           end
-          className="hover:bg-muted/60 text-muted-foreground relative flex h-12 min-w-0 flex-1 items-center justify-center px-1 text-[0.95rem] no-underline"
+          className="text-muted-foreground hover:text-foreground relative flex h-12 min-w-0 items-center text-[0.95rem] no-underline"
         >
           {({ isActive }) => (
-            // The bar is the name's width and 8px either side of it.
-            <span data-slot="timeline-label" className="relative flex h-full max-w-full min-w-0 items-center px-2">
+            // The bar is the name's width and 12px either side of it.
+            <span data-slot="timeline-label" className="relative flex h-full max-w-full min-w-0 items-center px-3">
               <TabName label={tab.label} current={isActive} on="font-bold" off="font-medium" className="truncate" />
               {isActive && (
                 <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 z-10 h-1" />
@@ -137,7 +137,7 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
           )}
         </NavLink>
       ))}
-      {children && <div className="flex shrink-0 items-center px-2">{children}</div>}
+      {children && <div className="-mr-1 ml-auto flex shrink-0 items-center">{children}</div>}
       <RefreshBar at="edge" />
     </nav>
   )

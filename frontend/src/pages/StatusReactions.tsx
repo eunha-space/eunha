@@ -117,10 +117,10 @@ export default function StatusReactions() {
         )}
         {settled && <>
           <nav className="mb-2 flex gap-1 border-b">
-            <NavLink to={`/@${handle}/${id}/favourites`} className={({ isActive }) => cls({ isActive: isActive && !emoji })}>
+            <NavLink to={`/@${handle}/${id}/favourites`} replace className={({ isActive }) => cls({ isActive: isActive && !emoji })}>
               {t({ id: 'eunha.status_reactions.favourites', defaultMessage: 'Likes' })}
             </NavLink>
-            <NavLink to={`/@${handle}/${id}/reblogs`} className={cls}>
+            <NavLink to={`/@${handle}/${id}/reblogs`} replace className={cls}>
               {t({ id: 'notifications.filter.boosts', defaultMessage: 'Reposts' })}
             </NavLink>
             {chosen && (
