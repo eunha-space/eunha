@@ -48,44 +48,8 @@ window.eunhaHost = { managesAccounts: true };
 The account menu then has no **Add account** and no **Sign out**, which would
 sign the web view out of the account the app is using.
 
-Each account has a web view of its own there, so the page knows of one. An app
-says which others it has, and takes over when one is chosen:
-
-~~~~ js
-window.eunhaHost = {
-  managesAccounts: true,
-  accounts: [
-    {
-      id: "bob",
-      name: "bob",
-      detail: "@bob@social.example",
-      avatar: "https://social.example/avatars/bob.png",
-      unread: 3,
-    },
-  ],
-  onSwitchAccount: (id) => {},
-  onAddAccount: () => {},
-  onChooseAccount: () => {},
-};
-~~~~
-
-`accounts` are the ones besides the page's own. `id` is whatever the app knows
-one by, and `detail` the line under its name; `detail`, `avatar` and `unread`
-may be left out. As they change, the app dispatches `eunha:accounts` with all of
-them again:
-
-~~~~ js
-window.dispatchEvent(new CustomEvent("eunha:accounts", { detail: accounts }));
-~~~~
-
-The drawer shows up to three of them beside the member's own picture, and lists
-them all under the name. `onSwitchAccount` is called with the one chosen, once
-the drawer is on its way out, and `onAddAccount` for **Add account**, which is
-there only with it. The picture that opens the drawer has a dot while any of
-them has something unread.
-
-`onChooseAccount` asks the app for its own list of accounts, when that picture
-is held.
+Each account has a web view of its own there, so the page knows of one, and
+switching between them is the app's.
 
 
 Navigation
@@ -166,22 +130,9 @@ leaves the page where it was. However aslant it goes, the page does not scroll
 up and down under it. A swipe from the side of the screen is the app's own for
 going back, and starts the drawer only where there is nothing to go back to.
 
-WebKit's swipe from the side (`allowsBackForwardNavigationGestures`) shows its
-picture of the page before under the one it moves. It keeps the last few
-pictures alone, and shows an empty page for any page further back. An app that
-sets `leavesBackSwipe: true` has the web client go back from there itself, with
-the page before under it, wherever the state it is told
-([below](#what-the-page-tells-the-app)) has `swipesBack`. The app is to hold
-WebKit's swipe from the left side back meanwhile, as both would go back
-otherwise, but not turn it off: WebKit then keeps no picture of the pages left,
-which it needs where the swipe is still its own.
-
-~~~~ swift
-for case let swipe as UIScreenEdgePanGestureRecognizer in webView.gestureRecognizers ?? []
-where swipe.edges == .left {
-    swipe.isEnabled = !swipesBack
-}
-~~~~
+WebKit's swipe from the side (`allowsBackForwardNavigationGestures`) is the
+app's to allow. It shows its picture of the page before under the one it moves,
+and as it keeps the last few alone, an empty page for any further back.
 
 
 Starting a post
@@ -229,7 +180,7 @@ starts and whenever it changes:
 ~~~~ js
 window.eunhaHost = {
   drawsNavigation: true,
-  onState: ({ path, composes, overlay, drawer, swipesBack, goesBack, unreadNotifications, unreadMessages }) => {},
+  onState: ({ path, composes, overlay, drawer, goesBack, unreadNotifications, unreadMessages }) => {},
 };
 ~~~~
 
@@ -241,18 +192,10 @@ a menu or a window does: the app hides its bar meanwhile. `drawer` is whether
 the drawer is open, or a window or a question on a screen wider than a phone's:
 the bar stays, as moving it would resize the page while the drawer slides, but
 a button that floats over the page is to go, or it would cover what is in the
-window. `swipesBack` is whether a finger from the left side of the screen is
-the page's ([*Navigation*](#navigation)). `goesBack` is whether there is
+window. `goesBack` is whether there is
 something for a phone's Back button to go back over in the page: something
 open, a question or a menu too, or a page gone to from another. The app then
 runs `history.back()` in the page. Android's web view cannot be asked instead:
 its `canGoBack()` and `goBack()` skip what was gone to before the page was
 touched, such as the composer the app's own button opens. `unreadNotifications`
 and `unreadMessages` are the counts the web client's own tabs would show.
-
-`onHaptic`, if the app gives one, is called with nothing when the phone is to
-give a light tap under the finger: as a like or another reaction is made, though
-not as it is taken back; as a switch is turned, a post or a message is sent, or
-a finger was held long enough for what that does; and as a pull goes far enough
-to refresh. Without it the web client asks the browser to vibrate, which
-Android's do and an iPhone's do not.

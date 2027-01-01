@@ -2,8 +2,8 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useIsMobile } from '@/hooks/use-mobile.ts'
-import { isAtStart, isClearOfEdges, OVERLAY, useSwipe } from '@/hooks/use-swipe.ts'
-import { hostDrawsNavigation, hostLeavesBackSwipe, isFirstPage, isPlace } from '@/lib/host.ts'
+import { isClearOfEdges, OVERLAY, useSwipe } from '@/hooks/use-swipe.ts'
+import { hostDrawsNavigation, isFirstPage, isPlace } from '@/lib/host.ts'
 import { motionReduced } from '@/lib/motion.ts'
 import { showPageBefore } from '@/lib/page-before.ts'
 import { comesByFinger, place } from '@/lib/page-change.ts'
@@ -29,13 +29,6 @@ export const swipeGoesBack = (target: Element | null = null) =>
   // Across another timeline or tab it goes to the one before, but not over
   // what is above the tabs, such as a profile's head.
   !target?.closest('.timeline-pager:not([data-first]), .timeline-scroller:not([data-first])')
-
-// WebKit's own swipe from the side uncovers a picture of the page before, of
-// which it keeps only the last few, and nothing for a page further back
-// (`NavigationScroll`). So an app that can holds it back where the page says it
-// goes back itself (`HostState`). The page alone cannot: a quick finger has
-// WebKit's under way before the page has answered for it.
-const takesFromSystem = (touch: Touch) => hostLeavesBackSwipe() && isAtStart(touch)
 
 const underAt = (at: number) => `translateX(${(at / window.innerWidth - 1) * BEHIND * 100}%)`
 
@@ -110,8 +103,6 @@ export function useBackSwipe(): void {
   }, undefined, {
     way: 1,
     from: (touch, target) => !leaving.current && !document.querySelector(OVERLAY) &&
-      // From the side it goes back whatever is there, as the system's does.
-      (takesFromSystem(touch) ? swipeGoesBack() : isClearOfEdges(touch) && swipeGoesBack(target)),
-    takes: hostLeavesBackSwipe() ? takesFromSystem : undefined,
+      isClearOfEdges(touch) && swipeGoesBack(target),
   })
 }

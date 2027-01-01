@@ -268,9 +268,10 @@ test('in a browser tab, the browser keeps its own pull to refresh', async ({ pag
   expect(await page.evaluate(() => 'pullToRefresh' in document.documentElement.dataset)).toBe(false)
 })
 
-test('an app that shows the page is asked for a tap as the pull turns ready, once', async ({ page }) => {
+test('the phone gives a tap as the pull turns ready, once', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.assign(window, { taps: 0, eunhaHost: { onHaptic: () => { (window as unknown as { taps: number }).taps++ } } })
+    Object.assign(window, { taps: 0 })
+    navigator.vibrate = () => { (window as unknown as { taps: number }).taps++; return true }
   })
   const fetches = await signedIn(page, true)
   await page.goto('/')

@@ -53,9 +53,6 @@ export interface SwipeLimits {
   /** Whether the swipe may start here; a drawer open over the page and a row
       that scrolls sideways may then have a say of their own. */
   from?: (touch: Touch, target: Element | null) => boolean
-  /** Whether one starting here, where `from` lets it, is taken from whatever
-      it is on, such as a row that scrolls sideways. */
-  takes?: (touch: Touch) => boolean
 }
 
 /** Not in a field being typed in, a row that scrolls sideways, or a selection of text. */
@@ -64,9 +61,6 @@ const isFree = (target: Element | null) =>
 
 /** Clear of the screen's sides, where the system's own swipes start. */
 export const isClearOfEdges = (touch: Touch) => touch.clientX > EDGE && touch.clientX < window.innerWidth - EDGE
-
-/** At the screen's left side, where the system's own swipe back starts. */
-export const isAtStart = (touch: Touch) => touch.clientX <= EDGE
 
 /**
  * While `enabled`, follows a finger that goes sideways, from wherever on the
@@ -85,7 +79,6 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
     // start with a jump.
     let origin: number | null = null
     let trail: { x: number; at: number }[] = []
-    let taken = false
     // Which way the swipe goes, once it has chosen: the page is held still for it.
     let holding = 0
     // What the finger is on may leave the page as it changes under it. What is
@@ -115,11 +108,10 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
       const target = event.target instanceof Element ? event.target : null
       origin = null
       holding = 0
-      taken = limit.current?.takes?.(touch) ?? false
       start =
         (limit.current?.from?.(touch, target) ?? (isClearOfEdges(touch) && !document.querySelector(OVERLAY))) &&
         (!inside || !!inside.current?.contains(target)) &&
-        (taken || isFree(target))
+        isFree(target)
           ? { x: touch.clientX, y: touch.clientY }
           : null
       if (start && event.target) follow(event.target)
@@ -127,8 +119,6 @@ export function useSwipe(enabled: boolean, swipe: Swipe, inside?: RefObject<HTML
     const onMove = (event: TouchEvent) => {
       if (!start) return
       const { clientX: x, clientY: y } = event.touches[0]
-      // From its first move, or a row under it has begun to scroll by then.
-      if (taken && event.cancelable && (origin !== null || x - start.x > Math.abs(y - start.y))) event.preventDefault()
       const way = Math.sign(x - start.x)
       if (origin === null && !holding) {
         const dx = Math.abs(x - start.x)

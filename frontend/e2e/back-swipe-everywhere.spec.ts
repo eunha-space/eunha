@@ -302,36 +302,9 @@ test.describe('a finger going aslant', () => {
 })
 
 test.describe('from the side of the screen', () => {
-  const swipesBack = (page: Page) => page.evaluate(() => (window as unknown as { told?: { swipesBack: boolean } }).told?.swipesBack)
   const before = (page: Page) => page.locator('.page-before')
 
-  test('a finger goes back over the page before, in an app that leaves that to the page', async ({ page }) => {
-    await page.addInitScript(() => {
-      const told = (state: unknown) => { Object.assign(window, { told: state }) }
-      // `openHome` sets its own after this.
-      Object.defineProperty(window, 'eunhaHost', { get: () => ({ drawsNavigation: true, leavesBackSwipe: true, onState: told }), set: () => {} })
-    })
-    await openHome(page)
-    await expect.poll(() => swipesBack(page)).toBe(false)
-    await scrollTo(page, 700)
-    // On a profile's other tab too, where a finger from its middle goes to the tab before.
-    for (const path of ['/@bob/90', '/@bob/with_replies']) {
-      await go(page, path)
-      await expect.poll(() => at(page)).toBe(path)
-      await expect.poll(() => swipesBack(page)).toBe(true)
-      await isStill(page)
-      await page.waitForTimeout(250)
-      await swipe(page, 700, async () => {
-        await expect(before(page).getByText('post 8.')).toBeInViewport()
-      }, 2)
-      await expect.poll(() => at(page)).toBe('/')
-      await expect(before(page)).toHaveCount(0)
-      await expect(page.getByText('post 8.')).toBeInViewport()
-      await expect.poll(() => swipesBack(page)).toBe(false)
-    }
-  })
-
-  test('a finger is left to any other app', async ({ page }) => {
+  test('a finger is left to the app', async ({ page }) => {
     await openHome(page)
     await go(page, '/@bob/90')
     await expect.poll(() => at(page)).toBe('/@bob/90')

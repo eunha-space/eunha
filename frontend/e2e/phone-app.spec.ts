@@ -558,74 +558,22 @@ test.describe('on a tablet, in an app with a sidebar of its own', () => {
   })
 })
 
-test.describe('an app with several accounts', () => {
+test.describe('an app that manages its accounts', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  // Keeps what the app is asked for as `asked`.
-  test.beforeEach(async ({ page }) => {
+  test('the drawer has no Add account and no Sign out', async ({ page }) => {
     await signIn(page)
-    await page.addInitScript(() => {
-      const asked: unknown[] = []
-      Object.assign(window, { asked })
-      window.eunhaHost = {
-        managesAccounts: true,
-        drawsNavigation: true,
-        accounts: [
-          { id: 'garden', name: 'garden', detail: '@garden@example.invalid', unread: 4 },
-          { id: 'boat', name: 'boat', detail: 'No account here' },
-        ],
-        onSwitchAccount: (id) => asked.push(['switch', id]),
-        onAddAccount: () => asked.push(['add']),
-        onChooseAccount: () => asked.push(['choose']),
-      }
-    })
+    await page.addInitScript(() => { window.eunhaHost = { managesAccounts: true, drawsNavigation: true } })
     await page.route('**/api/v1/timelines/**', (r) => r.fulfill({ json: [post('10', 'at home')] }))
     await page.route('**/api/v1/notifications?**', (r) => r.fulfill({ json: [] }))
     await page.goto('/')
     await expect(page.getByText('at home')).toBeVisible()
-  })
-  const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked)
-  const tell = (page: Page, event: string, detail?: unknown) =>
-    page.evaluate(([event, detail]) => {
-      window.dispatchEvent(new CustomEvent(event as string, { cancelable: true, detail }))
-    }, [event, detail])
-
-  test('the drawer switches to one of them, and closes', async ({ page }) => {
-    await page.getByRole('button', { name: 'Open menu, unread notifications on another account' }).click()
-    const drawer = page.getByRole('dialog')
-    await drawer.getByRole('button', { name: 'Switch to garden, 4 unread' }).click()
-    await expect(drawer).toHaveCount(0)
-    expect(await asked(page)).toEqual([['switch', 'garden']])
-  })
-
-  test('the drawer lists them all under the name, with Add account and no Sign out', async ({ page }) => {
-    await page.getByRole('banner').getByRole('button').first().click()
+    await page.getByRole('button', { name: 'Open menu', exact: true }).click()
     const drawer = page.getByRole('dialog')
     await drawer.getByRole('button', { name: /^Account menu/ }).click()
     const accounts = await openedAccounts(drawer)
-    await expect(accounts.getByText('No account here')).toBeVisible()
+    await expect(accounts.getByRole('link', { name: 'Settings' }).or(accounts.getByRole('button', { name: 'Settings' }))).toBeVisible()
+    await expect(accounts.getByRole('button', { name: 'Add account' })).toHaveCount(0)
     await expect(accounts.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
-    await accounts.getByRole('button', { name: 'Add account' }).click()
-    await expect(drawer).toHaveCount(0)
-    expect(await asked(page)).toEqual([['add']])
-  })
-
-  test('what the app says of them later is what is shown', async ({ page }) => {
-    await tell(page, 'eunha:accounts', [{ id: 'garden', name: 'garden', unread: 0 }])
-    await page.getByRole('button', { name: 'Open menu', exact: true }).click()
-    const drawer = page.getByRole('dialog')
-    await expect(drawer.getByRole('button', { name: 'Switch to garden', exact: true })).toBeVisible()
-    await expect(drawer.getByRole('button', { name: /^Switch to boat/ })).toHaveCount(0)
-  })
-
-  test('holding the picture asks for the app’s list, and opens no drawer', async ({ page }) => {
-    const picture = page.getByRole('banner').getByRole('button').first()
-    const box = (await picture.boundingBox())!
-    const touch = await page.context().newCDPSession(page)
-    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
-    await expect.poll(() => asked(page)).toEqual([['choose']])
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 })

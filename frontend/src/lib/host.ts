@@ -7,17 +7,13 @@
 //     loading it anew, as for a notification tapped in the app;
 //  -  the window event `eunha:compose`, to start a post, a message on Messages, or a
 //     mention on a profile (compose-modal.tsx);
-//  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes;
-//  -  the window event `eunha:accounts`, as its other accounts change
-//     (host-accounts.ts).
+//  -  the window event `eunha:sidebar`, as the app's sidebar opens or closes.
 //
 // And `eunhaHost.onState` is what the web client tells the app
-// (host-state.tsx), and `eunhaHost.onHaptic` asks it for a tap under the
-// finger (haptics.ts).
+// (host-state.tsx).
 import { matchRoutes, type createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { getToken } from '../auth.ts'
-import type { HostAccount } from '@/lib/host-accounts.ts'
 import { closeOverlays, isOverlayEntry, pageNumber } from '@/hooks/use-back-dismiss.ts'
 import { isHomeTimeline, refreshPage } from '@/lib/refresh.ts'
 import { positionOf, savePositionOnScreen } from '@/lib/resume.ts'
@@ -36,9 +32,6 @@ export type HostState = {
   /** The drawer is open at the side of the page. The app's bar stays, so that
       nothing moves as the drawer slides. */
   drawer: boolean
-  /** A finger from the screen's left side is the page's, to go back with: the
-      app holds the web view's own swipe back meanwhile. */
-  swipesBack: boolean
   /** Something is open over the page, a question too, or it was gone to from
       another: Back is the page's, with `history.back()`. The web view does not
       know, as it skips what was gone to before the page was touched. */
@@ -51,19 +44,10 @@ declare global {
   interface Window {
     eunhaHost?: {
       managesAccounts?: boolean
-      /** Its other accounts, as the page starts. */
-      accounts?: HostAccount[]
-      /** One of them was chosen, by its `id`. */
-      onSwitchAccount?: (id: string) => void
-      onAddAccount?: () => void
-      /** The app is to show its own list of accounts. */
-      onChooseAccount?: () => void
       drawsNavigation?: boolean
       drawsSidebar?: boolean
       sidebarOpen?: boolean
-      leavesBackSwipe?: boolean
       onState?: (state: HostState) => void
-      onHaptic?: () => void
     }
   }
 }
@@ -74,10 +58,6 @@ export const hostManagesAccounts = () => window.eunhaHost?.managesAccounts === t
 /** The app has tabs and a New post button of its own, so a phone's page has
     neither, and the drawer holds the places its tabs were. */
 export const hostDrawsNavigation = () => window.eunhaHost?.drawsNavigation === true
-
-/** It holds the web view's own swipe back while the page says that it goes back
-    itself (`HostState.swipesBack`), from the side of the screen too. */
-export const hostLeavesBackSwipe = () => hostDrawsNavigation() && window.eunhaHost?.leavesBackSwipe === true
 
 /** It draws the navigation beside a wide page too, in a sidebar of its own, so
     there the page is as a phone's: a column with the header and its drawer,

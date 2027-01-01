@@ -212,7 +212,8 @@ test.describe('with a finger', () => {
 
 test('a like and a reaction made are felt, and one taken back is not', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.assign(window, { taps: 0, eunhaHost: { onHaptic: () => { (window as unknown as { taps: number }).taps++ } } })
+    Object.assign(window, { taps: 0 })
+    navigator.vibrate = () => { (window as unknown as { taps: number }).taps++; return true }
   })
   await setup(page, true)
   await page.route('**/api/v1/statuses/10/favourite', (r) => r.fulfill({ json: post([], true) }))

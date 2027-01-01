@@ -1831,7 +1831,5 @@
   "account.name.help.header": "아이디는 이메일 주소와 비슷합니다",
   "eunha.profile.handle_username": "{username} 부분은 이 계정이 자기 사이트에서 쓰는 이름입니다. 다른 사이트에는 같은 이름을 쓰는 사람이 있을 수 있습니다.",
   "eunha.profile.handle_domain": "{domain} 부분은 이 계정의 프로필과 게시물이 있는 사이트입니다.",
-  "collections.content_warning": "내용 경고",
-  "eunha.account_menu.switch_to": "{name} 계정으로 전환",
-  "eunha.account_menu.switch_to_unread": "{name} 계정으로 전환, 읽지 않은 알림 {count}개"
+  "collections.content_warning": "내용 경고"
 }
