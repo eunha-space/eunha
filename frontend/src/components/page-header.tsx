@@ -103,7 +103,7 @@ export function PageTabs({ label, children }: { label?: string; children: ReactN
   useRefreshEdge()
   return (
     <>
-      <nav aria-label={label} className="frame-bleed relative mb-2 flex gap-1 border-b px-3">
+      <nav aria-label={label} className="frame-bleed relative mb-2 flex gap-1 border-b px-3 [&>:is(a,button)]:flex-auto [&>:is(a,button)]:text-center">
         {children}
         <RefreshBar at="edge" />
       </nav>

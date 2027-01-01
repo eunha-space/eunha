@@ -62,7 +62,7 @@ export function HeadingTabs({
             replace
             onClick={(event) => go(event, tab.to)}
             aria-current={tab.to === here ? 'page' : undefined}
-            className={cn('text-muted-foreground hover:text-foreground text-sm font-medium no-underline', waiting && 'invisible')}
+            className={cn('text-muted-foreground hover:text-foreground flex flex-auto justify-center text-sm font-medium no-underline', waiting && 'invisible')}
           >
             <span data-slot="timeline-label" className="relative -mb-px block px-3 pt-2.5 pb-3">
               <TabName label={tab.label} current={tab.to === here} />

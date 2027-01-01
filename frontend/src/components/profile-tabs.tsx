@@ -146,7 +146,7 @@ export function ProfileTabs({
         <nav
           ref={nav}
           data-slot="timeline-tabs"
-          className="flex gap-5"
+          className="flex flex-auto gap-5"
           aria-label={t({ id: 'eunha.profile_tabs.profile', defaultMessage: 'Profile' })}
         >
           {views.map((view) => (
@@ -155,7 +155,7 @@ export function ProfileTabs({
               to={viewPath(base, view)}
               replace
               onClick={(event) => go(event, view)}
-              className="text-muted-foreground hover:text-foreground text-sm font-medium no-underline"
+              className="text-muted-foreground hover:text-foreground flex flex-auto justify-center text-sm font-medium no-underline"
               aria-current={current === view ? 'page' : undefined}
             >
               <span data-slot="timeline-label" className="relative -mb-px block px-1 pt-3 pb-3.5">

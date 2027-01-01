@@ -19,7 +19,7 @@ import { AccountListSkeleton, Loading, StatusSkeleton } from '@/components/skele
 import { t } from '@/i18n.tsx'
 
 const tab =
-  'border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
+  'flex-auto border-b-2 border-transparent px-3 py-2 text-center text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
 const cls = ({ isActive }: { isActive: boolean }) =>
   cn(tab, isActive && 'border-primary text-foreground')
 
@@ -128,7 +128,7 @@ export default function StatusReactions() {
                 to={`/@${handle}/${id}/favourites?emoji=${encodeURIComponent(chosen.name)}`}
                 aria-current="page"
                 aria-label={reactionLabel(chosen)}
-                className={cn(cls({ isActive: true }), 'flex items-center')}
+                className={cn(cls({ isActive: true }), 'flex items-center justify-center')}
               >
                 <ReactionEmoji reaction={chosen} small />
               </Link>
