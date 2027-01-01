@@ -44,6 +44,15 @@ export function localFeedForVisitors(): boolean {
   return meta('local-feed-for-visitors') !== 'false'
 }
 
+/**
+ * Whether the local timeline has any posts for a visitor. Without them it
+ * shows what About says (`LandingFeed`). A page that does not say (the dev
+ * server's) counts as having them.
+ */
+export function localFeedHasPosts(): boolean {
+  return meta('local-feed-has-posts') !== 'false'
+}
+
 /** The server's name, until `/api/v2/instance` answers with it. */
 export const serverName = (): string | undefined => meta('application-name')
 

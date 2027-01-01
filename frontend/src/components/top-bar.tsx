@@ -40,7 +40,7 @@ import {
 
 import { toast } from 'sonner'
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl'
-import { directoryHasPeople, liveFeedAccessOfPage, sidebarLinks, signUpsEnabled, siteName, trendsEnabled } from '@/lib/server-meta.ts'
+import { directoryHasPeople, liveFeedAccessOfPage, localFeedHasPosts, sidebarLinks, signUpsEnabled, siteName, trendsEnabled } from '@/lib/server-meta.ts'
 import { getCachedInstance, getInstance, getLoadedInstance, limitedFederation } from '../api.ts'
 import { beginLogin, getSavedAccounts, getToken, logout, logoutAll, switchAccount } from '../auth.ts'
 import { useIsMobile } from '@/hooks/use-mobile.ts'
@@ -355,15 +355,23 @@ export function useNav(
   if (!token) {
     // Search is a member's: signed out, an empty Explore leaves its row out
     // rather than offering Search instead.
+    // Signed out, "/" *is* the local timeline, so its row owns both paths.
+    // With no posts that page is what About says (`LandingFeed`), so About is
+    // the one row for it, and owns them instead.
+    const posts = local && localFeedHasPosts()
     return {
       rows: [
-        // Signed out, "/" *is* the local timeline, so that row owns both paths.
-        ...(local
+        ...(posts
           ? [{ to: '/local', icon: Users, label: siteName(), matchAlso: (p: string) => p === '/' }]
           : []),
         ...federated,
         ...(explorable ? [{ to: '/explore', icon: Compass, label: t(messages.explore) }] : []),
-        { to: '/about', icon: Info, label: t(messages.about) },
+        {
+          to: '/about',
+          icon: Info,
+          label: t(messages.about),
+          matchAlso: (p: string) => local && !posts && (p === '/' || p === '/local'),
+        },
       ],
       server: [],
       more: [],

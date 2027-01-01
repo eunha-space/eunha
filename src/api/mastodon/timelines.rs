@@ -229,6 +229,37 @@ pub async fn public_timeline(
     render_timeline(&state, &req_headers, &uri, statuses, viewer_id).await
 }
 
+/// Whether the local timeline has any post for a visitor, by the conditions
+/// [`public_timeline`] has for one. Without any, the web client shows a
+/// visitor there what About says, and leaves the timeline out of the sidebar.
+pub async fn local_timeline_has_posts(state: &AppState) -> bool {
+    sqlx::query_scalar::<_, bool>(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM statuses s
+               JOIN accounts a ON a.id = s.account_id
+               WHERE s.visibility = 0
+                 AND s.deleted_at IS NULL
+                 AND s.reblog_of_id IS NULL
+                 AND (NOT s.reply OR s.in_reply_to_account_id = s.account_id)
+                 AND NOT (NOT s.reply AND eunha.opens_with_mention(s.text, true)
+                          AND EXISTS (SELECT 1 FROM mentions om
+                                      WHERE om.status_id = s.id AND NOT om.silent
+                                        AND om.account_id <> s.account_id))
+                 -- As `index_statuses_local_20190824` has it, so that it is used.
+                 AND (s.local OR s.uri IS NULL) AND a.domain IS NULL
+                 AND a.suspended_at IS NULL AND a.requested_deletion_at IS NULL
+                 AND a.silenced_at IS NULL
+                 AND (s.text != ''
+                      OR s.poll_id IS NOT NULL
+                      OR EXISTS (SELECT 1 FROM media_attachments WHERE status_id = s.id))
+           )"#,
+    )
+    .fetch_one(&state.db)
+    .await
+    // A failed query leaves the timeline in the sidebar.
+    .unwrap_or(true)
+}
+
 // ── GET /api/v1/timelines/home ────────────────────────────────────────────
 
 /// `HomeFeed`'s `options`: what `Feed#from_redis` then leaves out.

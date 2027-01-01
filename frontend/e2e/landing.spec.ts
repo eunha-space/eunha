@@ -56,6 +56,23 @@ for (const path of ['/', '/local', '/about']) {
   })
 }
 
+// The two rows would lead to the same thing.
+for (const path of ['/', '/local', '/about']) {
+  test(`the sidebar at ${path} of a server without posts has About alone`, async ({ page }) => {
+    await arrive(page, 'local_feed', [], path, '<meta name="local-feed-has-posts" content="false" />')
+    const rail = page.locator('.rail-nav')
+    await expect(rail.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page')
+    await expect(rail.locator('a[href="/local"]')).toHaveCount(0)
+  })
+}
+
+test('the sidebar of a server with posts has its timeline and About', async ({ page }) => {
+  await arrive(page, 'local_feed', [post], '/', '<meta name="local-feed-has-posts" content="true" />')
+  const rail = page.locator('.rail-nav')
+  await expect(rail.locator('a[href="/local"]')).toHaveAttribute('aria-current', 'page')
+  await expect(rail.getByRole('link', { name: 'About' })).not.toHaveAttribute('aria-current')
+})
+
 for (const path of ['/', '/local']) test(`${path} with posts says what the server is over them`, async ({ page }) => {
   await arrive(page, 'local_feed', [post], path)
   await expect(page.getByText('First tomatoes!')).toBeVisible()

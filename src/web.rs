@@ -740,6 +740,12 @@ async fn serve_page(state: &AppState, page: Page) -> Response {
         r#"<meta name="local-feed-for-visitors" content="{}" />"#,
         local_feed_for_visitors(state, &settings)
     ));
+    // Whether it has any posts: without them it shows a visitor what About
+    // says, so the sidebar has About alone.
+    head.push_str(&format!(
+        r#"<meta name="local-feed-has-posts" content="{}" />"#,
+        crate::api::mastodon::timelines::local_timeline_has_posts(state).await
+    ));
     // Whether the local directory has anyone who has posted: Explore's People tab has
     // a Directory, and the rail offers Explore, then too. Not for a visitor to
     // an instance closed to them (limited federation mode or

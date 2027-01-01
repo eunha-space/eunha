@@ -181,7 +181,9 @@ unlike in Mastodon is `local_feed` until an administrator saves another:
  -  `local_feed`: the local timeline, under the server's name and description
     if it has one, and a link to About. While it has no posts, what the About
     page says is in their place. `/local` shows a visitor the same, whichever
-    landing page is chosen.
+    landing page is chosen. Since the two pages are then alike, the sidebar and
+    the phone menu offer a visitor About alone, until the page is loaded again
+    after the first post.
  -  `overview`: a cover page at `/` with the server's thumbnail, or its icon
     if none is uploaded, its title and description, **Create account** and
     **Sign in**, and links to the local timeline and the About page. It has no

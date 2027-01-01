@@ -816,6 +816,44 @@ async fn landing_page_shows_no_posts_when_closed_to_visitors() {
     }
 }
 
+/// What the page's `local-feed-has-posts` says is whether the API has any post
+/// of the local timeline for a visitor.
+#[tokio::test]
+async fn the_page_says_whether_the_local_timeline_has_posts() {
+    let ctx = TestContext::new("web-local-feed-has-posts").await;
+    async fn has_posts(ctx: &TestContext) -> bool {
+        let said = eunha::api::mastodon::timelines::local_timeline_has_posts(&ctx.state).await;
+        let listed: Vec<serde_json::Value> = ctx
+            .api
+            .get("/api/v1/timelines/public?local=true", None)
+            .await
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(said, !listed.is_empty(), "{listed:?}");
+        said
+    }
+
+    assert!(!has_posts(&ctx).await);
+    ctx.api
+        .post_status(&ctx.alice_token, "followers only", "private")
+        .await;
+    ctx.api
+        .post_status(&ctx.alice_token, "@bob hello", "public")
+        .await;
+    assert!(!has_posts(&ctx).await);
+    ctx.api
+        .post_status(&ctx.alice_token, "hello", "public")
+        .await;
+    assert!(has_posts(&ctx).await);
+
+    sqlx::query("UPDATE accounts SET silenced_at = now() WHERE domain IS NULL")
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    assert!(!has_posts(&ctx).await);
+}
+
 /// What the page's `live-feed-access` says is what `/api/v2/instance` does,
 /// but for the remote feed of limited federation mode, which nobody is offered.
 #[tokio::test]
