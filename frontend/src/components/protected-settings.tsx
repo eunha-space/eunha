@@ -88,7 +88,7 @@ export function ProtectedSettings({ token, onKnown }: {
   const onLines: ReactNode[] = [
     t({ id: 'eunha.protected.on_public', defaultMessage: 'Posts that are already public stay public.' }),
     t({ id: 'eunha.protected.on_likes', defaultMessage: 'What you already liked and reposted stays visible. Only new likes and reposts are kept to your followers.' }),
-    t({ id: 'eunha.protected.on_sites', defaultMessage: 'If a follower is outside {name}, your posts are sent to their site. Whoever runs that site could read them, and it may show that they follow you.' }, { name: siteName() }),
+    t({ id: 'eunha.protected.on_sites', defaultMessage: 'Your posts are sent to your followers outside {name} too.' }, { name: siteName() }),
   ]
   const lines = on ? offLines : onLines
 
