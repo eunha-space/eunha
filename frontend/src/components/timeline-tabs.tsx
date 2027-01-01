@@ -133,8 +133,9 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
         >
           {({ isActive }) => (
             // The bar is the name's width and 12px either side of it. A long name
-            // takes some of the others' room, and is cut short before it takes all.
-            <span data-slot="timeline-label" className="relative flex h-full max-w-[calc(100vw-15rem)] min-w-0 items-center px-3 md:max-w-80">
+            // takes some of the others' room, and is cut short before it takes all,
+            // or that of `children`.
+            <span data-slot="timeline-label" className={cn('relative flex h-full min-w-0 items-center px-3 md:max-w-80', children ? 'max-w-[calc(100vw-17rem)]' : 'max-w-[calc(100vw-15rem)]')}>
               <TabName label={tab.label} current={isActive} on="font-bold" off="font-medium" className="truncate" />
               {isActive && (
                 <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 z-10 h-1" />
