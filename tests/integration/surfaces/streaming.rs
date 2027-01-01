@@ -375,6 +375,36 @@ async fn test_public_stream_filters_for_the_viewer() {
     assert_eq!(next_event(&mut ws).await.unwrap()["event"], "update");
 }
 
+/// `exclude_following` in the URL keeps the posts of accounts the viewer follows
+/// off the public streams, and only those.
+#[tokio::test]
+async fn test_public_stream_exclude_following() {
+    let ctx = TestContext::new("stream-not-following").await;
+    let query = format!("access_token={}&exclude_following=true", ctx.bob_token);
+    let (mut ws, _) = tokio_tungstenite::connect_async(ws_request(&ctx, &query))
+        .await
+        .unwrap();
+    send(
+        &mut ws,
+        json!({"type": "subscribe", "stream": "public:local"}),
+    )
+    .await;
+    let mut everyone = ws_connect(&ctx, "public:local", &ctx.bob_token).await;
+
+    ctx.api
+        .post_status(&ctx.alice_token, "before the follow", "public")
+        .await;
+    assert_eq!(next_event(&mut ws).await.unwrap()["event"], "update");
+    assert_eq!(next_event(&mut everyone).await.unwrap()["event"], "update");
+
+    ctx.api.follow(&ctx.bob_token, &ctx.alice_id).await;
+    ctx.api
+        .post_status(&ctx.alice_token, "after the follow", "public")
+        .await;
+    assert_eq!(next_event(&mut everyone).await.unwrap()["event"], "update");
+    assert!(quiet(&mut ws).await);
+}
+
 /// A keyword filter marks a public post with what the streaming server
 /// knows of the filter, and a change to the filters is not sent on.
 #[tokio::test]

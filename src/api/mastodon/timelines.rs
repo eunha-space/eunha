@@ -36,6 +36,10 @@ pub struct PublicTimelineQuery {
     pub remote: Option<bool>,
     #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
     pub only_media: Option<bool>,
+    /// Eunha's: leave out the posts of accounts the viewer follows, which
+    /// their home timeline has.
+    #[serde(default, deserialize_with = "crate::http::extractors::rails::opt_bool")]
+    pub exclude_following: Option<bool>,
 }
 
 /// `to_a_paginated_by_id`: a `min_id` page is fetched oldest first, so it
@@ -85,6 +89,7 @@ pub async fn public_timeline(
     }
     let (local_only, remote_only) = (reach.local_only, reach.remote_only);
     let only_media = q.only_media.unwrap_or(false);
+    let exclude_following = q.exclude_following.unwrap_or(false);
     let viewer_id: Option<i64> = auth.as_ref().map(|Extension(a)| a.account_id);
 
     // min_id: return oldest items just after min_id (ASC); else DESC
@@ -136,6 +141,10 @@ pub async fn public_timeline(
                      SELECT 1 FROM mutes mu
                      WHERE mu.account_id = $6 AND mu.target_account_id = s.account_id
                  ))
+                 AND (NOT $7::bool OR NOT EXISTS (
+                     SELECT 1 FROM follows f
+                     WHERE f.account_id = $6 AND f.target_account_id = s.account_id
+                 ))
                ORDER BY s.id ASC
                LIMIT $3"#,
             local_only,
@@ -144,6 +153,7 @@ pub async fn public_timeline(
             remote_only,
             only_media,
             viewer_id,
+            exclude_following,
         )
         .fetch_all(&state.db)
         .await?
@@ -196,6 +206,10 @@ pub async fn public_timeline(
                      SELECT 1 FROM mutes mu
                      WHERE mu.account_id = $7 AND mu.target_account_id = s.account_id
                  ))
+                 AND (NOT $8::bool OR NOT EXISTS (
+                     SELECT 1 FROM follows f
+                     WHERE f.account_id = $7 AND f.target_account_id = s.account_id
+                 ))
                ORDER BY s.id DESC
                LIMIT $3"#,
             local_only,
@@ -205,6 +219,7 @@ pub async fn public_timeline(
             remote_only,
             only_media,
             viewer_id,
+            exclude_following,
         )
         .fetch_all(&state.db)
         .await?

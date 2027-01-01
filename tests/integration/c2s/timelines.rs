@@ -2904,3 +2904,56 @@ async fn test_home_timeline_with_above() {
     .await;
     assert_eq!(alone[0]["above"], json!({ "posts": [], "skipped": [] }));
 }
+
+/// `exclude_following` leaves the posts of accounts the viewer follows out of
+/// the public timelines, in either direction of paging, and keeps their own.
+#[tokio::test]
+async fn test_public_timeline_exclude_following() {
+    let ctx = TestContext::new("pub-tl-not-following").await;
+    let followed = ctx
+        .api
+        .post_status(&ctx.bob_token, "by someone followed", "public")
+        .await;
+    let own = ctx
+        .api
+        .post_status(&ctx.alice_token, "by the viewer", "public")
+        .await;
+    let (followed, own) = (followed["id"].clone(), own["id"].clone());
+
+    let ids = |query: &'static str, token: Option<String>| {
+        let api = &ctx.api;
+        async move {
+            let page: Vec<Value> = api
+                .get(
+                    &format!("/api/v1/timelines/public?local=true{query}"),
+                    token.as_deref(),
+                )
+                .await
+                .json()
+                .await
+                .unwrap();
+            page.iter().map(|s| s["id"].clone()).collect::<Vec<_>>()
+        }
+    };
+    let alice = || Some(ctx.alice_token.clone());
+
+    // Nobody is followed yet.
+    assert!(ids("&exclude_following=true", alice())
+        .await
+        .contains(&followed));
+
+    ctx.api.follow(&ctx.alice_token, &ctx.bob_id).await;
+    for query in [
+        "&exclude_following=true",
+        "&exclude_following=true&min_id=1",
+    ] {
+        let page = ids(query, alice()).await;
+        assert!(!page.contains(&followed), "{query}");
+        assert!(page.contains(&own), "{query}");
+    }
+    // Mastodon's own answer, for whoever does not ask, and for visitors.
+    assert!(ids("", alice()).await.contains(&followed));
+    assert!(ids("&exclude_following=true", None)
+        .await
+        .contains(&followed));
+}

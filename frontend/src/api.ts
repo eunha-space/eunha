@@ -913,7 +913,8 @@ export async function dismissSuggestion(id: string, token: string): Promise<void
 }
 
 // This server's posts, or only other servers': the federated feed leaves out
-// local posts, which the local feed already shows.
+// local posts, which the local feed already shows. Neither has the posts of
+// people the reader follows, which Following shows.
 export async function getPublicTimeline(
   scope: 'local' | 'remote',
   token?: string,
@@ -921,6 +922,7 @@ export async function getPublicTimeline(
 ): Promise<mastodon.v1.Status[]> {
   return restClient(token).v1.timelines.public.list({
     ...(scope === 'local' ? { local: true } : { remote: true }),
+    ...(token ? { excludeFollowing: true } : {}),
     limit: maxId ? 40 : 20,
     maxId,
   })

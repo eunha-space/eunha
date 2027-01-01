@@ -87,6 +87,30 @@ test('the Elsewhere feed asks only for remote posts', async ({ page }) => {
   expect(asked[0].searchParams.has('local')).toBe(false)
 })
 
+// Following has the posts of the people a member follows, so the other two
+// feeds leave them out, in what they load and in what they stream.
+for (const [path, stream] of [['/local', 'public:local'], ['/public', 'public:remote']]) {
+  test(`${path} is asked for without the posts of people followed`, async ({ page }) => {
+    await signedIn(page)
+    const asked: URL[] = []
+    await page.route('**/api/v1/timelines/public**', (route) => {
+      asked.push(new URL(route.request().url()))
+      return route.fulfill({ json: [] })
+    })
+    const streamed: string[] = []
+    await page.routeWebSocket(/\/api\/v1\/streaming/, (ws) => {
+      ws.onMessage((message) => {
+        const { type, stream } = JSON.parse(String(message))
+        if (type === 'subscribe' && new URL(ws.url()).searchParams.get('exclude_following') === 'true') streamed.push(stream)
+      })
+    })
+    await page.goto(path)
+    await expect(page.getByText('Nothing here from people you don’t follow yet.')).toBeVisible()
+    expect(asked[0].searchParams.get('exclude_following')).toBe('true')
+    await expect.poll(() => streamed).toContain(stream)
+  })
+}
+
 // The advanced layout is off unless asked for, which is the whole point of
 // gating it — the default stays one column.
 test('the advanced layout is opt-in and remembers its panes', async ({ page }) => {

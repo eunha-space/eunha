@@ -36,6 +36,9 @@ const LANDING = 3000
 
 export type TimelineKind = 'home' | 'local' | 'public'
 
+const nothingBeyondFollows = () =>
+  t({ id: 'eunha.status_feed.nothing_beyond_follows', defaultMessage: 'Nothing here from people you don’t follow yet.' })
+
 const EMPTY: Record<TimelineKind, string> = {
   get home() { return t({ id: 'eunha.status_feed.your_home_timeline_is_empty', defaultMessage: 'Your home timeline is empty.' }) },
   get local() { return t({ id: 'eunha.status_feed.nothing_here_yet', defaultMessage: 'Nothing here yet.' }) },
@@ -293,7 +296,7 @@ export function StatusFeed({
         ) : kind === 'home' && token ? (
           <HomeWelcome token={token} onShowPosts={feed.reload} />
         ) : (
-          <EmptyNote>{EMPTY[kind]}</EmptyNote>
+          <EmptyNote>{token && kind !== 'home' ? nothingBeyondFollows() : EMPTY[kind]}</EmptyNote>
         ))}
       <InfiniteScroll
         onLoadMore={feed.loadMore}

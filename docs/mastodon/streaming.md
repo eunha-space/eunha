@@ -158,7 +158,11 @@ server filters `update` and `status.update` for each connection, in this order:
 3.  A post by or mentioning someone the viewer blocks or mutes — expired
     mutes included — by someone who blocks the viewer, or from a domain the
     viewer blocks, is dropped.
-4.  `filtered` is set from the viewer's keyword filters, of any context, with
+4.  With `exclude_following=true` in the connection's URL, a parameter of
+    Eunha's that the web client sends, a post by someone the viewer follows is
+    dropped from the public streams, though not from the hashtag ones. It is
+    for the whole connection, whatever it subscribes to.
+5.  `filtered` is set from the viewer's keyword filters, of any context, with
     the filter reduced to `id`, `title`, `context`, `expires_at` and
     `filter_action`, `keyword_matches` the text that matched and
     `status_matches` null. A filter that blurs has no `filter_action`, as

@@ -1671,6 +1671,7 @@
   "eunha.status_card.turn_off_reposts": "@{name} 님의 재게시 끄기",
   "eunha.status_card.turn_on_reposts": "@{name} 님의 재게시 켜기",
   "eunha.status_card.undo": "실행 취소",
+  "eunha.status_feed.nothing_beyond_follows": "팔로우하지 않는 사람의 글이 아직 없습니다.",
   "eunha.status_feed.nothing_here_yet": "아직 아무것도 없습니다.",
   "eunha.status_feed.show_more_of_thread": "이 스레드의 글 {count}개 더 보기",
   "eunha.status_feed.show_this_thread": "스레드 보기",

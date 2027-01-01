@@ -1790,6 +1790,7 @@
   "eunha.status_card.turn_off_reposts": "Turn off reposts for @{name}",
   "eunha.status_card.turn_on_reposts": "Turn on reposts for @{name}",
   "eunha.status_card.undo": "Undo",
+  "eunha.status_feed.nothing_beyond_follows": "Nothing here from people you don’t follow yet.",
   "eunha.status_feed.nothing_here_yet": "Nothing here yet.",
   "eunha.status_feed.show_more_of_thread": "Show {count, plural, one {# more post} other {# more posts}} in this thread",
   "eunha.status_feed.show_this_thread": "Show this thread",

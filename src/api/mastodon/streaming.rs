@@ -100,6 +100,9 @@ struct Session {
     account_id: i64,
     chosen_languages: Option<Vec<String>>,
     permissions: i64,
+    /// Eunha's `exclude_following` in the URL: whether the public streams leave
+    /// out the posts of accounts this one follows.
+    exclude_following: bool,
     /// `req.cachedFilters`, dropped on `filters_changed`.
     cached_filters: Mutex<Option<Arc<BTreeMap<i64, CachedFilter>>>>,
 }
@@ -149,7 +152,9 @@ async fn account_from_request(
         (None, Some(token)) => token,
         (None, None) => return Err(StreamError::Authentication("Missing access token")),
     };
-    account_from_token(state, token).await
+    let mut session = account_from_token(state, token).await?;
+    session.exclude_following = query.get("exclude_following").is_some_and(|v| is_truthy(v));
+    Ok(session)
 }
 
 /// `accountFromToken`.
@@ -180,6 +185,7 @@ async fn account_from_token(state: &AppState, token: &str) -> Result<Session, St
         account_id: row.account_id,
         chosen_languages: row.chosen_languages,
         permissions: row.permissions,
+        exclude_following: false,
         cached_filters: Mutex::new(None),
     })
 }
@@ -263,6 +269,7 @@ struct FilterOptions {
     needs_filtering: bool,
     filter_local: bool,
     filter_remote: bool,
+    exclude_following: bool,
 }
 
 /// `getFeedAccessSettings`: a feed whose setting is `disabled` is filtered out
@@ -315,6 +322,7 @@ async fn channel_name_to_ids(
                 needs_filtering: true,
                 filter_local: !local,
                 filter_remote: !remote,
+                exclude_following: kind == "public" && session.exclude_following,
             },
         ))
     };
@@ -684,6 +692,20 @@ async fn listen(
     .ok()?;
     if blocked {
         return None;
+    }
+    if options.exclude_following {
+        let following = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM follows WHERE account_id = $1 AND target_account_id = $2) AS "e!""#,
+            session.account_id,
+            author_id,
+        )
+        .fetch_one(&state.db)
+        .await
+        .map_err(|error| tracing::error!(%error, "streaming: could not check follows"))
+        .ok()?;
+        if following {
+            return None;
+        }
     }
     if let Some(domain) = account["acct"].as_str().and_then(|a| a.split('@').nth(1)) {
         let domain_blocked = sqlx::query_scalar!(
