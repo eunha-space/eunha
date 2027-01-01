@@ -66,6 +66,15 @@ for (const path of ['/', '/local', '/about']) {
   })
 }
 
+for (const path of ['/', '/local']) {
+  test(`${path} of a server without posts is headed About`, async ({ page }) => {
+    await arrive(page, 'local_feed', [], path, '<meta name="local-feed-has-posts" content="false" />')
+    const tabs = page.getByRole('navigation', { name: 'Timelines' })
+    await expect(tabs.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page')
+    await expect(tabs.getByRole('link', { name: 'localhost' })).toHaveCount(0)
+  })
+}
+
 test('the sidebar of a server with posts has its timeline and About', async ({ page }) => {
   await arrive(page, 'local_feed', [post], '/', '<meta name="local-feed-has-posts" content="true" />')
   const rail = page.locator('.rail-nav')
