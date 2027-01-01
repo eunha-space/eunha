@@ -168,6 +168,7 @@ pub async fn create_invite(
 ) -> AppResult<Json<InviteResponse>> {
     auth.require_scope("write:accounts")?;
     require_invite_users(&state, auth.account_id).await?;
+    require_invites_admit(&state, &instance).await?;
 
     let comment = req.comment.filter(|c| !c.is_empty());
     if comment
@@ -313,6 +314,28 @@ async fn invite_usage(
 /// this is a setting, not a feature that gets turned off.
 async fn require_invite_users(state: &AppState, account_id: i64) -> AppResult<()> {
     super::admin::require_permission(state, account_id, super::admin::perm::INVITE_USERS).await
+}
+
+/// No invite is made that would admit no one, staff's own and those they hand
+/// out included ([`crate::settings::Snapshot::invites_admit`]).
+pub(crate) async fn require_invites_admit(
+    state: &AppState,
+    instance: &crate::config::InstanceConfig,
+) -> AppResult<()> {
+    if crate::settings::Snapshot::load(state)
+        .await
+        .invites_admit(instance)
+    {
+        return Ok(());
+    }
+    Err(AppError::ForbiddenMsg(
+        if instance.oidc.only() {
+            "Invites cannot be used on this server: its single sign-on is the only way in"
+        } else {
+            "Invites are not needed on this server: anyone may sign up"
+        }
+        .into(),
+    ))
 }
 
 pub fn generate_code() -> String {

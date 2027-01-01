@@ -9,6 +9,7 @@ const MANAGE_INVITES: i64 = 1 << 11;
 #[tokio::test]
 async fn test_admin_invites() {
     let ctx = TestContext::new("srv-invites").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     let made = json_ok(
         ctx.api
             .post_json(

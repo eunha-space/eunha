@@ -209,9 +209,14 @@ When registrations are open — anyone may sign up and no approval is needed —
 an invite admits no one who could not join anyway, so the web client hides
 **Invite people** for everyone, staff included, along with the About page's
 invite links and the administration page's links to the invite pages;
-`/invites` and `/invite-tree` go to the home timeline. The invites API and the
-administration page's invite list stay as they are. An instance that requires
+`/invites` and `/invite-tree` go to the home timeline. An instance that requires
 approval keeps them, since an invite admits its holder without one.
+
+The server makes no invite then either, nor with single sign-on as the only way
+in: `POST /api/v1/invites` and `POST /api/eunha/v1/invite_grants` answer 403,
+to staff too. Apps can tell from `/api/v2/instance`: registrations that are
+enabled without approval, or `registrations.provider_only`. Invites made before
+stay listed and can be expired, and are good again if sign-ups are closed.
 
 **Your invites** leads with the available links and a Copy invite link action.
 When all available links are single-use it says how many people they admit;

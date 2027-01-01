@@ -135,6 +135,8 @@ DELIBERATE_FIELDS = (
     # `accounts-say-whether-they-have-pictures`
     "has_avatar",
     "has_header",
+    # `sign-on-provider-only`
+    "registrations.provider_only",
 )
 
 

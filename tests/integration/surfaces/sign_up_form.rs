@@ -7,6 +7,14 @@ use serde_json::{json, Value};
 
 use crate::helpers::TestContext;
 
+/// An invite of Bob's from before sign-ups were opened, as none is made since.
+async fn bobs_invite_from_before(ctx: &TestContext, body: Value) -> String {
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
+    let code = bobs_invite(ctx, body).await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "open").await;
+    code
+}
+
 async fn bobs_invite(ctx: &TestContext, body: Value) -> String {
     let invite: Value = ctx
         .api
@@ -30,7 +38,7 @@ async fn page(ctx: &TestContext, path: &str) -> String {
 #[tokio::test]
 async fn test_the_form_describes_the_invite() {
     let ctx = TestContext::new("signup-form-invite").await;
-    let code = bobs_invite(&ctx, json!({ "autofollow": true })).await;
+    let code = bobs_invite_from_before(&ctx, json!({ "autofollow": true })).await;
 
     let body = page(&ctx, &format!("/auth/signup?invite={code}")).await;
     assert!(body.contains("Invited by @bob."), "{body}");
@@ -137,7 +145,7 @@ async fn test_the_username_is_checked_as_it_is_typed() {
 #[tokio::test]
 async fn test_an_invite_link_opens_the_form() {
     let ctx = TestContext::new("signup-form-invite-link").await;
-    let code = bobs_invite(&ctx, json!({})).await;
+    let code = bobs_invite_from_before(&ctx, json!({})).await;
     let response = ctx.api.get(&format!("/invite/{code}"), None).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     assert_eq!(

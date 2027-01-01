@@ -1713,6 +1713,8 @@
   "eunha.settings_layout.lists_summary": "Make lists and choose who is in them",
   "eunha.settings_layout.notifications_and_policy_summary": "Email, browser and who to hold back",
   "eunha.settings_layout.privacy_summary": "Protected posts, blocks, filters",
+  "eunha.settings_layout.security": "Security",
+  "eunha.settings_layout.security_summary": "Sessions and authorized apps",
   "eunha.settings_layout.settings_pages": "Settings pages",
   "eunha.settings_layout.statuses_cleanup_summary": "Delete old posts on a schedule",
   "eunha.shortcuts.actions": "Actions",

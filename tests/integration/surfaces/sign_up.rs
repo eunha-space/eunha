@@ -194,6 +194,7 @@ async fn test_signing_up_takes_an_apps_own_token() {
 #[tokio::test]
 async fn test_an_invite_is_used_at_sign_up() {
     let ctx = TestContext::new("signup-invite-uses").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     let invite: Value = ctx
         .api
         .post_json("/api/v1/invites", Some(&ctx.bob_token), &json!({}))

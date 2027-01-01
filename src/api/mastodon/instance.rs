@@ -539,6 +539,7 @@ pub async fn get_instance_v2(
                     .map(|m| crate::formatter::markdown::render_without_images(&m))
             },
             url: None,
+            provider_only: instance.oidc.only(),
         },
         contact: InstanceContact {
             email: settings.site_contact_email(&instance),

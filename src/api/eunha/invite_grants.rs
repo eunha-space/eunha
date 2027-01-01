@@ -76,6 +76,7 @@ pub async fn grant_invites(
     // that are not your own, which is what this does to the furthest extent:
     // it creates them.
     admin::require_permission(&state, auth.account_id, admin::perm::MANAGE_INVITES).await?;
+    crate::api::mastodon::invites::require_invites_admit(&state, &state.instance).await?;
 
     let count = req.count.unwrap_or(0);
     if !(1..=MAX_COUNT).contains(&count) {

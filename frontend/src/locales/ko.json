@@ -1593,6 +1593,8 @@
   "eunha.settings_layout.notifications_and_policy_summary": "이메일, 브라우저, 받을 알림",
   "eunha.settings_layout.privacy_summary": "계정 잠금, 차단, 필터",
   "eunha.settings_layout.settings_pages": "설정 페이지",
+  "eunha.settings_layout.security": "보안",
+  "eunha.settings_layout.security_summary": "세션과 허가한 앱",
   "eunha.settings_layout.statuses_cleanup_summary": "오래된 게시물을 정해진 대로 삭제",
   "eunha.shortcuts.actions": "동작",
   "eunha.shortcuts.block": "작성자 차단",

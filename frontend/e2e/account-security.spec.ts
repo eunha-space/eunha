@@ -183,3 +183,42 @@ test('the password can be typed while the two-factor settings are asked for agai
   await expect(remove).toBeEnabled()
   await expect(section.getByLabel('Current password')).toHaveValue('hunter2hunter2')
 })
+
+test('where the provider is the only way in, no login settings are offered', async ({ page }) => {
+  await signedIn(page)
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.head) return
+      const meta = document.createElement('meta')
+      meta.name = 'sign-up-through-provider-only'
+      meta.content = 'true'
+      document.head.append(meta)
+      observer.disconnect()
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.route('**/api/eunha/v1/sessions', (route) => route.fulfill(json([])))
+  await page.route('**/api/eunha/v1/authorized_applications', (route) => route.fulfill(json([])))
+  const sent: unknown[] = []
+  await page.route('**/api/v1/accounts', async (route) => {
+    sent.push(route.request().postDataJSON())
+    await route.fulfill({ ...json({ error: 'The information you entered was not correct' }), status: 401 })
+  })
+
+  await page.goto('/settings')
+  await expect(page.getByText('Sessions and authorized apps')).toBeVisible()
+  await expect(page.getByText('Password and security')).toHaveCount(0)
+
+  await page.goto('/settings/account')
+  await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Password' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Email address' })).toHaveCount(0)
+
+  // Only the few who have a password are asked for it, once it is missed.
+  await expect(page.getByLabel('Current password')).toHaveCount(0)
+  await page.getByLabel('Confirm username').fill('alice')
+  await page.getByRole('button', { name: 'Delete account' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete account' }).click()
+  await expect(page.getByLabel('Current password')).toBeVisible()
+  expect(sent).toEqual([{ username: 'alice', password: '' }])
+})

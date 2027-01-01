@@ -30,6 +30,7 @@ async fn invites_of(ctx: &TestContext, token: &str) -> Vec<Value> {
 #[tokio::test]
 async fn test_grant_mints_codes_into_a_members_account() {
     let ctx = TestContext::new("invite-grant-one").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     close_invites(&ctx).await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
@@ -74,6 +75,7 @@ async fn test_grant_mints_codes_into_a_members_account() {
 #[tokio::test]
 async fn test_grant_to_everyone() {
     let ctx = TestContext::new("invite-grant-all").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     close_invites(&ctx).await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
@@ -106,6 +108,7 @@ async fn test_grant_to_everyone() {
 #[tokio::test]
 async fn test_grant_and_invite_from_a_form() {
     let ctx = TestContext::new("invite-grant-form").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
     let result: Value = ctx
@@ -150,6 +153,7 @@ async fn test_grant_and_invite_from_a_form() {
 #[tokio::test]
 async fn test_granted_code_nests_the_signup_under_its_holder() {
     let ctx = TestContext::new("invite-grant-tree").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     close_invites(&ctx).await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
@@ -211,6 +215,7 @@ async fn test_granted_code_nests_the_signup_under_its_holder() {
 #[tokio::test]
 async fn test_grant_requires_manage_invites() {
     let ctx = TestContext::new("invite-grant-perm").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
 
     assert_eq!(
         ctx.api
@@ -241,6 +246,7 @@ async fn test_grant_requires_manage_invites() {
 #[tokio::test]
 async fn test_grant_bounds_and_unknown_account() {
     let ctx = TestContext::new("invite-grant-bounds").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
 
     for body in [
@@ -281,6 +287,7 @@ async fn test_grant_bounds_and_unknown_account() {
 #[tokio::test]
 async fn test_public_invite_resolution_tracks_owner_permissions_and_validity() {
     let ctx = TestContext::new("invite-resolution").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     for (token, bypass) in [(&ctx.alice_token, true), (&ctx.bob_token, false)] {
         let invite: Value = ctx
@@ -316,6 +323,7 @@ async fn test_public_invite_resolution_tracks_owner_permissions_and_validity() {
 #[tokio::test]
 async fn test_personal_invite_status_and_expiration_history() {
     let ctx = TestContext::new("invite-status").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     let invite: Value = ctx
         .api
         .post_json(
@@ -482,6 +490,7 @@ async fn test_staff_grants_bypass_review_and_preserve_batches() {
 #[tokio::test]
 async fn test_grant_recipients_match_bulk_eligibility_and_require_staff() {
     let ctx = TestContext::new("grant-recipients").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     assert_eq!(
         ctx.api
@@ -538,6 +547,7 @@ async fn test_grant_recipients_match_bulk_eligibility_and_require_staff() {
 #[tokio::test]
 async fn test_grants_are_listed_and_revocable() {
     let ctx = TestContext::new("invite-grant-revoke").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     ctx.api
         .post_json(
@@ -628,6 +638,7 @@ async fn test_grants_are_listed_and_revocable() {
 #[tokio::test]
 async fn test_a_granted_link_admits_one_person_at_once() {
     let ctx = TestContext::new("invite-grant-race").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
     crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     ctx.api

@@ -1206,3 +1206,36 @@ async fn test_the_only_provider_is_authorized_at_once() {
     let asked = authorization(&beside, &member, &its_own, "").await;
     assert_eq!(asked.status(), StatusCode::OK);
 }
+
+/// With the provider the only way in, no one signs up with an invite, so none
+/// is made; with it beside the form, an invite is as good as ever.
+#[tokio::test]
+async fn test_no_invite_is_made_where_the_provider_is_the_only_way_in() {
+    let provider = spawn_provider().await;
+    for (label, only) in [("sso-invites-only", true), ("sso-invites-beside", false)] {
+        let ctx = context(label, &provider, only).await;
+        crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
+        let instance: serde_json::Value = ctx
+            .api
+            .get("/api/v2/instance", None)
+            .await
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(instance["registrations"]["provider_only"], only);
+        let made = ctx
+            .api
+            .post_json(
+                "/api/v1/invites",
+                Some(&ctx.alice_token),
+                &serde_json::json!({}),
+            )
+            .await;
+        let wanted = if only {
+            StatusCode::FORBIDDEN
+        } else {
+            StatusCode::OK
+        };
+        assert_eq!(made.status(), wanted);
+    }
+}

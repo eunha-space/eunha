@@ -4292,6 +4292,7 @@ async fn test_delete_account_preserves_chained_invite_lineage() {
 #[tokio::test]
 async fn test_delete_account_preserves_invite_lineage() {
     let ctx = TestContext::new("del-acct-lineage").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     let alice_account_id: i64 = ctx.alice_id.parse().unwrap();
     let bob_account_id: i64 = ctx.bob_id.parse().unwrap();
 

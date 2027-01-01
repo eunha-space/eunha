@@ -40,6 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.tsx'
+import { signUpThroughProviderOnly } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 import { FormattedMessage, defineMessage } from 'react-intl'
 import type { MessageDescriptor } from 'react-intl'
@@ -56,6 +57,9 @@ function DeleteAccount({ token }: { token: string }) {
   const username = getMeAccount()?.acct ?? ''
   const [typedUsername, setTypedUsername] = useState('')
   const [password, setPassword] = useState('')
+  // Where the provider is the only way in hardly anyone has a password: it is
+  // asked for once the server turns an answer without it down.
+  const [asksPassword, setAsksPassword] = useState(!signUpThroughProviderOnly())
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -74,6 +78,7 @@ function DeleteAccount({ token }: { token: string }) {
       afterOverlay(() => window.location.assign('/'))
     } catch (e) {
       setConfirming(false)
+      if (e instanceof ApiError && e.status === 401) setAsksPassword(true)
       toast.error(
         e instanceof ApiError && e.status === 401
           ? t({ id: 'mastodon.deletes.challenge_not_passed', defaultMessage: 'The information you entered was not correct' })
@@ -121,24 +126,26 @@ function DeleteAccount({ token }: { token: string }) {
             />
           </p>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="delete-password">{t({ id: 'mastodon.simple_form.labels.defaults.current_password', defaultMessage: 'Current password' })}</Label>
-          <Input
-            id="delete-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <p className="text-muted-foreground text-xs">
-            {t({ id: 'eunha.settings.enter_your_current_password_to_verify', defaultMessage: 'Enter your current password to verify your identity.' })}
-          </p>
-        </div>
+        {asksPassword && (
+          <div className="space-y-1">
+            <Label htmlFor="delete-password">{t({ id: 'mastodon.simple_form.labels.defaults.current_password', defaultMessage: 'Current password' })}</Label>
+            <Input
+              id="delete-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <p className="text-muted-foreground text-xs">
+              {t({ id: 'eunha.settings.enter_your_current_password_to_verify', defaultMessage: 'Enter your current password to verify your identity.' })}
+            </p>
+          </div>
+        )}
         <Button
           type="submit"
           variant="destructive"
-          disabled={!typedUsername.trim() || !password}
+          disabled={!typedUsername.trim() || (asksPassword && !password)}
         >
           {t({ id: 'mastodon.auth.delete_account', defaultMessage: 'Delete account' })}
         </Button>
@@ -293,9 +300,14 @@ export default function Settings({ page }: { page: SettingsPage }) {
           case 'account':
             return (
               <>
-                <EmailSettings token={token} />
-                <PasswordSettings />
-                <TwoFactorSettings token={token} />
+                {/* The provider's to keep, where it is the only way in. */}
+                {!signUpThroughProviderOnly() && (
+                  <>
+                    <EmailSettings token={token} />
+                    <PasswordSettings />
+                    <TwoFactorSettings token={token} />
+                  </>
+                )}
                 <SessionsSettings token={token} />
                 <DeleteAccount token={token} />
               </>

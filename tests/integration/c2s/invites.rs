@@ -7,6 +7,7 @@ use crate::helpers::TestContext;
 #[tokio::test]
 async fn test_invite_lifecycle() {
     let ctx = TestContext::new("invite").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
 
     let invite: Value = ctx
         .api
@@ -57,6 +58,7 @@ async fn test_invite_lifecycle() {
 #[tokio::test]
 async fn test_an_invite_wants_a_functional_inviter() {
     let ctx = TestContext::new("invite-functional").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     let invite: Value = ctx
         .api
         .post_json("/api/v1/invites", Some(&ctx.alice_token), &json!({}))
@@ -86,6 +88,7 @@ async fn test_an_invite_wants_a_functional_inviter() {
 #[tokio::test]
 async fn test_invite_with_options() {
     let ctx = TestContext::new("invite-opts").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
 
     let invite: Value = ctx
         .api
@@ -106,6 +109,7 @@ async fn test_invite_with_options() {
 #[tokio::test]
 async fn test_invite_autofollow_and_comment() {
     let ctx = TestContext::new("invite-autofollow").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
 
     let invite: Value = ctx
         .api
@@ -141,6 +145,7 @@ async fn test_invite_autofollow_and_comment() {
 #[tokio::test]
 async fn test_invite_comment_too_long() {
     let ctx = TestContext::new("invite-longcomment").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
 
     let resp = ctx
         .api
@@ -162,6 +167,7 @@ async fn test_invite_comment_too_long() {
 #[tokio::test]
 async fn test_invite_users_permission() {
     let ctx = TestContext::new("invite-perm").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
 
     // Everyone role as seeded: alice may invite.
     assert_eq!(
@@ -214,6 +220,7 @@ async fn test_invite_users_permission() {
 #[tokio::test]
 async fn test_role_permissions_are_computed() {
     let ctx = TestContext::new("invite-perm-role").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     const INVITE_USERS: i64 = 1 << 16;
 
     async fn permissions(ctx: &TestContext, token: &str) -> i64 {
@@ -254,6 +261,7 @@ async fn test_role_permissions_are_computed() {
 #[tokio::test]
 async fn test_public_invite_link_is_mastodons() {
     let ctx = TestContext::new("invite-public-link").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     let invite: Value = ctx
         .api
         .post_json("/api/v1/invites", Some(&ctx.alice_token), &json!({}))
@@ -332,6 +340,7 @@ async fn test_public_invite_link_is_mastodons() {
 #[tokio::test]
 async fn test_invites_say_who_joined() {
     let ctx = TestContext::new("invite-joined").await;
+    crate::helpers::set_setting(&ctx.db, "registrations_mode", "none").await;
     let invite: Value = ctx
         .api
         .post_json("/api/v1/invites", Some(&ctx.alice_token), &json!({}))
@@ -377,4 +386,34 @@ async fn joined(api: &crate::helpers::ApiClient, token: &str) -> Value {
         .await
         .unwrap();
     list[0]["joined"].clone()
+}
+
+/// While anyone may sign up an invite admits no one who could not join
+/// anyway, so none is made, by staff either.
+#[tokio::test]
+async fn test_no_invite_is_made_while_anyone_may_sign_up() {
+    let ctx = TestContext::new("invite-open").await;
+    crate::helpers::make_admin(&ctx.db, ctx.alice_id.parse().unwrap()).await;
+    for (mode, admits) in [("open", false), ("approved", true), ("none", true)] {
+        crate::helpers::set_setting(&ctx.db, "registrations_mode", mode).await;
+        let wanted = if admits {
+            StatusCode::OK
+        } else {
+            StatusCode::FORBIDDEN
+        };
+        let made = ctx
+            .api
+            .post_json("/api/v1/invites", Some(&ctx.alice_token), &json!({}))
+            .await;
+        assert_eq!(made.status(), wanted, "{mode}");
+        let granted = ctx
+            .api
+            .post_json(
+                "/api/eunha/v1/invite_grants",
+                Some(&ctx.alice_token),
+                &json!({"account_id": ctx.bob_id, "count": 1}),
+            )
+            .await;
+        assert_eq!(granted.status(), wanted, "{mode}");
+    }
 }

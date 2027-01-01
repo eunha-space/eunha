@@ -11,6 +11,7 @@ import { PageBody, PageHeader, usePhonePage } from '@/components/page-header.tsx
 import {
   Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle,
 } from '@/components/ui/item.tsx'
+import { signUpThroughProviderOnly } from '@/lib/server-meta.ts'
 import { t } from '@/i18n.tsx'
 
 type PageLink = {
@@ -29,8 +30,12 @@ export const SETTINGS_PAGES: PageLink[] = [
   {
     to: '/settings/account',
     icon: KeyRound,
-    label: () => t({ id: 'eunha.navigation_bar.account_settings', defaultMessage: 'Password and security' }),
-    summary: () => t({ id: 'eunha.settings_layout.account_summary', defaultMessage: 'Email, password, two-factor, sessions' }),
+    label: () => signUpThroughProviderOnly()
+      ? t({ id: 'eunha.settings_layout.security', defaultMessage: 'Security' })
+      : t({ id: 'eunha.navigation_bar.account_settings', defaultMessage: 'Password and security' }),
+    summary: () => signUpThroughProviderOnly()
+      ? t({ id: 'eunha.settings_layout.security_summary', defaultMessage: 'Sessions and authorized apps' })
+      : t({ id: 'eunha.settings_layout.account_summary', defaultMessage: 'Email, password, two-factor, sessions' }),
   },
   {
     to: '/settings/privacy',

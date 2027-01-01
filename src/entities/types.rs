@@ -484,6 +484,9 @@ pub struct InstanceRegistrations {
     /// Serialized even when absent: Mastodon sends `null`, and a client testing
     /// for the key finds it either way.
     pub url: Option<String>,
+    /// Whether single sign-on is the only way to join and to sign in, so there
+    /// is no password here, nor an invite. Eunha's own.
+    pub provider_only: bool,
 }
 
 #[derive(Debug, Serialize)]

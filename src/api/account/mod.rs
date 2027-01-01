@@ -204,6 +204,7 @@ pub async fn account_home(
             username => session.username,
             notices,
             t_account => locale.t("account"),
+            has_passwords => !state.instance.oidc.only(),
             t_change_password => locale.t("change_password"),
             t_sign_out => locale.t("sign_out"),
             t_go_to_timeline => locale.t("go_to_timeline"),

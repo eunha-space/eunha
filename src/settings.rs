@@ -397,6 +397,13 @@ impl Snapshot {
         RegistrationsMode::parse(&self.string("registrations_mode"))
             .unwrap_or(RegistrationsMode::None)
     }
+
+    /// Whether an invite brings in anyone who could not join without it: not
+    /// while anyone may sign up, nor where the provider is the only way in and
+    /// no one signs up here even with one.
+    pub fn invites_admit(&self, instance: &InstanceConfig) -> bool {
+        !instance.oidc.only() && !self.registrations_mode(instance).open()
+    }
 }
 
 /// [`Snapshot::registrations_mode`] for a caller that reads nothing else.
