@@ -84,8 +84,9 @@ export function TabName({ label, current, on, off, className }: {
 }
 
 /**
- * Following, the site's own feed and Elsewhere as one row of tabs, evenly over
- * the column, the current one in bold over a bar. It stands in for the
+ * Following, the site's own feed and Elsewhere as one row of tabs, each with
+ * as much of the column, whatever its name, for the middle one to be in the
+ * middle, and the current one in bold over a bar. It stands in for the
  * timeline's heading: the tab says which feed this is. Signed out, "/" is
  * the local timeline unless the administrator chose another landing page, so
  * its tab owns that path, except at `/local`, which it then names; a feed the
@@ -114,8 +115,10 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
       data-slot="timeline-tabs"
       className="timeline-tabs frame-bleed relative flex items-stretch gap-1 border-b px-3"
     >
+      {/* As much room as `children` take, where there is any, for the tabs to stay in the middle. */}
+      {children && <div aria-hidden className="min-w-0 shrink basis-6" />}
       {slots.map((tab, i) => tab === null ? (
-        <div key={i} aria-hidden className="flex h-12 flex-auto items-center justify-center px-3">
+        <div key={i} aria-hidden className="flex h-12 flex-1 items-center justify-center px-3">
           <Skeleton className="h-3 w-14" />
         </div>
       ) : (
@@ -126,11 +129,12 @@ export function TimelineTabs({ children }: { children?: ReactNode }) {
           onClick={reclick(tab.to)}
           replace
           end
-          className="text-muted-foreground hover:text-foreground relative flex h-12 min-w-0 flex-auto items-center justify-center text-[0.95rem] no-underline"
+          className="text-muted-foreground hover:text-foreground relative flex h-12 min-w-fit flex-1 items-center justify-center text-[0.95rem] no-underline"
         >
           {({ isActive }) => (
-            // The bar is the name's width and 12px either side of it.
-            <span data-slot="timeline-label" className="relative flex h-full max-w-full min-w-0 items-center px-3">
+            // The bar is the name's width and 12px either side of it. A long name
+            // takes some of the others' room, and is cut short before it takes all.
+            <span data-slot="timeline-label" className="relative flex h-full max-w-[calc(100vw-15rem)] min-w-0 items-center px-3 md:max-w-80">
               <TabName label={tab.label} current={isActive} on="font-bold" off="font-medium" className="truncate" />
               {isActive && (
                 <span aria-hidden data-slot="timeline-indicator" className="bg-primary absolute inset-x-0 bottom-0 z-10 h-1" />

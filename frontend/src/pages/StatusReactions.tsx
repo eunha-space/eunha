@@ -19,7 +19,7 @@ import { AccountListSkeleton, Loading, StatusSkeleton } from '@/components/skele
 import { t } from '@/i18n.tsx'
 
 const tab =
-  'flex-auto border-b-2 border-transparent px-3 py-2 text-center text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
+  'flex-1 border-b-2 border-transparent px-3 py-2 text-center text-sm font-medium text-muted-foreground no-underline hover:text-foreground'
 const cls = ({ isActive }: { isActive: boolean }) =>
   cn(tab, isActive && 'border-primary text-foreground')
 

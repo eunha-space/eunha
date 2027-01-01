@@ -155,7 +155,7 @@ export function ProfileTabs({
               to={viewPath(base, view)}
               replace
               onClick={(event) => go(event, view)}
-              className="text-muted-foreground hover:text-foreground flex flex-auto justify-center text-sm font-medium no-underline"
+              className="text-muted-foreground hover:text-foreground flex flex-1 justify-center text-sm font-medium whitespace-nowrap no-underline"
               aria-current={current === view ? 'page' : undefined}
             >
               <span data-slot="timeline-label" className="relative -mb-px block px-1 pt-3 pb-3.5">
