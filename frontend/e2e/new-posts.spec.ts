@@ -242,13 +242,31 @@ test('what the reader is looking at stays as a reply to it comes', async ({ page
   const before = (await seen.boundingBox())!.y
   server.send('update', reply)
   await expect(text(page, 121)).toHaveCount(1)
-  // In its own place, and over the reply further up.
-  await expect(text(page, 120)).toHaveCount(2)
+  // Once, with the reply under it, which is seen and so not waiting.
+  await expect(text(page, 120)).toHaveCount(1)
   await expect(seen).toBeInViewport()
+  await expect(text(page, 121)).toBeInViewport()
   expect(Math.abs((await seen.boundingBox())!.y - before)).toBeLessThan(2)
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('a conversation further down stays while it is read, and is listed once after', async ({ page }) => {
+  const server = await serve(page, many(120, 20))
+  await scrollDown(page)
+  const at = await page.evaluate(() => {
+    const bar = Math.max(...[...document.querySelectorAll('.timeline-tabs, .page-header-sticky, .mobile-header')].map((el) => el.getBoundingClientRect().bottom), 0)
+    return [...document.querySelectorAll('[data-row]')].find((row) => row.getBoundingClientRect().bottom > bar)!.getAttribute('data-row')
+  })
+  const read = Number(at)
+  const reply = { ...post(121), in_reply_to_id: at, in_reply_to_account_id: '2' }
+  await page.route((url) => url.pathname === '/api/v1/statuses', (r) =>
+    r.fulfill({ json: [{ ...reply, above: { posts: [post(read)], skipped: [] } }] }))
+  server.send('update', reply)
+  await expect(text(page, 121)).toHaveCount(1)
+  await expect(text(page, read)).toHaveCount(2)
   await button(page).click()
   await expect(text(page, 121)).toBeInViewport()
-  await expect(button(page)).toHaveCount(0)
+  await expect(text(page, read)).toHaveCount(1)
 })
 
 test('posts wait under a page’s title until asked for', async ({ page }) => {

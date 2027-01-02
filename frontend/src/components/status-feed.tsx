@@ -198,10 +198,10 @@ export function StatusFeed({
   const besideSidebar = sidebar ?? wide
   const ads = useTimelineAds(kind, token, besideSidebar, top)
   const newcomers = useNewHere(kind === 'local' && newHere && !after ? token : null, top, SUGGESTIONS_AFTER - 1)
-  const drawn = useMemo(
-    () => runs?.map((rows) => withoutRepeats(rows, above, groupBoosts)),
-    [runs, above, groupBoosts],
-  )
+  const drawn = useMemo(() => {
+    const shown = new Set<string>()
+    return runs?.map((rows) => withoutRepeats(rows, above, groupBoosts, shown))
+  }, [runs, above, groupBoosts])
   // The feed's own copy of a post is the one streamed edits reach, so it is
   // drawn above a reply too, now that its own row may be left out.
   const held = useMemo(() => new Map(statuses?.map((s) => [s.id, s])), [statuses])

@@ -27,6 +27,7 @@ export function carryUnread(to: Status, from: Status): Status {
   if (group) groups.set(to, group)
   const cut = cuts.get(from)
   if (cut) cuts.set(to, cut)
+  if (beingRead.has(from)) beingRead.add(to)
   return to
 }
 
@@ -54,6 +55,20 @@ export function putAmong(posts: Status[], items: Status[]) {
   const joins = top !== 0 && items.every((s) => groupOf(s) !== top || isUnread(s))
   const group = joins ? top : ++lastGroup
   for (const post of posts) groups.set(post, group)
+}
+
+// Those of the rows that were on screen when others last went in above: they
+// stay there even if their conversations are among those.
+const beingRead = new WeakSet<Status>()
+
+export const isBeingRead = (status: Status) => beingRead.has(status)
+
+/** Has the posts of `items` with these `ids` be the ones being read. */
+export function setBeingRead(items: Status[], ids: string[]) {
+  for (const item of items) {
+    if (ids.includes(item.id)) beingRead.add(item)
+    else beingRead.delete(item)
+  }
 }
 
 /** `items` in the runs that are gathered apart (`groupOf`). */

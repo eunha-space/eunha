@@ -968,7 +968,7 @@ export function StatusCard({
   return (
     <Card
       ref={setPostEl}
-      data-post=""
+      data-post={status.id}
       tabIndex={-1}
       onClick={openOnClick}
       className={cn(

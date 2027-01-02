@@ -1,6 +1,7 @@
 import type { mastodon } from '../masto.ts'
 import { getStatusesWithAbove } from '../api.ts'
 import type { TimelineRow } from './statuses.ts'
+import { isBeingRead } from './unread-posts.ts'
 
 /**
  * What the home timeline shows above a row that starts with a reply, as X
@@ -74,18 +75,23 @@ export function rowLead(row: TimelineRow): mastodon.v1.Status | undefined {
  * drops it, and with it a reply nothing else on the timeline shows. A boost
  * goes too when a conversation further up has the post it boosts above its
  * newest, unless the reader does not have boosts grouped (`groupBoosts`).
+ *
+ * Posts that went in above others are gathered by themselves (`runsOf`), and
+ * `shown` is what those further up have shown, which this adds to: a
+ * conversation that has a new reply is not listed again where it was, unless it
+ * is on screen there (`isBeingRead`).
  */
 export function withoutRepeats(
   rows: TimelineRow[],
   above: ReadonlyMap<string, Above>,
   groupBoosts: boolean,
+  shown = new Set<string>(),
 ): TimelineRow[] {
-  const shown = new Set<string>()
   const answered = new Set<string>()
   return rows.filter((row) => {
     const posts = row.kind === 'thread' ? row.posts : [row.status]
     if (posts[0].reblog) return !groupBoosts || !answered.has(posts[0].reblog.id)
-    if (posts.every((p) => shown.has(p.id))) return false
+    if (posts.every((p) => shown.has(p.id))) return posts.some(isBeingRead)
     const lead = rowLead(row)
     const before = lead && above.get(lead.id)
     const ids = [...(before?.skipped ?? []), ...[...(before?.posts ?? []), ...posts].map((p) => p.id)]

@@ -14,7 +14,7 @@ import { jump, movesOn, scrollerOf, scrollTopOf } from '@/lib/glide.ts'
 import { scrollToTop } from '@/lib/scroll-to-top.ts'
 import { refreshing } from '@/lib/refresh.ts'
 import { idsOf, rowsOf, staysPut, viewOf } from '@/lib/timeline-view.ts'
-import { carryUnread, cutOf, isUnread, markUnread, putAmong, setCut, unreadPosts, type UnreadPosts } from '@/lib/unread-posts.ts'
+import { carryUnread, cutOf, isUnread, markUnread, putAmong, setBeingRead, setCut, unreadPosts, type UnreadPosts } from '@/lib/unread-posts.ts'
 
 type StatusFeed = {
   items: mastodon.v1.Status[] | null
@@ -125,8 +125,9 @@ const isMessage = (s: mastodon.v1.Status) => (s.reblog ?? s).visibility === 'dir
 // Where the posts on screen are, to be found there again once others have gone
 // in above them: how far down the page has to be for that, or `null` if none of
 // them is left, or only one that has moved up, as a conversation does with a new
-// reply. Not left to the browser, as Safari has no scroll anchoring and others
-// have none at the very top.
+// reply. Where nothing else is between, a post of that is found again in its new
+// row, for the reply to come in under it. Not left to the browser, as Safari has
+// no scroll anchoring and others have none at the very top.
 function holdRows(list: HTMLElement | null, scroller: HTMLElement | null) {
   const target = scroller ?? window
   const edge = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
@@ -140,8 +141,10 @@ function holdRows(list: HTMLElement | null, scroller: HTMLElement | null) {
     .map((row) => ({ row, was: place(row) }))
   return () => {
     for (const { row, was } of rows) {
-      const down = row.isConnected ? place(row) - was : 0
+      const again = row.isConnected ? null : list?.querySelector(`[data-post="${row.getAttribute('data-post')}"]`)
+      const down = row.isConnected || again ? place(again ?? row) - was : 0
       if (down > 0) return from + down
+      if (again && down > -1) return from
     }
     return null
   }
@@ -477,12 +480,28 @@ export function useStatusStreaming({
     if (!enabled) return
     const listeners = new AbortController()
     const onScroll = () => {
-      if (performance.now() - movedAt.current > SETTLED_MS) reach()
+      if (performance.now() - movedAt.current <= SETTLED_MS) return
+      reach()
+      const list = top.current
+      if (!list || !reading.current.length) return
+      // Back up past one, the reader comes to where its conversation is now.
+      const view = viewOf(list)
+      const rows = [...rowsOf(list)]
+      const left = reading.current.filter((ids) => {
+        const row = rows.find((other) => idsOf(other).includes(ids[0]))
+        const newer = list.querySelector(`[data-post="${ids[0]}"]`)
+        if (!row || !newer || row.contains(newer)) return true
+        return newer.getBoundingClientRect().bottom <= view.top && row.getBoundingClientRect().top < view.bottom
+      })
+      if (left.length === reading.current.length) return
+      reading.current = left
+      setBeingRead(latest.current.items ?? [], left.flat())
+      mutate((items) => [...items])
     }
     // A column's own scrolling as well as the page's.
     document.addEventListener('scroll', onScroll, { capture: true, passive: true, signal: listeners.signal })
     return () => listeners.abort()
-  }, [enabled, reach])
+  }, [enabled, mutate, reach, top])
 
   const atRest = useRef(() => {})
   const { restSoon, isTouched } = useAtRest(enabled, () => atRest.current())
@@ -493,9 +512,28 @@ export function useStatusStreaming({
     const all = new Map([...now.current.live, ...now.current.missed].map((s) => [s.id, s]))
     return drawn.current.flatMap((s) => all.get(s.id) ?? [])
   }, [])
+  // The rows that were on screen then, but for one with nothing above it that
+  // they had got to: they go along with that.
+  const reading = useRef<string[][]>([])
+  const readNow = useCallback((list: HTMLElement) => {
+    const view = viewOf(list)
+    const news = new Set(unread.get().map((s) => s.id))
+    const read: string[][] = []
+    let isFirst = true
+    for (const row of rowsOf(list)) {
+      const { top, bottom } = row.getBoundingClientRect()
+      if (top >= view.bottom) break
+      const ids = idsOf(row)
+      if (bottom > view.top && !isFirst) read.push(ids)
+      if (bottom > view.top || !ids.every((id) => news.has(id))) isFirst = false
+    }
+    return read
+  }, [unread])
   // Puts them in on top, not yet got to.
-  const putIn = useCallback((posts: mastodon.v1.Status[]) => {
+  const putIn = useCallback((posts: mastodon.v1.Status[], read: string[][] = []) => {
     putAmong(posts, latest.current.items!)
+    setBeingRead(latest.current.items!, read.flat())
+    reading.current = read
     markUnread(posts)
     const left = (s: mastodon.v1.Status) => !posts.includes(s)
     hold((held) => ({ ...held, live: held.live.filter(left), missed: held.missed.filter(left) }))
@@ -574,10 +612,16 @@ export function useStatusStreaming({
     const place = holdRows(list, scroller)
     const owed = scrollTopOf(target) === over.current.at ? over.current.by : 0
     gliding.current = true
-    flushSync(() => putIn(posts))
+    const read = readNow(list)
+    flushSync(() => putIn(posts, read))
     gliding.current = false
     const down = place()
     if (down === null) return
+    // All that came is a reply to what is on screen, under it.
+    if (down === scrollTopOf(target)) {
+      reach()
+      return
+    }
     if (isIos()) {
       setCut(latest.current.items!, down - scrollTopOf(target))
       cut()
@@ -589,7 +633,7 @@ export function useStatusStreaming({
     jump(target, down + owed)
     const at = scrollTopOf(target)
     over.current = { at, by: down + owed - at }
-  }, [cut, loadPictures, putIn, reach, restSoon, top, uncover, unread, waiting])
+  }, [cut, loadPictures, putIn, reach, readNow, restSoon, top, uncover, unread, waiting])
   atRest.current = putAbove
   useEffect(() => {
     if (posts.length) restSoon()
