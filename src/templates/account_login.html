@@ -2,6 +2,7 @@
 {% block title %}{{ t_sign_in }} · {{ domain }}{% endblock %}
 {% block head %}<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>{% endblock %}
 {% block main %}
+{% from "_providers.html" import buttons %}
 <div class="card">
   <h1>{{ t_sign_in }}</h1>
   <p class="sub">{{ domain }}</p>
@@ -27,9 +28,7 @@
   {% endif %}
   {% if oidc %}
   {% if not oidc.only %}<div class="divider"><span>{{ t('layout.or') }}</span></div>{% endif %}
-  <form class="sso" method="POST" action="/auth/auth/openid_connect">
-    <button type="submit"{% if not oidc.only %} class="outline"{% endif %}>{{ oidc.label }}</button>
-  </form>
+  {{ buttons(oidc.providers, not oidc.only, none, none) }}
   {% endif %}
 </div>
 {% endblock %}

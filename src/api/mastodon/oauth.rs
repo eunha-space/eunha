@@ -1079,9 +1079,10 @@ pub async fn authorize_form(
             return response;
         }
         // `ONE_CLICK_SSO_LOGIN`: straight to the provider, coming back here.
-        if instance.oidc.one_click() {
+        if let Some(provider) = instance.oidc.one_click() {
             let mut response =
-                crate::api::account::oidc::begin(&state, locale, Some(here), None).await;
+                crate::api::account::oidc::begin(&state, &provider, locale, Some(here), None, None)
+                    .await;
             if reauthenticates {
                 set_cookie(
                     &mut response,
@@ -1345,8 +1346,8 @@ async fn record_creating_application(state: &AppState, user_id: i64, app_id: i64
     }
 }
 
-/// Whether the code goes to the single sign-on provider that is the only way
-/// in here, for someone it signs in: it can sign in as them as it is, so
+/// Whether the code goes to a single sign-on provider, where they are the only
+/// way in here, for someone it signs in: it can sign in as them as it is, so
 /// asking them guards nothing (`oauth-sign-on-provider-is-not-asked-about` in
 /// divergences.toml).
 async fn is_sign_on_provider(state: &AppState, redirect_uri: &str, user_id: i64) -> bool {
@@ -1354,19 +1355,23 @@ async fn is_sign_on_provider(state: &AppState, redirect_uri: &str, user_id: i64)
     if !oidc.only() {
         return false;
     }
-    let (Ok(issuer), Ok(redirect)) = (url::Url::parse(&oidc.issuer), url::Url::parse(redirect_uri))
-    else {
+    let Ok(redirect) = url::Url::parse(redirect_uri) else {
         return false;
     };
-    // An opaque origin (`urn:`) equals none, itself included.
-    if issuer.origin() != redirect.origin() {
+    // An opaque origin (`urn:`) equals none, itself included. A provider anyone
+    // can join, such as Google, is not one whose members are this instance's.
+    let Some(provider) = oidc.active_providers().into_iter().find(|provider| {
+        !provider.follow_registrations
+            && url::Url::parse(&provider.issuer)
+                .is_ok_and(|issuer| issuer.origin() == redirect.origin())
+    }) else {
         return false;
-    }
+    };
     sqlx::query_scalar::<_, bool>(
         "SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND provider = $2)",
     )
     .bind(user_id)
-    .bind(crate::api::account::oidc::PROVIDER)
+    .bind(provider.id)
     .fetch_one(&state.db)
     .await
     .unwrap_or(false)
@@ -1569,7 +1574,7 @@ async fn render_authorize(
             lang_url => base.as_str(),
             registrations_open => instance.registrations_open && !instance.oidc.only(),
             signup_url => signup_url,
-            oidc => crate::api::account::oidc::button(instance, locale).map(minijinja::value::Serde),
+            oidc => crate::api::account::oidc::buttons(instance, locale).map(minijinja::value::Serde),
             return_to => base,
             t_sign_in_to => locale.t("sign_in_to").replace("%{domain}", &instance.local_domain),
             t_email => locale.t("email"),

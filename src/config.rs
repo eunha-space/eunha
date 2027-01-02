@@ -658,55 +658,251 @@ pub struct OidcConfig {
     /// `OIDC_SECURITY_ASSUME_EMAIL_IS_VERIFIED=true`: take the provider's
     /// address as confirmed even without `email_verified`.
     pub assume_email_is_verified: bool,
-    /// `OMNIAUTH_ONLY=true`: the provider is the only way in. The sign-in
-    /// pages show its button alone, and no one signs up here.
+    /// `OMNIAUTH_ONLY=true`: the providers are the only way in. The sign-in
+    /// pages show their buttons alone, and no one signs up here.
     pub only: bool,
-    /// `ONE_CLICK_SSO_LOGIN=true`, with `only`: signing in goes straight to
-    /// the provider, without the page with its button.
+    /// `ONE_CLICK_SSO_LOGIN=true`, with `only` and no other provider: signing
+    /// in goes straight to the provider, without the page with its button.
     pub one_click: bool,
+    /// More providers (`[instance.oidc.providers.<id>]`), beside the one above
+    /// or without it: an Eunha addition (`oidc-several-providers` in
+    /// divergences.toml). `google` and `apple` need only their credentials.
+    pub providers: std::collections::BTreeMap<String, OidcProviderConfig>,
+}
+
+/// One of `[instance.oidc.providers]`. What it shares with [`OidcConfig`]
+/// means the same there.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct OidcProviderConfig {
+    /// On unless it says otherwise: the table is there to be used.
+    pub enabled: bool,
+    pub display_name: Option<String>,
+    /// Known for `google` and `apple`.
+    pub issuer: Option<String>,
+    pub client_id: String,
+    /// Not for `apple`, which has the three settings below instead.
+    pub client_secret: String,
+    /// Unset, `https://{web_domain}/auth/auth/{id}/callback`.
+    pub redirect_uri: Option<String>,
+    pub scope: Option<String>,
+    pub prompt: Option<String>,
+    pub uid_field: Option<String>,
+    pub username_claim: Option<String>,
+    pub assume_email_is_verified: bool,
+    /// Whether someone with no account here signs up by the instance's own
+    /// form and rules, as at a provider where anyone can have an account.
+    /// Unset, so for `google` and `apple` and not for others.
+    pub follow_registrations: Option<bool>,
+    /// Apple's team, the key made for Sign in with Apple, and its `.p8` file's
+    /// contents: what its client secrets are signed with.
+    pub team_id: String,
+    pub key_id: String,
+    pub private_key: String,
+}
+
+impl Default for OidcProviderConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            display_name: None,
+            issuer: None,
+            client_id: String::new(),
+            client_secret: String::new(),
+            redirect_uri: None,
+            scope: None,
+            prompt: None,
+            uid_field: None,
+            username_claim: None,
+            assume_email_is_verified: false,
+            follow_registrations: None,
+            team_id: String::new(),
+            key_id: String::new(),
+            private_key: String::new(),
+        }
+    }
+}
+
+/// OmniAuth's name for Mastodon's one provider: `identities.provider`,
+/// `login_activities.provider` and a segment of its paths.
+pub const OPENID_CONNECT: &str = "openid_connect";
+
+/// How a provider knows Eunha at its token endpoint.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OidcSecret {
+    /// Sent with HTTP Basic authentication.
+    Shared(String),
+    /// A token signed with the key, made for each request.
+    Apple {
+        team_id: String,
+        key_id: String,
+        private_key: String,
+    },
+}
+
+/// A provider set up to sign people in, its defaults filled in.
+#[derive(Debug, Clone)]
+pub struct OidcProvider {
+    /// `identities.provider`, and a segment of its paths.
+    pub id: String,
+    pub name: String,
+    pub issuer: String,
+    pub client_id: String,
+    pub secret: OidcSecret,
+    pub redirect_uri: Option<String>,
+    /// The scopes asked for, `openid` first.
+    pub scopes: Vec<String>,
+    pub prompt: Option<String>,
+    pub uid_field: String,
+    pub username_claim: Option<String>,
+    pub assume_email_is_verified: bool,
+    pub follow_registrations: bool,
+}
+
+fn given(value: &Option<String>) -> Option<String> {
+    value.clone().filter(|value| !value.is_empty())
+}
+
+/// Scopes split on commas, as Mastodon splits them, or spaces, with `openid`
+/// first when it is not among them.
+fn oidc_scopes(scope: &str) -> Vec<String> {
+    let mut scopes: Vec<String> = scope
+        .split([',', ' '])
+        .map(str::trim)
+        .filter(|scope| !scope.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if !scopes.iter().any(|scope| scope == "openid") {
+        scopes.insert(0, "openid".to_owned());
+    }
+    scopes
+}
+
+/// Whether a provider can have the id: a path segment and a name in
+/// `identities`, and none that Mastodon's other strategies write there, whose
+/// rows are not this provider's.
+fn oidc_provider_id(id: &str) -> bool {
+    id.len() <= 32
+        && id.starts_with(|c: char| c.is_ascii_lowercase())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && !matches!(id, OPENID_CONNECT | "saml" | "cas" | "ldap" | "pam")
+}
+
+impl OidcProviderConfig {
+    /// The provider, when it is on and has all it needs.
+    fn resolve(&self, id: &str) -> Option<OidcProvider> {
+        let (name, issuer, scope) = match id {
+            "google" => ("Google", "https://accounts.google.com", "openid,email"),
+            "apple" => ("Apple", "https://appleid.apple.com", "openid,email"),
+            _ => (id, "", "openid,profile,email"),
+        };
+        let secret = if id == "apple" {
+            OidcSecret::Apple {
+                team_id: self.team_id.clone(),
+                key_id: self.key_id.clone(),
+                // An environment variable may hold its newlines escaped.
+                private_key: self.private_key.replace("\\n", "\n"),
+            }
+        } else {
+            OidcSecret::Shared(self.client_secret.clone())
+        };
+        let has_secret = match &secret {
+            OidcSecret::Shared(secret) => !secret.is_empty(),
+            OidcSecret::Apple {
+                team_id,
+                key_id,
+                private_key,
+            } => !team_id.is_empty() && !key_id.is_empty() && !private_key.is_empty(),
+        };
+        let issuer = given(&self.issuer).unwrap_or_else(|| issuer.to_owned());
+        if !self.enabled
+            || !oidc_provider_id(id)
+            || issuer.is_empty()
+            || self.client_id.is_empty()
+            || !has_secret
+        {
+            return None;
+        }
+        let follow_registrations = self
+            .follow_registrations
+            .unwrap_or(matches!(id, "google" | "apple"));
+        Some(OidcProvider {
+            id: id.to_owned(),
+            name: given(&self.display_name).unwrap_or_else(|| name.to_owned()),
+            issuer,
+            client_id: self.client_id.clone(),
+            secret,
+            redirect_uri: given(&self.redirect_uri),
+            scopes: oidc_scopes(given(&self.scope).as_deref().unwrap_or(scope)),
+            prompt: given(&self.prompt),
+            uid_field: given(&self.uid_field).unwrap_or_else(|| "sub".to_owned()),
+            // The sign-up form asks for the username.
+            username_claim: given(&self.username_claim).filter(|_| !follow_registrations),
+            assume_email_is_verified: self.assume_email_is_verified,
+            follow_registrations,
+        })
+    }
 }
 
 impl OidcConfig {
-    /// Whether the provider is set up to sign people in.
-    pub fn active(&self) -> bool {
-        self.enabled
+    /// Mastodon's one provider, when it is set up to sign people in.
+    fn mastodon(&self) -> Option<OidcProvider> {
+        let active = self.enabled
             && !self.issuer.is_empty()
             && !self.client_id.is_empty()
-            && !self.client_secret.is_empty()
+            && !self.client_secret.is_empty();
+        active.then(|| OidcProvider {
+            id: OPENID_CONNECT.to_owned(),
+            name: given(&self.display_name).unwrap_or_else(|| "OpenID Connect".to_owned()),
+            issuer: self.issuer.clone(),
+            client_id: self.client_id.clone(),
+            secret: OidcSecret::Shared(self.client_secret.clone()),
+            redirect_uri: given(&self.redirect_uri),
+            scopes: oidc_scopes(self.scope.as_deref().unwrap_or("openid,profile,email")),
+            prompt: given(&self.prompt),
+            uid_field: given(&self.uid_field).unwrap_or_else(|| "sub".to_owned()),
+            username_claim: given(&self.username_claim),
+            assume_email_is_verified: self.assume_email_is_verified,
+            follow_registrations: false,
+        })
     }
 
-    /// `OMNIAUTH_ONLY`, for a provider that is on.
-    pub fn only(&self) -> bool {
-        self.active() && self.only
+    /// Every provider set up to sign people in, in the order of their buttons.
+    pub fn active_providers(&self) -> Vec<OidcProvider> {
+        self.mastodon()
+            .into_iter()
+            .chain(
+                self.providers
+                    .iter()
+                    .filter_map(|(id, provider)| provider.resolve(id)),
+            )
+            .collect()
     }
 
-    /// `ONE_CLICK_SSO_LOGIN`, which Mastodon honours only with `only`.
-    pub fn one_click(&self) -> bool {
-        self.only() && self.one_click
-    }
-
-    /// The scopes asked for, `openid` first.
-    pub fn scopes(&self) -> Vec<String> {
-        let mut scopes: Vec<String> = self
-            .scope
-            .as_deref()
-            .unwrap_or("openid,profile,email")
-            .split([',', ' '])
-            .map(str::trim)
-            .filter(|scope| !scope.is_empty())
-            .map(str::to_owned)
-            .collect();
-        if !scopes.iter().any(|scope| scope == "openid") {
-            scopes.insert(0, "openid".to_owned());
+    /// The provider `id`, when it is set up to sign people in.
+    pub fn provider(&self, id: &str) -> Option<OidcProvider> {
+        if id == OPENID_CONNECT {
+            self.mastodon()
+        } else {
+            self.providers.get(id)?.resolve(id)
         }
-        scopes
     }
 
-    pub fn uid_field(&self) -> &str {
-        self.uid_field
-            .as_deref()
-            .filter(|field| !field.is_empty())
-            .unwrap_or("sub")
+    /// `OMNIAUTH_ONLY`, for an instance with a provider that is on.
+    pub fn only(&self) -> bool {
+        self.only && !self.active_providers().is_empty()
+    }
+
+    /// The provider signing in goes straight to: `ONE_CLICK_SSO_LOGIN`, which
+    /// Mastodon honours only with `only` and a single provider.
+    pub fn one_click(&self) -> Option<OidcProvider> {
+        if !(self.only && self.one_click) {
+            return None;
+        }
+        let mut providers = self.active_providers();
+        (providers.len() == 1).then(|| providers.remove(0))
     }
 }
 
@@ -1285,5 +1481,78 @@ mod domain_tests {
         assert!(split.is_local_domain("example.com/"));
         assert!(!split.is_local_domain("social.example.com"));
         assert!(split.is_web_domain("Social.Example.com"));
+    }
+}
+
+#[cfg(test)]
+mod oidc_tests {
+    use super::OidcConfig;
+
+    #[test]
+    fn providers_stand_beside_mastodons_or_alone() {
+        let config: OidcConfig = toml::from_str(
+            r#"
+            only = true
+            one_click = true
+            [providers.google]
+            client_id = "g"
+            client_secret = "s"
+            [providers.apple]
+            client_id = "a"
+            team_id = "T"
+            key_id = "K"
+            "#,
+        )
+        .unwrap();
+        // Apple lacks its key, which leaves Google alone.
+        let google = config.one_click().unwrap();
+        assert_eq!(google.id, "google");
+        assert_eq!(google.issuer, "https://accounts.google.com");
+        assert_eq!(google.scopes, ["openid", "email"]);
+        assert!(google.follow_registrations && config.only());
+        assert!(config.provider("apple").is_none());
+
+        let config: OidcConfig = toml::from_str(
+            r#"
+            enabled = true
+            issuer = "https://naru.pub/oidc"
+            client_id = "n"
+            client_secret = "s"
+            only = true
+            one_click = true
+            [providers.work]
+            issuer = "https://work.example"
+            client_id = "w"
+            client_secret = "s"
+            [providers.saml]
+            issuer = "https://work.example"
+            client_id = "w"
+            client_secret = "s"
+            [providers.google]
+            enabled = false
+            client_id = "g"
+            client_secret = "s"
+            "#,
+        )
+        .unwrap();
+        let ids: Vec<_> = config
+            .active_providers()
+            .into_iter()
+            .map(|provider| (provider.id, provider.follow_registrations))
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                ("openid_connect".to_owned(), false),
+                ("work".to_owned(), false)
+            ]
+        );
+        assert!(config.one_click().is_none());
+    }
+
+    #[test]
+    fn only_closes_nothing_without_a_provider() {
+        let config: OidcConfig = toml::from_str("only = true").unwrap();
+        assert!(!config.only());
     }
 }

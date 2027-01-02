@@ -33,6 +33,9 @@ struct Provider {
     key: Option<rsa::RsaPrivateKey>,
     /// How many times the keys were fetched.
     jwks_fetches: usize,
+    /// As Apple does it: no user info endpoint, the claims in the ID token,
+    /// the client secret in the form and no PKCE.
+    apple: bool,
 }
 
 type Shared = Arc<Mutex<Provider>>;
@@ -92,8 +95,11 @@ async fn spawn_provider() -> FakeProvider {
         .route(
             "/.well-known/openid-configuration",
             get(|State(shared): State<Shared>| async move {
-                let issuer = shared.lock().unwrap().issuer.clone();
-                Json(serde_json::json!({
+                let (issuer, apple) = {
+                    let shared = shared.lock().unwrap();
+                    (shared.issuer.clone(), shared.apple)
+                };
+                let mut document = serde_json::json!({
                     "issuer": issuer,
                     "authorization_endpoint": format!("{issuer}/authorize"),
                     "token_endpoint": format!("{issuer}/token"),
@@ -102,7 +108,14 @@ async fn spawn_provider() -> FakeProvider {
                     "response_types_supported": ["code"],
                     "subject_types_supported": ["public"],
                     "id_token_signing_alg_values_supported": ["RS256"],
-                }))
+                });
+                if apple {
+                    document
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("userinfo_endpoint");
+                }
+                Json(document)
             }),
         )
         .route(
@@ -130,16 +143,21 @@ async fn spawn_provider() -> FakeProvider {
                             base64::engine::general_purpose::STANDARD
                                 .encode(format!("{CLIENT_ID}:{CLIENT_SECRET}"))
                         );
-                        if headers.get("authorization").and_then(|v| v.to_str().ok())
-                            != Some(basic.as_str())
-                        {
+                        let provider = shared.lock().unwrap();
+                        let known = if provider.apple {
+                            form.get("client_secret")
+                                .is_some_and(|secret| secret.split('.').count() == 3)
+                        } else {
+                            headers.get("authorization").and_then(|v| v.to_str().ok())
+                                == Some(basic.as_str())
+                        };
+                        if !known {
                             return (AxumStatus::UNAUTHORIZED, "client").into_response();
                         }
-                        let provider = shared.lock().unwrap();
                         let verifier = form.get("code_verifier").cloned().unwrap_or_default();
                         let challenge = B64.encode(sha2::Sha256::digest(verifier.as_bytes()));
                         if form.get("code").map(String::as_str) != Some("the-code")
-                            || challenge != provider.challenge
+                            || (!provider.apple && challenge != provider.challenge)
                         {
                             return (
                                 AxumStatus::BAD_REQUEST,
@@ -153,18 +171,19 @@ async fn spawn_provider() -> FakeProvider {
                             .duration_since(std::time::UNIX_EPOCH)
                             .unwrap()
                             .as_secs();
-                        let id_token = jwt(
-                            provider.key.as_ref().unwrap(),
-                            &provider.kid,
-                            &serde_json::json!({
-                                "iss": provider.issuer,
-                                "aud": CLIENT_ID,
-                                "sub": provider.claims["sub"],
-                                "iat": now,
-                                "exp": now + 300,
-                                "nonce": provider.nonce,
-                            }),
-                        );
+                        let mut claims = serde_json::json!({
+                            "iss": provider.issuer,
+                            "aud": CLIENT_ID,
+                            "sub": provider.claims["sub"],
+                            "iat": now,
+                            "exp": now + 300,
+                            "nonce": provider.nonce,
+                        });
+                        if provider.apple {
+                            claims["email"] = provider.claims["email"].clone();
+                            claims["email_verified"] = provider.claims["email_verified"].clone();
+                        }
+                        let id_token = jwt(provider.key.as_ref().unwrap(), &provider.kid, &claims);
                         Json(serde_json::json!({
                             "access_token": "the-access-token",
                             "token_type": "Bearer",
@@ -1238,4 +1257,411 @@ async fn test_no_invite_is_made_where_the_provider_is_the_only_way_in() {
         };
         assert_eq!(made.status(), wanted);
     }
+}
+
+// ── Several providers ─────────────────────────────────────────────────────────
+
+/// An instance with Mastodon's provider, Google and Apple, each served here.
+struct Several {
+    ctx: TestContext,
+    naru: FakeProvider,
+    google: FakeProvider,
+    apple: FakeProvider,
+}
+
+async fn several(label: &str, only: bool) -> Several {
+    use p256::pkcs8::EncodePrivateKey as _;
+    let (naru, google, apple) = tokio::join!(spawn_provider(), spawn_provider(), spawn_provider());
+    apple.shared.lock().unwrap().apple = true;
+    let issuers = [&naru, &google, &apple].map(|provider| provider.issuer.clone());
+    let private_key = p256::SecretKey::from_slice(&[7; 32])
+        .unwrap()
+        .to_pkcs8_pem(Default::default())
+        .unwrap()
+        .to_string();
+    let ctx = TestContext::with_instance_config(label, move |instance| {
+        let [naru, google, apple] = issuers;
+        instance.oidc = eunha::config::OidcConfig {
+            enabled: true,
+            display_name: Some("Naru".into()),
+            issuer: naru,
+            client_id: CLIENT_ID.into(),
+            client_secret: CLIENT_SECRET.into(),
+            username_claim: Some("preferred_username".into()),
+            only,
+            one_click: only,
+            providers: [
+                (
+                    "google".to_owned(),
+                    eunha::config::OidcProviderConfig {
+                        issuer: Some(google),
+                        client_id: CLIENT_ID.into(),
+                        client_secret: CLIENT_SECRET.into(),
+                        ..Default::default()
+                    },
+                ),
+                (
+                    "apple".to_owned(),
+                    eunha::config::OidcProviderConfig {
+                        issuer: Some(apple),
+                        client_id: CLIENT_ID.into(),
+                        team_id: "TEAM".into(),
+                        key_id: "KEY".into(),
+                        private_key,
+                        ..Default::default()
+                    },
+                ),
+            ]
+            .into(),
+            ..Default::default()
+        };
+    })
+    .await;
+    Several {
+        ctx,
+        naru,
+        google,
+        apple,
+    }
+}
+
+/// The `name=value` of a cookie a response sets.
+fn cookie_of(response: &reqwest::Response, name: &str) -> Option<String> {
+    response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .map(|v| v.split(';').next().unwrap().to_owned())
+        .find(|v| v.starts_with(&format!("{name}=")) && !v.ends_with('='))
+}
+
+/// A sign-in at `/auth/auth/{id}` as `claims`, to the callback's response.
+/// `session` is the browser's `account_session` cookie, if it is signed in.
+async fn sign_in_at(
+    ctx: &TestContext,
+    provider: &FakeProvider,
+    id: &str,
+    claims: serde_json::Value,
+    form: &[(&str, &str)],
+    session: Option<&str>,
+) -> reqwest::Response {
+    provider.shared.lock().unwrap().claims = claims;
+    let started = ctx
+        .api
+        .http
+        .post(ctx.api.url(&format!("/auth/auth/{id}")))
+        .header("host", &ctx.api.host)
+        .header("cookie", session.unwrap_or_default())
+        .form(form)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(started.status(), StatusCode::FOUND);
+    let cookie = cookie_of(&started, "oidc_state").expect("a state cookie");
+    let location = url::Url::parse(started.headers()["location"].to_str().unwrap()).unwrap();
+    assert!(
+        location.as_str().starts_with(&provider.issuer),
+        "{location}"
+    );
+    let query: std::collections::HashMap<_, _> = location.query_pairs().into_owned().collect();
+    let apple = {
+        let mut shared = provider.shared.lock().unwrap();
+        shared.nonce = query["nonce"].clone();
+        shared.challenge = query.get("code_challenge").cloned().unwrap_or_default();
+        shared.apple
+    };
+    let callback = if apple {
+        // Apple posts its answer, from a page of its own, so the browser
+        // sends no cookie with it.
+        assert_eq!(query["response_mode"], "form_post");
+        assert!(!query.contains_key("code_challenge"));
+        let posted = ctx
+            .api
+            .http
+            .post(ctx.api.url(&format!("/auth/auth/{id}/callback")))
+            .header("host", &ctx.api.host)
+            .form(&[("code", "the-code"), ("state", &query["state"])])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(posted.status(), StatusCode::SEE_OTHER);
+        posted.headers()["location"].to_str().unwrap().to_owned()
+    } else {
+        format!(
+            "/auth/auth/{id}/callback?code=the-code&state={}",
+            urlencoding::encode(&query["state"])
+        )
+    };
+    ctx.api
+        .http
+        .get(ctx.api.url(&callback))
+        .header("host", &ctx.api.host)
+        .header(
+            "cookie",
+            match session {
+                Some(session) => format!("{cookie}; {session}"),
+                None => cookie,
+            },
+        )
+        .send()
+        .await
+        .unwrap()
+}
+
+/// The sign-up form, posted with the cookie that says who the provider sent.
+async fn finish_sign_up(
+    ctx: &TestContext,
+    ticket: &str,
+    username: &str,
+    invite: Option<&str>,
+) -> reqwest::Response {
+    let mut form = vec![
+        ("identity", "1"),
+        ("username", username),
+        ("agreement", "1"),
+        // Not who the provider says it is, and so not listened to.
+        ("email", "mallory@example.com"),
+    ];
+    form.extend(invite.map(|code| ("invite_code", code)));
+    ctx.api
+        .http
+        .post(ctx.api.url("/auth"))
+        .header("host", &ctx.api.host)
+        .header("cookie", ticket)
+        .form(&form)
+        .send()
+        .await
+        .unwrap()
+}
+
+async fn page(ctx: &TestContext, path: &str, cookie: &str) -> String {
+    ctx.api
+        .http
+        .get(ctx.api.url(path))
+        .header("host", &ctx.api.host)
+        .header("cookie", cookie)
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn test_every_provider_has_its_button_and_one_click_waits_for_a_choice() {
+    let all = several("sso-several-pages", true).await;
+    // With several to choose from, `one_click` has nowhere to go straight to.
+    let login = all.ctx.api.get("/account/login", None).await;
+    assert_eq!(login.status(), StatusCode::OK);
+    let login = login.text().await.unwrap();
+    for (id, label) in [
+        ("openid_connect", "Sign in with Naru"),
+        ("google", "Sign in with Google"),
+        ("apple", "Sign in with Apple"),
+    ] {
+        assert!(login.contains(label), "{label}");
+        assert!(
+            login.contains(&format!("action=\"/auth/auth/{id}\"")),
+            "{id}"
+        );
+    }
+    assert!(!login.contains("name=\"password\""));
+    let unknown = all
+        .ctx
+        .api
+        .http
+        .post(all.ctx.api.url("/auth/auth/github"))
+        .header("host", &all.ctx.api.host)
+        .form(&[("return_to", "/")])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+}
+
+/// Someone new from Google or Apple chooses a username on the sign-up form,
+/// and is signed in by their identity there from then on, `only` or not.
+#[tokio::test]
+async fn test_google_and_apple_sign_up_by_the_form() {
+    let all = several("sso-several-sign-up", true).await;
+    crate::helpers::set_setting(&all.ctx.db, "registrations_mode", "open").await;
+    for (provider, id, verified) in [
+        (&all.google, "google", serde_json::json!(true)),
+        // Apple has said it as a string.
+        (&all.apple, "apple", serde_json::json!("true")),
+    ] {
+        let username = format!("from_{id}");
+        let email = format!("{id}@example.com");
+        let claims = serde_json::json!({
+            "sub": format!("{id}-uid"),
+            "name": "Their Legal Name",
+            "email": email,
+            "email_verified": verified,
+        });
+        let asked = sign_in_at(&all.ctx, provider, id, claims.clone(), &[], None).await;
+        assert_eq!(asked.status(), StatusCode::FOUND, "{id}");
+        assert_eq!(asked.headers()["location"], "/auth/signup?identity=1");
+        assert!(crate::helpers::session_cookie_of(&asked).is_none());
+        let ticket = cookie_of(&asked, "oidc_sign_up").expect("a ticket");
+        let form = page(&all.ctx, "/auth/signup?identity=1", &ticket).await;
+        assert!(form.contains(&email), "{form}");
+        assert!(form.contains("name=\"username\""));
+        assert!(!form.contains("name=\"password\""));
+
+        let made = finish_sign_up(&all.ctx, &ticket, &username, None).await;
+        assert!(crate::helpers::session_cookie_of(&made).is_some(), "{id}");
+        let (saved, confirmed, password, display_name): (String, bool, String, String) =
+            sqlx::query_as(
+                "SELECT u.email, u.confirmed_at IS NOT NULL, u.encrypted_password, a.display_name
+                 FROM users u JOIN accounts a ON a.id = u.account_id
+                 JOIN identities i ON i.user_id = u.id
+                 WHERE a.username = $1 AND i.provider = $2 AND i.uid = $3",
+            )
+            .bind(&username)
+            .bind(id)
+            .bind(format!("{id}-uid"))
+            .fetch_one(&all.ctx.db)
+            .await
+            .unwrap();
+        assert_eq!(saved, email);
+        assert!(confirmed);
+        assert_eq!((password.as_str(), display_name.as_str()), ("", ""));
+        // The ticket is spent.
+        let again = finish_sign_up(&all.ctx, &ticket, "another", None).await;
+        assert!(!again.status().is_success() && !again.status().is_redirection());
+
+        let back = sign_in_at(
+            &all.ctx,
+            provider,
+            id,
+            claims,
+            &[("return_to", "/home")],
+            None,
+        )
+        .await;
+        assert_eq!(back.headers()["location"], "/home");
+        assert!(crate::helpers::session_cookie_of(&back).is_some());
+    }
+}
+
+/// Anyone can have a Google account, so it opens no door the instance keeps
+/// closed: an invite does, and review still reviews.
+#[tokio::test]
+async fn test_google_follows_the_registrations_mode() {
+    let all = several("sso-several-closed", false).await;
+    let claims = |uid: &str| {
+        serde_json::json!({
+            "sub": uid,
+            "email": format!("{uid}@example.com"),
+            "email_verified": true,
+        })
+    };
+    crate::helpers::set_setting(&all.ctx.db, "registrations_mode", "none").await;
+    let asked = sign_in_at(&all.ctx, &all.google, "google", claims("closed"), &[], None).await;
+    let ticket = cookie_of(&asked, "oidc_sign_up").unwrap();
+    let form = page(&all.ctx, "/auth/signup?identity=1", &ticket).await;
+    assert!(!form.contains("name=\"username\""));
+    let refused = finish_sign_up(&all.ctx, &ticket, "closed", None).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+
+    sqlx::query(
+        "INSERT INTO invites (code, user_id, created_at, updated_at)
+         VALUES ('ssoinvite', (SELECT id FROM users WHERE account_id = $1), now(), now())",
+    )
+    .bind(all.ctx.alice_id.parse::<i64>().unwrap())
+    .execute(&all.ctx.db)
+    .await
+    .unwrap();
+    let asked = sign_in_at(
+        &all.ctx,
+        &all.google,
+        "google",
+        claims("invited"),
+        &[("invite", "ssoinvite")],
+        None,
+    )
+    .await;
+    assert_eq!(
+        asked.headers()["location"],
+        "/auth/signup?identity=1&invite=ssoinvite"
+    );
+    let ticket = cookie_of(&asked, "oidc_sign_up").unwrap();
+    let made = finish_sign_up(&all.ctx, &ticket, "invited", Some("ssoinvite")).await;
+    assert!(crate::helpers::session_cookie_of(&made).is_some());
+
+    crate::helpers::set_setting(&all.ctx.db, "registrations_mode", "approved").await;
+    let asked = sign_in_at(
+        &all.ctx,
+        &all.google,
+        "google",
+        claims("waiting"),
+        &[],
+        None,
+    )
+    .await;
+    let ticket = cookie_of(&asked, "oidc_sign_up").unwrap();
+    let made = finish_sign_up(&all.ctx, &ticket, "waiting", None).await;
+    assert_eq!(made.headers()["location"], "/account");
+    let approved: bool =
+        sqlx::query_scalar("SELECT approved FROM users WHERE email = 'waiting@example.com'")
+            .fetch_one(&all.ctx.db)
+            .await
+            .unwrap();
+    assert!(!approved);
+}
+
+/// An account has as many ways in as it is linked to, and an address alone
+/// links nothing.
+#[tokio::test]
+async fn test_an_account_is_linked_to_several_providers() {
+    let all = several("sso-several-link", false).await;
+    let made = sign_in_at(
+        &all.ctx,
+        &all.naru,
+        "openid_connect",
+        serde_json::json!({
+            "sub": "at-naru",
+            "preferred_username": "member",
+            "email": "member@example.com",
+            "email_verified": true,
+        }),
+        &[],
+        None,
+    )
+    .await;
+    let session = crate::helpers::session_cookie_of(&made).expect("a session");
+    let google = serde_json::json!({
+        "sub": "at-google",
+        "email": "member@example.com",
+        "email_verified": true,
+    });
+    let taken = sign_in_at(&all.ctx, &all.google, "google", google.clone(), &[], None).await;
+    assert_eq!(taken.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(crate::helpers::session_cookie_of(&taken).is_none());
+
+    let account = page(&all.ctx, "/account", &session).await;
+    assert!(account.contains("You can sign in with Naru."), "{account}");
+    assert!(account.contains("Connect Google") && account.contains("Connect Apple"));
+    let linked = sign_in_at(
+        &all.ctx,
+        &all.google,
+        "google",
+        google,
+        &[("return_to", "/account")],
+        Some(&session),
+    )
+    .await;
+    assert_eq!(linked.headers()["location"], "/account");
+    let providers: Vec<String> = sqlx::query_scalar(
+        "SELECT i.provider FROM identities i JOIN users u ON u.id = i.user_id
+         WHERE u.email = 'member@example.com' ORDER BY i.provider",
+    )
+    .fetch_all(&all.ctx.db)
+    .await
+    .unwrap();
+    assert_eq!(providers, ["google", "openid_connect"]);
+    let account = page(&all.ctx, "/account", &session).await;
+    assert!(account.contains("You can sign in with Google."));
 }

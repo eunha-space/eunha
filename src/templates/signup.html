@@ -1,6 +1,7 @@
 {% extends "_layout.html" %}
 {% block title %}{{ t_create_account }} — {{ instance_domain }}{% endblock %}
 {% block main %}
+{% from "_providers.html" import buttons %}
 <div class="card">
   <h1>{{ t_create_account }}</h1>
   <p class="sub">{{ instance_domain }}{% if instance_title %} · {{ instance_title }}{% endif %}</p>
@@ -11,12 +12,14 @@
   {% if invited_by %}
   <div class="notice" role="status">{{ invited_by }}{% if invite_autofollow %} {{ t_invite_autofollow }}{% endif %}{% if ask_reason %} {{ t_invite_review }}{% endif %}</div>
   {% endif %}
+  {% if identity_notice %}<div class="notice" role="status">{{ identity_notice }}</div>{% endif %}
   <div id="signup-error" class="error" role="alert" hidden></div>
   <form id="signup-form" method="POST" action="/auth{% if post_lang %}?lang={{ post_lang }}{% endif %}" novalidate
         data-taken="{{ t_err_username_taken }}"
         data-server-error="{{ t_err_server }}"
         data-available="{{ t_username_available }}">
     {% if invite %}<input type="hidden" name="invite_code" value="{{ invite }}">{% endif %}
+    {% if identity_notice %}<input type="hidden" name="identity" value="1">{% endif %}
     <div class="field">
       <label for="username">{{ t_username }}</label>
       <input type="text" id="username" name="username" required autocomplete="off"
@@ -28,12 +31,15 @@
       <p class="field-note field-error" id="username-error" hidden></p>
       <p class="field-note field-ok" id="username-ok" hidden></p>
     </div>
+    {% if ask_email %}
     <div class="field">
       <label for="email">{{ t_email }}</label>
-      <input type="email" id="email" name="email" required autocomplete="username"
+      <input type="email" id="email" name="email" required autocomplete="username" value="{{ email }}"
              aria-describedby="email-error">
       <p class="field-note field-error" id="email-error" hidden></p>
     </div>
+    {% endif %}
+    {% if not identity_notice %}
     <div class="field">
       <label for="password">{{ t_password }}</label>
       <input type="password" id="password" name="password" required minlength="8" maxlength="72"
@@ -42,6 +48,7 @@
       <p class="field-note field-error" id="password-error" hidden></p>
       <label class="agreement"><input type="checkbox" id="show-password"> {{ t_show_password }}</label>
     </div>
+    {% endif %}
     {% if min_age is not none %}
     <div class="field">
       <label for="date_of_birth">{{ t_date_of_birth }}</label>
@@ -65,11 +72,16 @@
 
     <button type="submit" id="signup-btn">{% if ask_reason %}{{ t_apply_for_account }}{% else %}{{ t_create_account }}{% endif %}</button>
   </form>
+  {% if providers %}
+  <div class="divider"><span>{{ t('layout.or') }}</span></div>
+  {{ buttons(providers, true, none, invite) }}
+  {% endif %}
   <p class="footer">{{ t_already_account }} <a href="/account/login">{{ t_sign_in }}</a></p>
   {% else %}
   <p class="closed-msg">{{ t_registrations_closed }}</p>
   <form method="GET" action="/auth/signup">
     <input type="hidden" name="lang" value="{{ lang }}">
+    {% if identity_notice %}<input type="hidden" name="identity" value="1">{% endif %}
     <div class="field">
       <label for="invite">{{ t_invite_code }}</label>
       <input type="text" id="invite" name="invite" required autocomplete="off">
@@ -153,7 +165,8 @@
 
   // Typed once, and shown to check it, rather than typed twice.
   var password = document.getElementById('password');
-  document.getElementById('show-password').addEventListener('change', function () {
+  var showPassword = document.getElementById('show-password');
+  if (showPassword) showPassword.addEventListener('change', function () {
     password.type = this.checked ? 'text' : 'password';
   });
   ['email', 'password', 'date_of_birth', 'reason', 'agreement'].forEach(function (name) {
@@ -169,8 +182,10 @@
       return;
     }
     // Back to a password field, which is what a browser offers to save.
-    password.type = 'password';
-    document.getElementById('show-password').checked = false;
+    if (password) {
+      password.type = 'password';
+      showPassword.checked = false;
+    }
     button.disabled = true;
     // `HX-Request` asks `POST /auth` to say where to go next rather than
     // send the browser there, which may be an app's own address.

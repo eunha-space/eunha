@@ -1,6 +1,7 @@
 {% extends "_layout.html" %}
 {% block title %}{{ t_sign_in_to }}{% endblock %}
 {% block main %}
+{% from "_providers.html" import buttons %}
 <div class="card">
   <h1>{{ t_sign_in_to }}</h1>
   {% if continue_to %}<p class="sub">{{ continue_to }}</p>{% endif %}
@@ -32,10 +33,7 @@
   {% endif %}
   {% if oidc %}
   {% if not oidc.only %}<div class="divider"><span>{{ t('layout.or') }}</span></div>{% endif %}
-  <form class="sso" method="POST" action="/auth/auth/openid_connect">
-    <input type="hidden" name="return_to" value="{{ return_to }}">
-    <button type="submit"{% if not oidc.only %} class="outline"{% endif %}>{{ oidc.label }}</button>
-  </form>
+  {{ buttons(oidc.providers, not oidc.only, return_to, none) }}
   {% endif %}
   {% if registrations_open %}
   <div class="signup">

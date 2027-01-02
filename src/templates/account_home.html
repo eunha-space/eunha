@@ -9,6 +9,7 @@
         hx-on::after-request="clearElkAndGo()">{{ t_sign_out }}</button>
 {% endblock %}
 {% block main %}
+{% from "_providers.html" import buttons %}
 <div class="content">
   <h1>@{{ username }}</h1>
   {% for notice in notices %}<div class="notice" role="status">{{ notice }}</div>{% endfor %}
@@ -17,5 +18,12 @@
     <a class="nav-link" href="/">{{ t_go_to_timeline }}</a>
     <a class="nav-link" href="/account/delete">{{ t_delete_account }}</a>
   </nav>
+  {% if linked or linkable %}
+  <section class="sign-in-methods">
+    <h2>{{ t_sign_in_methods }}</h2>
+    {% for line in linked %}<p>{{ line }}</p>{% endfor %}
+    {% if linkable %}{{ buttons(linkable, true, "/account", none) }}{% endif %}
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

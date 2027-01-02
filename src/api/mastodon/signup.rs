@@ -28,6 +28,9 @@ use urlencoding;
 pub struct SignUpQuery {
     invite: Option<String>,
     lang: Option<String>,
+    /// Set for someone a single sign-on provider sent here, new to this
+    /// instance (`oidc::Ticket`).
+    identity: Option<String>,
 }
 
 /// `GET /api/eunha/v1/invite?invite=`: whether a code is good for use, who
@@ -156,7 +159,16 @@ pub async fn signup_get(
     // `check_enabled_registrations`: with `omniauth_only?` no one signs up
     // here, invite or not, so the form is not offered at all: Rails'
     // `redirect_to root_path`, a 302.
-    if instance.oidc.only() {
+    let external = if q.identity.is_some() {
+        match crate::api::account::oidc::ticket(&state, &headers).await {
+            Some(external) => Some(external),
+            // It took too long, or is done with: start again.
+            None => return Redirect::to("/account/login").into_response(),
+        }
+    } else {
+        None
+    };
+    if instance.oidc.only() && external.is_none() {
         return (
             axum::http::StatusCode::FOUND,
             [(axum::http::header::LOCATION, "/")],
@@ -211,6 +223,7 @@ pub async fn signup_get(
         invitation.as_ref(),
         locale,
         &form,
+        external.as_ref(),
     )
     .await
 }
@@ -412,6 +425,9 @@ pub struct ApiCreateAccountForm {
     /// `users.time_zone`; a name Rails would not know is dropped, as
     /// `User` normalizes it.
     pub time_zone: Option<String>,
+    /// The sign-up form's word that a single sign-on provider sent the browser
+    /// (`oidc::Ticket`), which `POST /auth` checks. The API ignores it.
+    pub identity: Option<String>,
 }
 
 /// `validates :agreement, acceptance: { accept: [true, 'true', '1'] }`.
@@ -639,19 +655,24 @@ pub struct SignUpApp {
 /// and, for an app, the access token it is handed back — in one transaction;
 /// then, as the commit's callbacks do, `account.created` and the confirmation
 /// mail.
+///
+/// `ticket` is who a single sign-on provider says it is: they get no password,
+/// an address the provider vouches for needs no confirming, and their identity
+/// there is linked to the account.
 pub async fn register(
     state: &AppState,
     instance: &crate::config::InstanceConfig,
     form: &ApiCreateAccountForm,
     sign_up_ip: Option<std::net::IpAddr>,
     app: Option<SignUpApp>,
+    ticket: Option<&crate::api::account::oidc::Ticket>,
 ) -> Result<Registered, SignupError> {
     // A staff-granted code that another sign-up used up between the check
     // and the insert: start again, and this time it is a code no longer good
     // for use, which Mastodon's rules then decide for exactly as they would
     // for someone who arrived after it was used.
     for _ in 0..2 {
-        match register_once(state, instance, form, sign_up_ip, app.clone()).await {
+        match register_once(state, instance, form, sign_up_ip, app.clone(), ticket).await {
             Err(SignupError::GrantedInviteUsedUp) => continue,
             result => return result,
         }
@@ -665,6 +686,7 @@ async fn register_once(
     form: &ApiCreateAccountForm,
     sign_up_ip: Option<std::net::IpAddr>,
     app: Option<SignUpApp>,
+    ticket: Option<&crate::api::account::oidc::Ticket>,
 ) -> Result<Registered, SignupError> {
     if !state.growth_limits.registrations() {
         return Err(AppError::Unprocessable("Registrations are closed because this instance is over its user allowance. Its owner can review usage or upgrade the plan on Eunha Space.".into()).into());
@@ -683,7 +705,7 @@ async fn register_once(
     // `check_enabled_registrations`: `allowed_registration?` — registrations
     // open, or an invite good for use, and no IP block on signing up.
     // `omniauth_only?`: no one signs up but through the provider.
-    if instance.oidc.only()
+    if (instance.oidc.only() && ticket.is_none())
         || !(instance.registrations_open || valid_invitation)
         || crate::http::remote_ip::sign_up_blocked(state, sign_up_ip).await
     {
@@ -692,7 +714,8 @@ async fn register_once(
 
     // `normalizes :username, with: squish`: the case is kept as entered.
     let username = form.username.trim().to_string();
-    let email = form.email.trim().to_lowercase();
+    let verified_email = ticket.and_then(|ticket| ticket.verified_email());
+    let email = verified_email.unwrap_or(&form.email).trim().to_lowercase();
     // `locale` as given, none when not, for `I18n.default_locale` to stand
     // in; one Mastodon is not offered in becomes none as the user is saved.
     let locale = form.locale.clone().filter(|l| !l.is_empty());
@@ -719,7 +742,10 @@ async fn register_once(
             errors.add_as("email", email_label, "invalid", "is invalid");
         }
     }
-    validate_password(&mut errors, &form.password);
+    // `password_required?` is false for an external user.
+    if ticket.is_none() {
+        validate_password(&mut errors, &form.password);
+    }
 
     // The account's, filed under `username` (`'account.username': :username`).
     validate_username(state, &mut errors, &username).await?;
@@ -766,13 +792,19 @@ async fn register_once(
             });
 
     // `self.disabled ||= !approved && Setting.postpone_confirmation_emails`:
-    // someone waiting for approval hears nothing until they are approved.
-    let disabled =
-        !approved && crate::settings::boolean(state, "postpone_confirmation_emails").await;
+    // someone waiting for approval hears nothing until they are approved. With
+    // the address confirmed already, there is no mail to postpone.
+    let disabled = !approved
+        && verified_email.is_none()
+        && crate::settings::boolean(state, "postpone_confirmation_emails").await;
 
-    let password_hash = crypto::hash_password(&form.password)
-        .await
-        .map_err(|_| AppError::Internal(anyhow::anyhow!("password hashing failed")))?;
+    let password_hash = if ticket.is_none() {
+        crypto::hash_password(&form.password)
+            .await
+            .map_err(|_| AppError::Internal(anyhow::anyhow!("password hashing failed")))?
+    } else {
+        String::new()
+    };
     let reason = form
         .reason
         .as_deref()
@@ -808,7 +840,8 @@ async fn register_once(
             time_zone: time_zone.as_deref(),
             confirmed: false,
             // `mails_disabled?`: no link, and so no `confirmation_sent_at`.
-            confirmation_token: (!disabled).then_some(confirmation_token.as_str()),
+            confirmation_token: (!disabled && verified_email.is_none())
+                .then_some(confirmation_token.as_str()),
             account_id: None,
         },
         prepared,
@@ -849,6 +882,22 @@ async fn register_once(
         .execute(&mut *tx)
         .await?;
     }
+    if let Some(ticket) = ticket {
+        let linked = crate::api::account::oidc::link_identity(
+            &mut *tx,
+            &ticket.provider,
+            &ticket.identity.uid,
+            created.user_id,
+        )
+        .await?;
+        // The form was sent twice, and the other one made the account.
+        if !linked {
+            return Err(AppError::Unprocessable(
+                "This identity already has an account. Please sign in.".into(),
+            )
+            .into());
+        }
+    }
     // `AppSignUpService#create_access_token!`.
     let token = match &app {
         Some(app) => {
@@ -884,7 +933,12 @@ async fn register_once(
     )
     .await;
     crate::fasp::events::account_created(state, created.account_id).await;
-    if let Err(error) =
+    if verified_email.is_some() {
+        // `user.mark_email_as_confirmed!`.
+        if let Err(error) = crate::accounts::confirm_user(state, created.user_id, false).await {
+            tracing::error!(error = %format!("{error:#}"), "could not confirm a new external account");
+        }
+    } else if let Err(error) =
         crate::accounts::send_confirmation_instructions(state, created.user_id).await
     {
         tracing::error!(error = %format!("{error:#}"), "could not send confirmation instructions");
@@ -986,6 +1040,7 @@ pub async fn api_create_account(
             id: app_id,
             scopes: app_scopes,
         }),
+        None,
     )
     .await?;
     let token = registered
@@ -1237,16 +1292,29 @@ async fn render(
     invitation: Option<&Invitation>,
     locale: crate::i18n::locale::Locale,
     form: &FormRequirements,
+    external: Option<&(
+        crate::config::OidcProvider,
+        crate::api::account::oidc::Ticket,
+    )>,
 ) -> Response {
     // Only a code good for use goes along with the sign-up; with another, the
     // form is the one anyone would get.
     let invite = if invitation.is_some() { invite } else { "" };
     let enc_invite = urlencoding::encode(invite);
     // Where the language switcher reloads the form from.
-    let lang_url = if invite.is_empty() {
-        "/auth/signup".to_owned()
-    } else {
-        format!("/auth/signup?invite={enc_invite}")
+    let lang_url = match (external.is_some(), invite.is_empty()) {
+        (false, true) => "/auth/signup".to_owned(),
+        (false, false) => format!("/auth/signup?invite={enc_invite}"),
+        (true, true) => "/auth/signup?identity=1".to_owned(),
+        (true, false) => format!("/auth/signup?identity=1&invite={enc_invite}"),
+    };
+    use crate::api::account::oidc;
+    let identity_notice =
+        external.map(|(provider, ticket)| oidc::signing_up_notice(provider, ticket, locale));
+    let verified_email = external.and_then(|(_, ticket)| ticket.verified_email());
+    let providers = match external {
+        Some(_) => Vec::new(),
+        None => oidc::sign_up_buttons(instance, locale),
     };
     // `auth.user_agreement_html`, or `user_privacy_agreement_html` when there
     // are no terms of service.
@@ -1276,6 +1344,10 @@ async fn render(
             instance_domain => &instance.local_domain,
             show_form,
             post_lang => form.picked_language,
+            identity_notice,
+            ask_email => verified_email.is_none(),
+            email => external.and_then(|(_, ticket)| ticket.identity.email.as_deref()),
+            providers => minijinja::value::Serde(providers),
             ask_reason => form.ask_reason,
             invite,
             error,

@@ -199,6 +199,18 @@ impl Locale {
             // ── single sign-on (api::account::oidc) ─────────────────────────
             (Self::En, "sign_in_with") => "Sign in with %{provider}",
             (Self::Ko, "sign_in_with") => "%{provider}(으)로 로그인",
+            (Self::En, "sign_up_with") => "Sign up with %{provider}",
+            (Self::Ko, "sign_up_with") => "%{provider}(으)로 가입",
+            (Self::En, "signing_up_with") => "Signing up with %{provider}.",
+            (Self::Ko, "signing_up_with") => "%{provider}(으)로 가입합니다.",
+            (Self::En, "signing_up_with_email") => "Signing up with %{provider} as %{email}.",
+            (Self::Ko, "signing_up_with_email") => "%{provider}(으)로 가입합니다. 이메일: %{email}",
+            (Self::En, "sign_in_methods") => "Sign-in methods",
+            (Self::Ko, "sign_in_methods") => "로그인 수단",
+            (Self::En, "signs_in_with") => "You can sign in with %{provider}.",
+            (Self::Ko, "signs_in_with") => "%{provider}(으)로 로그인할 수 있습니다.",
+            (Self::En, "link_provider") => "Connect %{provider}",
+            (Self::Ko, "link_provider") => "%{provider} 연결",
             (Self::En, "password_sign_in_staff_only") => {
                 "Only staff can sign in with a password here. Use the button below."
             }
@@ -207,6 +219,12 @@ impl Locale {
             }
             (Self::En, "oidc_failed") => "Could not sign in. Please try again.",
             (Self::Ko, "oidc_failed") => "로그인하지 못했습니다. 다시 시도해 주세요.",
+            (Self::En, "oidc_email_taken") => {
+                "An account here already has this email address. Sign in to it with its password, then connect the service from your account page."
+            }
+            (Self::Ko, "oidc_email_taken") => {
+                "이 이메일 주소를 쓰는 계정이 이미 있습니다. 그 계정의 비밀번호로 로그인한 다음 계정 페이지에서 연결하세요."
+            }
             (Self::En, "oidc_provider_error") => {
                 "Could not reach the sign-in service. Please try again later."
             }

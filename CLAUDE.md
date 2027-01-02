@@ -120,8 +120,9 @@ Running an instance:
     keys, the sign-in steps after the password, sessions, and the applications a
     member makes for bots (Settings → Development).
  -  *docs/operating/single-sign-on.md*: OpenID Connect sign-in
-    (`[instance.oidc]`, Mastodon's `OIDC_*`), the accounts it makes and
-    links, and renames by `username_claim`.
+    (`[instance.oidc]`, Mastodon's `OIDC_*`), Google, Apple and other
+    providers beside it, the accounts they make and link, and renames by
+    `username_claim`.
  -  *docs/operating/translation.md*: DeepL, LibreTranslate and Claude, and what
     `POST /api/v1/statuses/:id/translate` translates.
  -  *docs/operating/update-notices.md*: the optional update check.

@@ -2025,6 +2025,31 @@ evidence = "tests/integration/surfaces/single_sign_on.rs"
 since = "5.0.4"
 
 [[divergence]]
+id = "oidc-several-providers"
+kind = "addition"
+summary = "An instance can have several OpenID Connect providers, Google and Apple among them, whose new members sign up by the form"
+mastodon = """
+Has one OpenID Connect provider, `openid_connect`, beside one each for SAML \
+and CAS. Whoever it signs in with no account gets one at once, approved, \
+whatever the registrations mode."""
+eunha = """
+Has that one, and any number more in `[instance.oidc.providers]`, each with \
+its own `identities.provider` and paths. With `follow_registrations`, which \
+Google and Apple have unless it is turned off, someone new is sent to the \
+sign-up form, and its rules and the registrations mode apply; the address the \
+provider verified is confirmed, and the account has no password. Mastodon \
+keeps the rows of providers it does not know, and does not sign their \
+members in."""
+why = """
+People have a Google or Apple account already, and some instances want those \
+beside their own provider. Anyone can have one, though, so making an account \
+for whoever comes back from there would open a closed instance to everyone, \
+and neither gives a username to make it with."""
+files = ["config/initializers/3_omniauth.rb", "app/models/concerns/user/omniauthable.rb"]
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.4"
+
+[[divergence]]
 id = "oidc-discovery-and-pkce-always"
 kind = "behaviour"
 summary = "OpenID Connect always discovers the provider and uses PKCE, and does not take the avatar"
@@ -2036,7 +2061,8 @@ the token endpoint other ways (`OIDC_CLIENT_AUTH_METHOD`). A new account \
 downloads the provider's `picture` as its avatar."""
 eunha = """
 Reads the provider's discovery document always, uses PKCE (S256), a nonce \
-and HTTP Basic client authentication always, and reads none of the \
+and HTTP Basic client authentication always (Apple, which takes neither PKCE \
+nor Basic, has the nonce and its signed client secret), and reads none of the \
 endpoint, response type, response mode or client authentication \
 variables. A new account has no avatar until its owner sets one."""
 why = """

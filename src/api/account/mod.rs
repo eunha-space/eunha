@@ -50,8 +50,11 @@ pub fn router() -> Router {
                 .patch(setup_post),
         )
         .route("/account/logout", post(logout_post))
-        .route(oidc::START_PATH, post(oidc::start))
-        .route(oidc::CALLBACK_PATH, get(oidc::callback))
+        .route(oidc::START_ROUTE, post(oidc::start))
+        .route(
+            oidc::CALLBACK_ROUTE,
+            get(oidc::callback).post(oidc::posted_callback),
+        )
         .route("/backups/{id}/download", get(backup_download))
         .route("/account/password", get(password_page).post(password_post))
         .route("/account/delete", get(delete_page).post(delete_post))
@@ -193,6 +196,7 @@ pub async fn account_home(
 
     let domain = instance.local_domain.to_owned();
     let notices = status_notices(&state, session.user_id, locale).await;
+    let (linked, linkable) = oidc::links(&state, session.user_id, locale).await;
 
     let html = templates::page(
         &state,
@@ -205,6 +209,9 @@ pub async fn account_home(
             notices,
             t_account => locale.t("account"),
             has_passwords => !state.instance.oidc.only(),
+            linked,
+            linkable => minijinja::value::Serde(linkable),
+            t_sign_in_methods => locale.t("sign_in_methods"),
             t_change_password => locale.t("change_password"),
             t_sign_out => locale.t("sign_out"),
             t_go_to_timeline => locale.t("go_to_timeline"),
@@ -296,8 +303,13 @@ pub async fn login_page(
     let password_form = query.password.as_deref() == Some("1");
     // `ONE_CLICK_SSO_LOGIN`: straight to the provider, unless there is
     // something to say first, or the password form was asked for.
-    if instance.oidc.one_click() && notice.is_empty() && error.is_empty() && !password_form {
-        return oidc::begin(&state, locale, stored_location(&headers), None).await;
+    if let Some(provider) = instance
+        .oidc
+        .one_click()
+        .filter(|_| notice.is_empty() && error.is_empty() && !password_form)
+    {
+        let return_to = stored_location(&headers);
+        return oidc::begin(&state, &provider, locale, return_to, None, None).await;
     }
 
     let html = templates::page(
@@ -310,7 +322,7 @@ pub async fn login_page(
             error,
             notice,
             password_form,
-            oidc => oidc::button(&instance, locale).map(minijinja::value::Serde),
+            oidc => oidc::buttons(&instance, locale).map(minijinja::value::Serde),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
             t_sign_in => locale.t("sign_in"),
@@ -353,7 +365,7 @@ async fn login_refused(
             error,
             // The form posted, so it stays.
             password_form => true,
-            oidc => oidc::button(instance, locale).map(minijinja::value::Serde),
+            oidc => oidc::buttons(instance, locale).map(minijinja::value::Serde),
             t_email => locale.t("email"),
             t_password => locale.t("password"),
             t_sign_in => locale.t("sign_in"),
@@ -1096,8 +1108,22 @@ pub async fn registration_post(
     let instance = crate::settings::Snapshot::load(&state)
         .await
         .amend(&instance);
+    // Someone who came from a provider, which says who they are there.
+    let external = if form.identity.is_some() {
+        let Some(external) = oidc::ticket(&state, &headers).await else {
+            let locale = Locale::from_request(None, &headers);
+            return crate::error::AppError::Unprocessable(locale.t("oidc_failed").into())
+                .into_response();
+        };
+        Some(external)
+    } else {
+        None
+    };
+    let ticket = external.as_ref().map(|(_, ticket)| ticket);
     let registered =
-        match crate::api::mastodon::signup::register(&state, &instance, &form, ip, None).await {
+        match crate::api::mastodon::signup::register(&state, &instance, &form, ip, None, ticket)
+            .await
+        {
             Ok(registered) => registered,
             Err(error) => return error.into_response(),
         };
@@ -1138,7 +1164,30 @@ pub async fn registration_post(
     if authorizing.is_some() {
         cookies::append(&mut h, &cookies::expired(RETURN_TO_COOKIE));
     }
-    let target = authorizing.as_deref().unwrap_or("/auth/setup");
+    let mut target = authorizing.as_deref().unwrap_or("/auth/setup").to_owned();
+    if let Some(ticket) = ticket {
+        oidc::record_login(&state, &ticket.provider, registered.user_id, ip, user_agent).await;
+        cookies::append(&mut h, &oidc::spend_ticket(&state, &headers).await);
+        // Nothing to set up with an address the provider vouched for: where
+        // the sign-in was going, or what the account waits for.
+        if ticket.verified_email().is_some() {
+            let approved: bool = sqlx::query_scalar("SELECT approved FROM users WHERE id = $1")
+                .bind(registered.user_id)
+                .fetch_one(&state.db)
+                .await
+                .unwrap_or(false);
+            target = if approved {
+                cookies::append(&mut h, &cookies::expired(RETURN_TO_COOKIE));
+                ticket
+                    .return_to
+                    .clone()
+                    .unwrap_or_else(|| "/start".to_owned())
+            } else {
+                "/account".to_owned()
+            };
+        }
+    }
+    let target = target.as_str();
     if is_htmx(&headers) {
         if let Ok(target) = HeaderValue::from_str(target) {
             h.insert(HeaderName::from_static("hx-redirect"), target);

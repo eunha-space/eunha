@@ -27,6 +27,7 @@ macro_rules! templates {
 
 const TEMPLATES: &[(&str, &str)] = templates![
     "_layout.html",
+    "_providers.html",
     "authorize.html",
     "authorize_reauth.html",
     "authorize_consent.html",

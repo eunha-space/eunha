@@ -292,7 +292,8 @@ pub struct ChangeUsernameForm {
 /// divergences.toml): for a single sign-on provider whose usernames change.
 /// The account's actor id is numeric, so only its handle changes, and an
 /// `Update` tells the servers that know it (`accounts::rename_local`). An
-/// account linked to the OpenID Connect provider takes a name up to 63
+/// account linked to Mastodon's OpenID Connect provider, or to one with a
+/// `username_claim`, takes a name up to 63
 /// characters, as `username_claim` does; any other, up to 30.
 pub async fn change_user_username(
     state: AppState,
@@ -310,12 +311,21 @@ pub async fn change_user_username(
         .ok_or_else(|| {
             AppError::BadRequest("param is missing or the value is empty: username".into())
         })?;
-    let single_sign_on = sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND provider = $2)
-           AS "linked!""#,
-        s.user.id,
-        crate::api::account::oidc::PROVIDER,
+    let mut providers = vec![crate::config::OPENID_CONNECT.to_owned()];
+    providers.extend(
+        state
+            .instance
+            .oidc
+            .active_providers()
+            .into_iter()
+            .filter(|provider| provider.username_claim.is_some())
+            .map(|provider| provider.id),
+    );
+    let single_sign_on: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM identities WHERE user_id = $1 AND provider = ANY($2))",
     )
+    .bind(s.user.id)
+    .bind(providers)
     .fetch_one(&state.db)
     .await?;
     let limit = if single_sign_on {

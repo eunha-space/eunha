@@ -393,10 +393,37 @@ button.danger,
   margin-top: 0.6rem;
 }
 
-/* A single sign-on provider's button: outlined under the password form, the
-   page's one button when the provider is the only way in. */
-form.sso button.outline {
+/* The single sign-on providers' buttons: outlined under the password form, and
+   the page's own when they are the only way in. */
+.providers {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.divider + .providers {
   margin-top: 1.25rem;
+}
+
+.provider-mark {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-inline-end: 0.5rem;
+}
+
+.sign-in-methods {
+  margin-top: 2rem;
+}
+
+.sign-in-methods h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+}
+
+.sign-in-methods p {
+  margin-bottom: 0.75rem;
+}
+
+form.sso button.outline {
   background: transparent;
   color: var(--foreground);
   border: 1px solid var(--border);

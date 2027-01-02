@@ -6,6 +6,8 @@ Mastodon does with OmniAuth's `openid_connect` strategy. Eunha keeps
 Mastodon's contract, so a database moves between the two with its
 sign-ins: the same `identities` rows, the same paths, and the same
 settings, read from Mastodon's `OIDC_*` variables or from `[instance.oidc]`.
+It can have more providers beside that one, or instead of it, such as
+[Google and Apple](#google-apple-and-other-providers).
 
 
 Settings
@@ -51,11 +53,109 @@ token that arrives in that time is checked with the keys the last one
 brought.
 
 
+Google, Apple and other providers
+---------------------------------
+
+Mastodon has one OpenID Connect provider. Eunha takes any number more, each a
+table under `[instance.oidc.providers]` named by its id
+(`oidc-several-providers` in `divergences.toml`):
+
+~~~~ toml
+[instance.oidc.providers.google]
+client_id = "….apps.googleusercontent.com"
+client_secret = "…"
+
+[instance.oidc.providers.apple]
+client_id = "com.example.social"
+team_id = "ABCDE12345"
+key_id = "FGHIJ67890"
+private_key = """
+-----BEGIN PRIVATE KEY-----
+…
+-----END PRIVATE KEY-----
+"""
+
+[instance.oidc.providers.work]
+display_name = "Work"
+issuer = "https://login.example.com"
+client_id = "…"
+client_secret = "…"
+~~~~
+
+Every provider that is on and complete has its button on the sign-in pages:
+`[instance.oidc]`'s own first, when it is set up, and then these by id. The id
+is the provider's in `identities.provider` and in its callback,
+`https://{web_domain}/auth/auth/{id}/callback`, so it can't change once people
+have signed in. It is up to 32 lowercase letters, digits and underscores, and
+not `openid_connect`, `saml`, `cas`, `ldap` or `pam`, which are Mastodon's.
+
+A provider takes `display_name`, `issuer`, `client_id`, `client_secret`,
+`redirect_uri`, `scope`, `prompt`, `uid_field`, `username_claim` and
+`assume_email_is_verified` as `[instance.oidc]` does, and these:
+
+| Setting                | Unset                                                |
+| ---------------------- | ---------------------------------------------------- |
+| `enabled`              | on                                                   |
+| `follow_registrations` | on for `google` and `apple`, off for any other       |
+| `team_id`              | required for `apple`: the Apple Developer team       |
+| `key_id`               | required for `apple`: the key's id                   |
+| `private_key`          | required for `apple`: the contents of its `.p8` file |
+
+`only` and `one_click` stay in `[instance.oidc]` and are about all of them:
+`only` makes the providers together the only way in, and `one_click` goes
+straight to the provider when there is a single one.
+
+For Google, make an OAuth client of the *Web application* type in Google
+Cloud, with `https://{web_domain}/auth/auth/google/callback` as an authorized
+redirect URI.
+
+For Apple, in Certificates, Identifiers & Profiles:
+
+1.  Make an App ID with *Sign in with Apple*, if there is none to use.
+2.  Make a Services ID, whose identifier is the `client_id`. Configure its
+    *Sign in with Apple* with the web domain and
+    `https://{web_domain}/auth/auth/apple/callback` as a return URL.
+3.  Make a key with *Sign in with Apple*, and download its `.p8` file, which
+    Apple gives once.
+
+Apple's client secret is a token signed with that key, which Eunha makes anew
+for each request, so none has to be renewed. Apple takes no PKCE or `prompt`,
+has no user info endpoint, so its ID token is read instead, and posts its
+answer to the callback, which sends the browser on to the same address with a
+`GET` so that it brings its cookies. To mail the addresses of members who
+choose *Hide My Email*, register the instance's sending domain with Apple's
+private email relay.
+
+
+Signing up through Google or Apple
+----------------------------------
+
+Anyone can have an account at Google or Apple, so they decide nothing about
+who joins. With `follow_registrations`, a provider signs in the accounts
+linked to it, and someone new is sent to the
+[sign-up form](./accounts.md), which has all of its rules: whether
+registrations are open, invites, review, the blocks, and the minimum age. It
+asks for a username, and not for a password or for an address the provider has
+verified, which needs no confirming. Nothing else is taken from the provider,
+not even a name, which may be one the person doesn't use in public.
+
+The sign-up form has the buttons too, and an invite it was opened with is kept
+on the way to the provider and back. Who the provider said it was waits for the
+form for an hour, in Redis, by a cookie. This form works with `only` as well,
+which closes the one with a password.
+
+When an account here has the address already, no one is signed in to it: the
+page says to sign in with the password and link the provider
+([below](#linking-an-account-that-exists)). `username_claim` is not read with
+`follow_registrations`, since the person chooses the name.
+
+
 Signing in
 ----------
 
 The sign-in page and the authorization page show a **Sign in with**
-button beside the password form. It posts to `/auth/auth/openid_connect`,
+button for each provider beside the password form. It posts to
+`/auth/auth/{id}`, `/auth/auth/openid_connect` for `[instance.oidc]`'s own,
 which keeps where the browser was going and sends it to the provider; the
 provider sends it back to the callback, which checks that the same browser
 started the sign-in (a cookie holding the `state`), exchanges the code,
@@ -99,15 +199,16 @@ which could sign in as it anyway (`oauth-sign-on-provider-is-not-asked-about`
 in `divergences.toml`).
 
 An account signed in this way skips the second factor, as on Mastodon, and
-its sign-in is recorded as `omniauth` from `openid_connect` among its
+its sign-in is recorded as `omniauth` from the provider's id among its
 sessions.
 
 
 Accounts
 --------
 
-The account is the one whose `identities` row (`provider = 'openid_connect'`)
-holds the `uid_field` claim. With none, one is made, as `User::Omniauthable`
+The account is the one whose `identities` row (`provider` the provider's id,
+`openid_connect` for `[instance.oidc]`'s own) holds the `uid_field` claim. With
+none, and without `follow_registrations`, one is made, as `User::Omniauthable`
 makes it, and linked:
 
  -  The address is the provider's `email`, confirmed when `email_verified`
@@ -142,6 +243,11 @@ Mastodon's `signed_in_resource` does, instead of making another one, and
 from then on the provider signs that account in. Link the Owner's account
 before turning `only` on, which hides the password form; the Owner's
 password still works at `/account/login?password=1`.
+
+An account can be linked to one account at each provider, and signs in through
+any of them. The account page (`/account`) names those it is linked to and has
+a button to connect each of the others, which links it the same way. There is no
+unlinking yet.
 
 The link is made only when the same account was signed in when the sign-in
 started and still is at the callback. A sign-in another site starts, with a

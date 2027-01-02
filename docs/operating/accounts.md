@@ -508,7 +508,10 @@ make, `@username@domain`, and checks the username as it is typed against
 `GET /auth/signup/username?username=`, which answers with the same `details` a
 sign-up would (an empty object when nothing is wrong) and is limited to 100
 checks per address every five minutes. A refused sign-up shows each problem
-under its field. The form needs no script from elsewhere.
+under its field. The form needs no script from elsewhere. Someone who comes
+from Google or Apple gets the same form without the password, and without the
+address when the provider has verified it
+([single sign-on](./single-sign-on.md#signing-up-through-google-or-apple)).
 
 The sign-up and sign-in forms mark the email field with
 `autocomplete="username"`, because the email address is the login identifier
