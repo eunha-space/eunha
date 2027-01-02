@@ -55,6 +55,7 @@ pub fn router() -> Router {
             oidc::CALLBACK_ROUTE,
             get(oidc::callback).post(oidc::posted_callback),
         )
+        .route(oidc::DISCONNECT_ROUTE, post(oidc::disconnect))
         .route("/backups/{id}/download", get(backup_download))
         .route("/account/password", get(password_page).post(password_post))
         .route("/account/delete", get(delete_page).post(delete_post))
@@ -196,7 +197,7 @@ pub async fn account_home(
 
     let domain = instance.local_domain.to_owned();
     let notices = status_notices(&state, session.user_id, locale).await;
-    let (linked, linkable) = oidc::links(&state, session.user_id, locale).await;
+    let links = oidc::links(&state, session.user_id, locale).await;
 
     let html = templates::page(
         &state,
@@ -209,8 +210,10 @@ pub async fn account_home(
             notices,
             t_account => locale.t("account"),
             has_passwords => !state.instance.oidc.only(),
-            linked,
-            linkable => minijinja::value::Serde(linkable),
+            links => minijinja::value::Serde(links),
+            t_disconnect => locale.t("disconnect"),
+            t_disconnect_needs_password => locale.t("disconnect_needs_password"),
+            t_set_password => locale.t("set_password"),
             t_sign_in_methods => locale.t("sign_in_methods"),
             t_change_password => locale.t("change_password"),
             t_sign_out => locale.t("sign_out"),

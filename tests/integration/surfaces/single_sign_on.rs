@@ -1665,3 +1665,123 @@ async fn test_an_account_is_linked_to_several_providers() {
     let account = page(&all.ctx, "/account", &session).await;
     assert!(account.contains("You can sign in with Google."));
 }
+
+async fn disconnect(ctx: &TestContext, id: &str, cookie: &str) -> reqwest::Response {
+    ctx.api
+        .http
+        .post(ctx.api.url(&format!("/auth/auth/{id}/disconnect")))
+        .header("host", &ctx.api.host)
+        .header("cookie", cookie)
+        .send()
+        .await
+        .unwrap()
+}
+
+async fn providers_of(ctx: &TestContext, email: &str) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT i.provider FROM identities i JOIN users u ON u.id = i.user_id
+         WHERE u.email = $1 ORDER BY i.provider",
+    )
+    .bind(email)
+    .fetch_all(&ctx.db)
+    .await
+    .unwrap()
+}
+
+/// A provider can be disconnected while another way in is left, and not after.
+#[tokio::test]
+async fn test_a_provider_is_disconnected_unless_it_is_the_last_way_in() {
+    const EMAIL: &str = "member@example.com";
+    let all = several("sso-disconnect", false).await;
+    let ctx = &all.ctx;
+    let naru = serde_json::json!({
+        "sub": "at-naru",
+        "preferred_username": "member",
+        "email": EMAIL,
+        "email_verified": true,
+    });
+    let google = serde_json::json!({
+        "sub": "at-google",
+        "email": EMAIL,
+        "email_verified": true,
+    });
+    let made = sign_in_at(ctx, &all.naru, "openid_connect", naru, &[], None).await;
+    let session = crate::helpers::session_cookie_of(&made).expect("a session");
+
+    // The only one, with no password: no button, and no way around it.
+    let account = page(ctx, "/account", &session).await;
+    assert!(!account.contains("/disconnect"), "{account}");
+    assert!(account.contains("set a password first"), "{account}");
+    let refused = disconnect(ctx, "openid_connect", &session).await;
+    assert_eq!(refused.status(), StatusCode::SEE_OTHER);
+    assert_eq!(providers_of(ctx, EMAIL).await, ["openid_connect"]);
+
+    // With two, either can go, but only for who is signed in.
+    sign_in_at(
+        ctx,
+        &all.google,
+        "google",
+        google.clone(),
+        &[("return_to", "/account")],
+        Some(&session),
+    )
+    .await;
+    let account = page(ctx, "/account", &session).await;
+    assert!(account.contains("/auth/auth/google/disconnect"));
+    assert!(account.contains("/auth/auth/openid_connect/disconnect"));
+    disconnect(ctx, "google", "").await;
+    assert_eq!(providers_of(ctx, EMAIL).await, ["google", "openid_connect"]);
+    assert_eq!(
+        disconnect(ctx, "nowhere", &session).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    let (one, other) = tokio::join!(
+        disconnect(ctx, "google", &session),
+        disconnect(ctx, "openid_connect", &session),
+    );
+    assert_eq!(one.headers()["location"], "/account");
+    assert_eq!(other.headers()["location"], "/account");
+    assert_eq!(providers_of(ctx, EMAIL).await.len(), 1);
+
+    // With a password, the last one can go too, and signs no one in after.
+    sqlx::query("UPDATE users SET encrypted_password = 'set' WHERE email = $1")
+        .bind(EMAIL)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    for id in ["google", "openid_connect"] {
+        disconnect(ctx, id, &session).await;
+    }
+    assert!(providers_of(ctx, EMAIL).await.is_empty());
+    let account = page(ctx, "/account", &session).await;
+    assert!(account.contains("Connect Google"), "{account}");
+    let back = sign_in_at(ctx, &all.google, "google", google, &[], None).await;
+    assert_eq!(back.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(crate::helpers::session_cookie_of(&back).is_none());
+}
+
+/// Where the providers are the only way in, none is disconnected.
+#[tokio::test]
+async fn test_nothing_is_disconnected_from_the_only_way_in() {
+    const EMAIL: &str = "member@example.com";
+    let all = several("sso-disconnect-only", true).await;
+    let ctx = &all.ctx;
+    let naru = serde_json::json!({
+        "sub": "at-naru",
+        "preferred_username": "member",
+        "email": EMAIL,
+        "email_verified": true,
+    });
+    let made = sign_in_at(ctx, &all.naru, "openid_connect", naru, &[], None).await;
+    let session = crate::helpers::session_cookie_of(&made).expect("a session");
+    sqlx::query("UPDATE users SET encrypted_password = 'set' WHERE email = $1")
+        .bind(EMAIL)
+        .execute(&ctx.db)
+        .await
+        .unwrap();
+    let account = page(ctx, "/account", &session).await;
+    assert!(!account.contains("/disconnect"), "{account}");
+    assert!(!account.contains("set a password first"), "{account}");
+    disconnect(ctx, "openid_connect", &session).await;
+    assert_eq!(providers_of(ctx, EMAIL).await, ["openid_connect"]);
+}

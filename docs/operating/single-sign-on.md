@@ -246,8 +246,20 @@ password still works at `/account/login?password=1`.
 
 An account can be linked to one account at each provider, and signs in through
 any of them. The account page (`/account`) names those it is linked to and has
-a button to connect each of the others, which links it the same way. There is no
-unlinking yet.
+a button to connect each of the others, which links it the same way.
+
+**Disconnect** beside a linked provider deletes its `identities` row, and the
+provider no longer signs the account in. Sessions and authorized apps stay as
+they are. It is there only while another way in is left: a password, or another
+linked provider that is on. An account made through its one provider has no
+password, so the page sends its member to **Forgot password** to set one
+first. With `only`, nothing can be disconnected, by staff either. The provider
+is not told: an app's access is taken back at Google or Apple. Mastodon has no
+such button (`oidc-disconnect` in `divergences.toml`).
+
+Someone who comes back through a provider they disconnected is new to it: an
+address an account here already has sends them to sign in with their password
+and connect it again, and a different one can make another account.
 
 The link is made only when the same account was signed in when the sign-in
 started and still is at the callback. A sign-in another site starts, with a

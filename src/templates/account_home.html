@@ -18,11 +18,21 @@
     <a class="nav-link" href="/">{{ t_go_to_timeline }}</a>
     <a class="nav-link" href="/account/delete">{{ t_delete_account }}</a>
   </nav>
-  {% if linked or linkable %}
+  {% if links.linked or links.linkable %}
   <section class="sign-in-methods">
     <h2>{{ t_sign_in_methods }}</h2>
-    {% for line in linked %}<p>{{ line }}</p>{% endfor %}
-    {% if linkable %}{{ buttons(linkable, true, "/account", none) }}{% endif %}
+    {% for provider in links.linked %}
+    <div class="linked-provider">
+      <span>{{ provider.line }}</span>
+      {% if provider.disconnect %}
+      <form method="POST" action="/auth/auth/{{ provider.id }}/disconnect">
+        <button type="submit" class="link" aria-label="{{ provider.disconnect }}">{{ t_disconnect }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if links.needs_password %}<p class="field-note">{{ t_disconnect_needs_password }} <a href="/auth/password/new">{{ t_set_password }}</a></p>{% endif %}
+    {% if links.linkable %}{{ buttons(links.linkable, true, "/account", none) }}{% endif %}
   </section>
   {% endif %}
 </div>

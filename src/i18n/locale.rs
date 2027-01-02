@@ -211,6 +211,18 @@ impl Locale {
             (Self::Ko, "signs_in_with") => "%{provider}(으)로 로그인할 수 있습니다.",
             (Self::En, "link_provider") => "Connect %{provider}",
             (Self::Ko, "link_provider") => "%{provider} 연결",
+            (Self::En, "disconnect") => "Disconnect",
+            (Self::Ko, "disconnect") => "연결 해제",
+            (Self::En, "disconnect_provider") => "Disconnect %{provider}",
+            (Self::Ko, "disconnect_provider") => "%{provider} 연결 해제",
+            (Self::En, "disconnect_needs_password") => {
+                "This is your only way to sign in. To disconnect it, set a password first."
+            }
+            (Self::Ko, "disconnect_needs_password") => {
+                "지금은 이 방법으로만 로그인할 수 있습니다. 연결을 해제하려면 먼저 비밀번호를 설정하세요."
+            }
+            (Self::En, "set_password") => "Set a password",
+            (Self::Ko, "set_password") => "비밀번호 설정",
             (Self::En, "password_sign_in_staff_only") => {
                 "Only staff can sign in with a password here. Use the button below."
             }

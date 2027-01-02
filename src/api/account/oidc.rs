@@ -26,7 +26,7 @@ use std::{
 use axum::{
     extract::{Path, Query},
     http::{header, HeaderMap, StatusCode},
-    response::{Html, IntoResponse, Response},
+    response::{Html, IntoResponse, Redirect, Response},
     Form,
 };
 use openidconnect::{
@@ -51,6 +51,9 @@ use crate::{
 pub const START_ROUTE: &str = "/auth/auth/{provider}";
 /// `omniauth_callback_path`.
 pub const CALLBACK_ROUTE: &str = "/auth/auth/{provider}/callback";
+
+/// Unlinking a provider from the signed-in account.
+pub const DISCONNECT_ROUTE: &str = "/auth/auth/{provider}/disconnect";
 
 fn start_path(provider: &str) -> String {
     format!("/auth/auth/{provider}")
@@ -1432,40 +1435,146 @@ pub(crate) fn signing_up_notice(
     }
 }
 
-/// The providers on the account page: those the user signs in through, and
-/// buttons to link the others.
-pub(super) async fn links(
-    state: &AppState,
+/// The sign-in methods on the account page.
+#[derive(Debug, Default, Serialize)]
+pub(super) struct Links {
+    /// Providers the user signs in through.
+    linked: Vec<Linked>,
+    /// Buttons to link the others.
+    linkable: Vec<Button>,
+    /// Whether the one provider left can go once there is a password.
+    needs_password: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct Linked {
+    id: String,
+    line: String,
+    /// What the button to disconnect it says to a screen reader, when it can
+    /// be disconnected.
+    disconnect: Option<String>,
+}
+
+/// Whether a user can still sign in without `provider`: through another of the
+/// `active` providers they are `linked` to, or with a password. With `only`,
+/// the providers say who is a member, so none is ever disconnected.
+fn can_disconnect(
+    provider: &str,
+    linked: &[String],
+    active: &[OidcProvider],
+    has_password: bool,
+    only: bool,
+) -> bool {
+    !only
+        && (has_password
+            || active
+                .iter()
+                .any(|other| other.id != provider && linked.contains(&other.id)))
+}
+
+/// The providers a user is linked to, and whether they have a password. The
+/// user's row is locked, for a transaction, with `lock`.
+async fn ways_in(
+    connection: &mut sqlx::PgConnection,
     user_id: i64,
-    locale: Locale,
-) -> (Vec<String>, Vec<Button>) {
-    let linked: Vec<String> =
-        match sqlx::query_scalar("SELECT provider FROM identities WHERE user_id = $1")
-            .bind(user_id)
-            .fetch_all(&state.db)
-            .await
-        {
-            Ok(linked) => linked,
-            Err(error) => {
-                tracing::error!(%error, "could not look up a user's identities");
-                return (Vec::new(), Vec::new());
-            }
-        };
-    let (with, without): (Vec<_>, Vec<_>) = state
-        .instance
-        .oidc
-        .active_providers()
-        .into_iter()
+    lock: bool,
+) -> sqlx::Result<(Vec<String>, bool)> {
+    let has_password: bool = sqlx::query_scalar(if lock {
+        "SELECT encrypted_password <> '' FROM users WHERE id = $1 FOR UPDATE"
+    } else {
+        "SELECT encrypted_password <> '' FROM users WHERE id = $1"
+    })
+    .bind(user_id)
+    .fetch_one(&mut *connection)
+    .await?;
+    let linked = sqlx::query_scalar("SELECT provider FROM identities WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_all(connection)
+        .await?;
+    Ok((linked, has_password))
+}
+
+pub(super) async fn links(state: &AppState, user_id: i64, locale: Locale) -> Links {
+    let active = state.instance.oidc.active_providers();
+    if active.is_empty() {
+        return Links::default();
+    }
+    let ways = async {
+        let mut connection = state.db.acquire().await?;
+        ways_in(&mut connection, user_id, false).await
+    };
+    let (linked, has_password) = match ways.await {
+        Ok(ways) => ways,
+        Err(error) => {
+            tracing::error!(%error, "could not look up a user's identities");
+            return Links::default();
+        }
+    };
+    let only = state.instance.oidc.only();
+    let (with, without): (Vec<_>, Vec<_>) = active
+        .iter()
         .partition(|provider| linked.contains(&provider.id));
-    (
-        with.iter()
-            .map(|provider| named(provider, locale, "signs_in_with"))
+    Links {
+        needs_password: !only && !has_password && with.len() == 1,
+        linked: with
+            .into_iter()
+            .map(|provider| Linked {
+                id: provider.id.clone(),
+                line: named(provider, locale, "signs_in_with"),
+                disconnect: can_disconnect(&provider.id, &linked, &active, has_password, only)
+                    .then(|| named(provider, locale, "disconnect_provider")),
+            })
             .collect(),
-        without
-            .iter()
+        linkable: without
+            .into_iter()
             .map(|provider| button(provider, locale, "link_provider"))
             .collect(),
-    )
+    }
+}
+
+/// `POST /auth/auth/{provider}/disconnect`: the account page's button. Where
+/// the user would be left with no way in, nothing changes, and the page they
+/// go back to says what to do first.
+pub async fn disconnect(
+    state: AppState,
+    Path(provider): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(provider) = state.instance.oidc.provider(&provider) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    // The session cookie is `SameSite=Lax`, so another site's form has none.
+    let Some(user_id) = super::signed_in_user(&headers, &state).await else {
+        return super::to_sign_in();
+    };
+    match unlink_identity(&state, &provider.id, user_id).await {
+        Ok(_) => Redirect::to("/account").into_response(),
+        Err(error) => {
+            tracing::error!(%error, "could not disconnect a provider");
+            let locale = Locale::from_request(None, &headers);
+            failure_page(&state, locale, Failure::Server).await
+        }
+    }
+}
+
+/// Takes the user's identity at `provider` away, unless it is their last way
+/// in: whether it did. The lock has two at once see each other.
+async fn unlink_identity(state: &AppState, provider: &str, user_id: i64) -> sqlx::Result<bool> {
+    let mut tx = state.db.begin().await?;
+    let (linked, has_password) = ways_in(&mut tx, user_id, true).await?;
+    let oidc = &state.instance.oidc;
+    let active = oidc.active_providers();
+    if !can_disconnect(provider, &linked, &active, has_password, oidc.only()) {
+        return Ok(false);
+    }
+    let deleted = sqlx::query("DELETE FROM identities WHERE user_id = $1 AND provider = $2")
+        .bind(user_id)
+        .bind(provider)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    tx.commit().await?;
+    Ok(deleted > 0)
 }
 
 async fn failure_page(state: &AppState, locale: Locale, failure: Failure) -> Response {

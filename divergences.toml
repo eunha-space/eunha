@@ -2050,6 +2050,24 @@ evidence = "tests/integration/surfaces/single_sign_on.rs"
 since = "5.0.4"
 
 [[divergence]]
+id = "oidc-disconnect"
+kind = "addition"
+summary = "A member can disconnect a single sign-on provider from their account"
+mastodon = """
+Links an identity to the account signed in, and has nothing to take it away \
+again but deleting the account."""
+eunha = """
+Has a button on the account page that deletes the `identities` row, while a \
+password or another linked provider is left to sign in with, and never with \
+`OMNIAUTH_ONLY`."""
+why = """
+With several providers to connect, people connect one by mistake or stop using \
+it, and should be able to take it off without losing their account."""
+files = ["app/models/concerns/user/omniauthable.rb", "app/models/identity.rb"]
+evidence = "tests/integration/surfaces/single_sign_on.rs"
+since = "5.0.4"
+
+[[divergence]]
 id = "oidc-discovery-and-pkce-always"
 kind = "behaviour"
 summary = "OpenID Connect always discovers the provider and uses PKCE, and does not take the avatar"

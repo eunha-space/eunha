@@ -419,8 +419,21 @@ button.danger,
   font-size: 1rem;
 }
 
-.sign-in-methods p {
-  margin-bottom: 0.75rem;
+.sign-in-methods p,
+.linked-provider {
+  margin: 0 0 0.75rem;
+}
+
+.linked-provider {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.linked-provider button {
+  margin-top: 0;
+  white-space: nowrap;
 }
 
 form.sso button {
