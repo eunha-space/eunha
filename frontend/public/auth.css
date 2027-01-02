@@ -423,6 +423,10 @@ button.danger,
   margin-bottom: 0.75rem;
 }
 
+form.sso button {
+  margin-top: 0;
+}
+
 form.sso button.outline {
   background: transparent;
   color: var(--foreground);

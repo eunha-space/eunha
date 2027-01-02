@@ -144,8 +144,9 @@ mod tests {
             auth_css: Some("4e5f6a7b".into()),
         };
         for (name, source) in TEMPLATES {
-            // The host's own page, for a domain with no instance to look like.
-            if !matches!(*name, "_layout.html" | "unknown_host.html") {
+            // A piece of a page (`_`), and the host's own page, for a domain with
+            // no instance to look like.
+            if !name.starts_with('_') && *name != "unknown_host.html" {
                 assert!(
                     source.starts_with(r#"{% extends "_layout.html" %}"#),
                     "{name}"
